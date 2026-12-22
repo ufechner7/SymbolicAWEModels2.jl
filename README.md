@@ -30,12 +30,11 @@ From the root folder of the repository:
 ./bin/install
 ```
 
-The script asks which Julia version to use, then installs the package versions
-recorded in `Manifest-vX.Y.toml.default`. If that file is missing for your Julia
-version, create it with `./bin/install --update`.
-
-Unless called with `-y`, the script also adds the alias `jl` for `bin/run_julia`
-to your shell configuration. See `./bin/install --help` for all options.
+The script installs the package versions recorded in `Manifest-vX.Y.toml.default`
+for the active Julia version, without asking anything. For a guided installation, use
+`./bin/install -i`: it can also install or select a Julia version, add the alias `jl`
+for `bin/run_julia` to your shell configuration, and install Revise. See
+`./bin/install --help` for all options.
 
 ## Usage
 
