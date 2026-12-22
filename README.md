@@ -3,6 +3,16 @@
 Julia package for symbolic models of airborne wind energy systems.
 Work in progress.
 
+## Installation
+
+```bash
+./bin/install
+./bin/run_julia
+```
+
+`bin/install` needs the committed `Manifest-vX.Y.toml.default` files. Create or
+update them with `./bin/update_default_manifests`.
+
 ## Running the tests
 
 ```julia
