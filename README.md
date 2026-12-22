@@ -1,5 +1,7 @@
 # SymbolicAWEModels2
 
+[![CI](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml)
+
 Julia package for symbolic models of airborne wind energy (AWE) systems, built on
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
