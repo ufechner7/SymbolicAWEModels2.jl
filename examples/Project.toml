@@ -5,3 +5,6 @@ Timers = "21f18d07-b854-4dab-86f0-c15a3821819a"
 
 [sources]
 SymbolicAWEModels2 = {path = ".."}
+
+[compat]
+Timers = "0.1.6"
