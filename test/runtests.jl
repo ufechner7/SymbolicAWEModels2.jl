@@ -6,9 +6,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2
 using Test
 
 @testset "SymbolicAWEModels2" begin
-    @test SymbolicAWEModels2 isa Module
+    include("test_saddle_form.jl")
 end

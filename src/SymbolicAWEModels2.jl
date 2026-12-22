@@ -1,6 +1,32 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
+"""
+Models of airborne wind energy systems as point masses and springs, read from YAML files and
+simulated with ModelingToolkit.
+
+    model = load_model("data/saddle_form")
+    prob = build_problem(model)
+    sol = simulate(model, prob)
+"""
 module SymbolicAWEModels2
+
+using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
+using StaticArrays, YAML
+using ModelingToolkit: t_nounits as t, D_nounits as D
+using OrdinaryDiffEqBDF: FBDF
+using OrdinaryDiffEqRosenbrock: Rodas5P
+using SymbolicIndexingInterface: variable_index
+using Symbolics: @register_array_symbolic
+
+export SpringMesh, SpringDrag, SpringModel, SchurKLU
+export load_model, build_problem, simulate, final_position, displacement, report
+
+include("model.jl")
+include("read_yaml.jl")
+include("kernel.jl")
+include("jacobian.jl")
+include("schur_klu.jl")
+include("simulate.jl")
 
 end # module SymbolicAWEModels2

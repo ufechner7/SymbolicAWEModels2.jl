@@ -1,24 +1,94 @@
 # SymbolicAWEModels2
 
-Julia package for symbolic models of airborne wind energy systems.
-Work in progress.
+Julia package for symbolic models of airborne wind energy (AWE) systems, built on
+[ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
+
+> **Status:** early development. So far the package simulates nets of point masses
+> and springs, without wind, tethers or wings. The API will change.
+> For a complete package, see
+> [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl).
+
+## Requirements
+
+- Julia 1.13 or 1.14, installed with [juliaup](https://github.com/JuliaLang/juliaup)
+- [Revise.jl](https://github.com/timholy/Revise.jl) in your global Julia
+  environment, because `bin/run_julia` loads it:
+
+  ```bash
+  julia -e 'using Pkg; Pkg.add("Revise")'
+  ```
+
+- Bash, for the scripts in `bin/`
 
 ## Installation
 
+From the root folder of the repository:
+
 ```bash
 ./bin/install
+```
+
+The script asks which Julia version to use, then installs the package versions
+recorded in `Manifest-vX.Y.toml.default`. If that file is missing for your Julia
+version, create it with `./bin/install --update`.
+
+Unless called with `-y`, the script also adds the alias `jl` for `bin/run_julia`
+to your shell configuration. See `./bin/install --help` for all options.
+
+## Usage
+
+Start Julia with the project activated:
+
+```bash
 ./bin/run_julia
 ```
 
-`bin/install` needs the committed `Manifest-vX.Y.toml.default` files. Create or
-update them with `./bin/update_default_manifests`.
+Then load the package and simulate the saddle form, a net with a fixed, saddle-shaped
+boundary that relaxes to its equilibrium:
+
+```julia
+using SymbolicAWEModels2
+
+model = load_model("data/saddle_form")  # the mesh, parameters and settings, from YAML files
+sol = simulate(model)
+report(model, sol)
+```
+
+`load_model` also takes another mesh file and solver, for example
+`load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p")`.
+See `?load_model` for the file format.
+
+The same as a script, with timing:
+
+```bash
+./bin/run_julia examples/saddle_form.jl
+./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
+```
 
 ## Running the tests
+
+In the Julia session:
 
 ```julia
 include("test/runtests.jl")
 ```
 
+The script activates the test environment itself.
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `bin/install` | Install the dependencies |
+| `bin/run_julia` | Start Julia with this project |
+| `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
+| `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
+| `bin/jetls` | Check the code in `src/` with JETLS |
+
+The `.default` manifests belong in git; the `Manifest-vX.Y.toml` files made from
+them are ignored.
+
 ## License
 
-LGPL-3.0-only, see [LICENSE](LICENSE).
+LGPL-3.0-only, see [LICENSE](LICENSE). The scripts in `bin/` state their own
+license in the file header.

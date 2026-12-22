@@ -1,0 +1,86 @@
+# Copyright (c) 2026 Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+using Pkg
+if dirname(Pkg.project().path) != @__DIR__
+    Pkg.activate(@__DIR__)
+end
+
+using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays, SymbolicAWEModels2, Test
+
+data = joinpath(pkgdir(SymbolicAWEModels2), "data", "saddle_form")
+mesh_file(g) = joinpath(data, "saddle_gridsize$g.yaml")
+
+"""Load the model of grid size g after replacing `change` in its mesh file."""
+function changed_model(g, change; options...)
+    mktempdir() do dir
+        file = joinpath(dir, "changed.yaml")
+        text = read(mesh_file(g), String)
+        @assert occursin(change[1], text)
+        write(file, replace(text, change))
+        load_model(data; file, options...)
+    end
+end
+
+@testset "saddle form" begin
+    @testset "reading the files" begin
+        model = load_model(data)
+        mesh = model.mesh
+        @test (length(mesh.start), length(model.masses), length(mesh.springs)) == (25, 13, 36)
+        @test model.solver == "fbdf"
+        @test model.duration == 5.0
+        @test all(==(0.01), mesh.rest)
+        @test all(≈(2400.0), mesh.stiffness)
+        # an inner node has four springs, and half the mass of each
+        @test all(≈(1 + 4 * 724 * π * 0.001^2 * 0.01 / 2), model.masses)
+        @test_throws "v_wind" changed_model(4, "v_wind: 0.0" => "v_wind: 5.0")
+        @test_throws "has no mass" changed_model(4, "  mass: 1.0" => "  other: 1.0")
+        @test_throws "unknown solver" simulate(load_model(data; solver = "euler"))
+    end
+
+    @testset "Jacobian, bench = $bench" for bench in (false, true)
+        model = load_model(data; bench)
+        prob = build_problem(model)
+        # a moving, deformed net, so that drag and damping count
+        u = prob.u0 .+ 0.3 .* sin.(1:length(prob.u0))
+        J = similar(prob.f.jac_prototype)
+        prob.f.jac(J, u, prob.p, 0.0)
+        kernel, n = SymbolicAWEModels2.SpringKernel(model), length(u) ÷ 2
+        rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :)))]
+        @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
+        @test prob.f(u, prob.p, 0.0) ≈ rhs(u) rtol = 1e-14
+        W = 100.0I - J
+        b = cos.(1:2n)
+        @test solve(LinearProblem(W, b), SchurKLU()).u ≈ Matrix(W) \ b rtol = 1e-10
+    end
+
+    # The results of saddle/saddle_from_yaml_mtk.jl in mtk-casadi-bench. The solver's steps are
+    # compared only where the problem is not stiff: else rounding changes them.
+    @testset "simulation" begin
+        position(model, sol) =
+            final_position(model, sol, findfirst(>(0), model.mesh.free))
+
+        model = load_model(data)
+        sol = simulate(model)
+        @test sol.t[end] == 5.0
+        @test position(model, sol) ≈ [1.666468861, 1.666468861, 1.388724568] atol = 1e-4
+        @test collect(displacement(model, sol)) ≈ [1.1113, 0.4275] atol = 2e-4
+        @test occursin("25 nodes, 13 free (78 states), 36 springs", sprint(report, model, sol))
+
+        model = changed_model(4, "prestretch: false" => "prestretch: true")
+        sol = simulate(model)
+        @test (sol.stats.naccept, sol.stats.nreject) == (100, 0)
+        @test position(model, sol) ≈ [1.728839664, 1.728839664, 2.32533965] atol = 1e-8
+
+        model = load_model(data; file = mesh_file(3), solver = "rodas5p_schur")
+        @test position(model, simulate(model)) ≈ [2.499820719, 2.499820719, 1.874865479] atol = 1e-4
+
+        model = load_model(data; file = mesh_file(5), solver = "fbdf_schur")
+        @test position(model, simulate(model)) ≈ [1.249814565, 1.249814565, 1.093539614] atol = 1e-4
+
+        for solver in ("fbdf", "rodas5p")
+            model = load_model(data; solver, bench = true)
+            @test position(model, simulate(model)) ≈ [1.72878765, 1.72878765, 2.32524695] atol = 2e-6
+        end
+    end
+end
