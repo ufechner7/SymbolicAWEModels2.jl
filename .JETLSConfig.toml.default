@@ -1,0 +1,16 @@
+formatter = "JuliaFormatter"
+
+[full_analysis]
+auto_instantiate = false            # boolean, default: true
+
+[diagnostic]
+all_files = false                   # boolean, default: true
+
+[[diagnostic.patterns]]
+pattern = "lowering/unsorted-import-names"
+match_by = "code"
+match_type = "literal"
+severity = "off"
+
+[inlay_hint.types]
+enabled = false

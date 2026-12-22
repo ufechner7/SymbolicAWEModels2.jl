@@ -7,3 +7,4 @@ LocalPreferences.toml
 *.jl.mem
 .claude
 .vscode
+.JETLSConfig.toml
