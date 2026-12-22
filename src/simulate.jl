@@ -14,7 +14,7 @@ function build_problem(model::SpringModel)
     sys = spring_system(kernel, nfree)
     jac = SpringJacobian(kernel)
     generated = ODEFunction{true}(sys)
-    tgrad(dT, u, p, t) = (fill!(dT, 0.0); nothing)  # the system is autonomous
+    tgrad(dT, _u, _p, _t) = (fill!(dT, 0.0); nothing)  # the system is autonomous
     f = ODEFunction{true}(generated.f; jac, tgrad, jac_prototype = jac.pattern,
                           sys = generated.sys, observed = generated.observed)
     u0 = [reduce(vcat, m.start[m.free .> 0]); zeros(3nfree)]

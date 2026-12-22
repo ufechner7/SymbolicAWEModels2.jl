@@ -40,7 +40,7 @@ function SpringJacobian(kernel::SpringKernel)
                           reshape(places, 72, :), reshape(factors, 72, :))
 end
 
-function (jac::SpringJacobian)(J, u, p, t)
+function (jac::SpringJacobian)(J, u, _p, _t)
     k = jac.kernel
     m = k.mesh
     nfree = length(u) ÷ 6

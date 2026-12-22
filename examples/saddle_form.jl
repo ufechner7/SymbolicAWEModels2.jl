@@ -13,7 +13,7 @@ end
 
 using SymbolicAWEModels2
 
-data = joinpath(pkgdir(SymbolicAWEModels2), "data", "saddle_form")
+data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file, solver = get(ARGS, 1, nothing), get(ARGS, 2, nothing)
 bench = get(ARGS, 3, "") == "bench"
 

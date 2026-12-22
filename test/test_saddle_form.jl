@@ -8,7 +8,7 @@ end
 
 using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays, SymbolicAWEModels2, Test
 
-data = joinpath(pkgdir(SymbolicAWEModels2), "data", "saddle_form")
+data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 mesh_file(g) = joinpath(data, "saddle_gridsize$g.yaml")
 
 """Load the model of grid size g after replacing `change` in its mesh file."""
