@@ -1,0 +1,69 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+#
+# Benchmark the saddle form, for each grid size and solver: the time of the setup (reading the files
+# and building the problem), of the first run, of both together, and of the best of the following
+# runs. The setup and the first run include compilation, but not loading the package.
+#
+#   bin/bench [--help]
+#
+# Each case runs in a new Julia process, one after the other, with one thread and, where taskset
+# exists, on one core. The table is printed and saved to output/bench/<timestamp>.md.
+#
+# Settings are passed as environment variables:
+#   GRID           grid sizes (default "3 4 5", the mesh files in data/saddle_form)
+#   SOLVER         fbdf, fbdf_schur, rodas5p, rodas5p_schur (default "fbdf fbdf_schur")
+#   REPEATS        runs after the first (default 3)
+#   CORE           the core to use (default 2)
+#   JULIA_CHANNEL  juliaup channel, such as 1.13 (default: that of juliaup)
+# for example
+#   GRID=5 SOLVER="fbdf rodas5p" bin/bench
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+case "${1:-}" in
+    -h|--help) sed -n '5,/^set -/p' "${BASH_SOURCE[0]}" | sed -e '/^set -/d' -e 's/^# \{0,1\}//'; exit 0 ;;
+    "") ;;
+    *) echo "usage: bin/bench [--help]" >&2; exit 2 ;;
+esac
+
+GRID=${GRID:-3 4 5}
+SOLVER=${SOLVER:-fbdf fbdf_schur}
+REPEATS=${REPEATS:-3}
+CORE=${CORE:-2}
+[[ $REPEATS =~ ^[1-9][0-9]*$ ]] || { echo "REPEATS must be a positive integer" >&2; exit 2; }
+for solver in $SOLVER; do
+    [[ $solver =~ ^(fbdf|rodas5p)(_schur)?$ ]] || { echo "unknown solver $solver, see bin/bench --help" >&2; exit 2; }
+done
+for g in $GRID; do
+    [[ -f data/saddle_form/saddle_gridsize$g.yaml ]] ||
+        { echo "no data/saddle_form/saddle_gridsize$g.yaml" >&2; exit 2; }
+done
+
+julia=(julia ${JULIA_CHANNEL:++$JULIA_CHANNEL} --startup-file=no --project=. --threads=1)
+version=$("${julia[@]}" -e 'print(VERSION)')
+manifest=Manifest-v$(cut -d. -f1,2 <<< "$version").toml
+[[ -f $manifest ]] || { echo "no $manifest: run bin/install first" >&2; exit 1; }
+# precompile now, so that the first case does not have to
+"${julia[@]}" -e 'using SymbolicAWEModels2'
+
+pin=()
+command -v taskset > /dev/null && pin=(taskset -c "$CORE")
+
+mkdir -p output/bench
+out=output/bench/$(date +%Y%m%d-%H%M%S).md
+{
+    echo "Julia $version, SymbolicAWEModels2 $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with local changes')"
+    echo
+    echo "| grid | states | solver | steps | rejected | setup [s] | first run [s] | setup + first run [s] | best of $REPEATS runs [ms] | per step [µs] |"
+    echo "|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|"
+    for g in $GRID; do
+        for solver in $SOLVER; do
+            "${pin[@]}" "${julia[@]}" bin/bench.jl "$g" "$solver" "$REPEATS"
+        done
+    done
+} | tee "$out"
+echo
+echo "saved to $out"

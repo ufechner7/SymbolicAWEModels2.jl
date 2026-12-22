@@ -83,6 +83,7 @@ The script activates the test environment itself.
 |---|---|
 | `bin/install` | Install the dependencies |
 | `bin/run_julia` | Start Julia with this project |
+| `bin/bench` | Benchmark the saddle form for several grid sizes and solvers; see `bin/bench --help` |
 | `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
 | `bin/jetls` | Check the code in `src/` with JETLS |

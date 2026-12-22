@@ -8,3 +8,4 @@ LocalPreferences.toml
 .claude
 .vscode
 .JETLSConfig.toml
+/output/
