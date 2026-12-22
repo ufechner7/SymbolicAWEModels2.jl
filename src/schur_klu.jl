@@ -116,7 +116,7 @@ function solve_factored!(x, F::SchurFactors, b)
         end
         rhs[i] = sum
     end
-    ldiv!(F.factors, rhs)
+    ldiv!(something(F.factors), rhs)  # set by factor!
     @inbounds for i in 1:n
         x[n + i] = rhs[i]
         x[i] = (b[i] - F.q[i] * rhs[i]) / F.p[i]
