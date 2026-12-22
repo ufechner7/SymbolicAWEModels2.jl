@@ -96,10 +96,11 @@ function factor!(F::SchurFactors, W::SparseMatrixCSC)
     @inbounds for e in eachindex(F.rslots)
         F.rvalues[e] = values[F.rslots[e]]
     end
-    if F.factors === nothing
+    factors = F.factors
+    if factors === nothing
         F.factors = klu(F.schur)
     else
-        klu!(F.factors, F.schur)  # the symbolic analysis of the first factorization is kept
+        klu!(factors, F.schur)  # the symbolic analysis of the first factorization is kept
     end
     return F
 end
