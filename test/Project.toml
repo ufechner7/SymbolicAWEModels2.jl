@@ -1,0 +1,7 @@
+[deps]
+Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+SymbolicAWEModels2 = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+SymbolicAWEModels2 = {path = ".."}

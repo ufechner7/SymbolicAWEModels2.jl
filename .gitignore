@@ -1,0 +1,9 @@
+Manifest.toml
+Manifest-v*.toml
+LocalPreferences.toml
+*.log
+*.bak
+*.jl.cov
+*.jl.mem
+.claude
+.vscode

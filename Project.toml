@@ -1,0 +1,10 @@
+name = "SymbolicAWEModels2"
+uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
+version = "0.1.0"
+authors = ["Uwe Fechner and contributors"]
+
+[workspace]
+projects = ["test"]
+
+[compat]
+julia = "1.13, 1.14"
