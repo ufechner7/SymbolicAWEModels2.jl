@@ -11,6 +11,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
+using Timers
+tic()
 using SymbolicAWEModels2
 
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
@@ -28,3 +30,4 @@ report(model, sol)
 println("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s, ",
         "best of 20 runs $(round(1e3best_time; digits = 2)) ms, ",
         "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
+toc()
