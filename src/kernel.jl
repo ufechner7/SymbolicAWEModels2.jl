@@ -87,8 +87,13 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix)
     return result
 end
 
+"""The size of a matrix, symbolic or not; an error if its shape is not known, which the code made
+by @register_array_symbolic allows for."""
+matrix_size(x) = size(x)::NTuple{2, Int}
+matrix_size(::Unknown) = throw(ArgumentError("the size of the matrix must be known"))
+
 @register_array_symbolic (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix) begin
-    size = size(position)
+    size = matrix_size(position)
     eltype = promote_type(eltype(position), eltype(velocity))
     ndims = 2
 end

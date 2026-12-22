@@ -18,6 +18,7 @@ using OrdinaryDiffEqBDF: FBDF
 using OrdinaryDiffEqRosenbrock: Rodas5P
 using SymbolicIndexingInterface: variable_index
 using Symbolics: @register_array_symbolic
+using Symbolics.SymbolicUtils: Unknown
 
 export SpringMesh, SpringDrag, SpringModel, SchurKLU
 export load_model, build_problem, simulate, final_position, displacement, report
