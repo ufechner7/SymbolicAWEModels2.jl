@@ -10,6 +10,8 @@
 # setting prestretch there replaces that of the mesh file, and tolerance both tolerances of
 # settings.yaml. With dyneema, the springs are those of dyneema.yaml, always pre-stretched.
 # With bench, prestretch is always true, the tolerance 1e-6, and dyneema is ignored.
+# With a v_wind that is not 0, a gusty wind blows, see wind.jl, which changes every wind_interval seconds;
+# not with bench.
 # The setting runs is the number of runs, including the first, which also compiles. With more than
 # one, the best time is reported too.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form.arrow, for plot_saddle.jl.
@@ -23,6 +25,7 @@ using Timers
 tic()
 using SymbolicAWEModels2
 include("gui_settings.jl")
+include("wind.jl")
 
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
@@ -32,16 +35,20 @@ dyneema = parse(Bool, gui_setting("dyneema"))
 tolerance = parse(Float64, gui_setting("tolerance"))
 runs = parse(Int, gui_setting("runs"))
 bench = get(ARGS, 3, "") == "bench"
+v_wind = bench ? 0.0 : parse(Float64, gui_setting("v_wind"))
+wind_interval = parse(Float64, gui_setting("wind_interval"))
+wind_options = v_wind == 0 ? (;) : (; wind = t -> gust_wind(v_wind, t), wind_interval)
 
 build_time = @elapsed begin
     model = load_model(data; file, solver, prestretch, dyneema, tolerance, bench)
     prob = build_problem(model)
 end
-first_time = @elapsed sol = simulate(model, prob)
-best_time = minimum(@elapsed(simulate(model, prob)) for _ in 2:runs; init = first_time)
+first_time = @elapsed sol = simulate(model, prob; wind_options...)
+best_time = minimum(@elapsed(simulate(model, prob; wind_options...)) for _ in 2:runs; init = first_time)
 
 report(model, sol)
-println("tolerance: $(model.solver_options.abstol)", dyneema && !bench ? ", dyneema" : "")
+println("tolerance: $(model.solver_options.abstol)", dyneema && !bench ? ", dyneema" : "",
+        v_wind == 0 ? "" : ", wind $v_wind m/s, changing every $wind_interval s")
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
 runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
                   "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
@@ -49,7 +56,7 @@ println()
 toc()
 
 # one more simulation for the log, because the timed ones save only the start and the end
-save_log(model, simulate(model, prob; saveat = sample_times(model)), "saddle_form";
+save_log(model, simulate(model, prob; saveat = sample_times(model), wind_options...), "saddle_form";
          path = joinpath(dirname(@__DIR__), "output"))
 println("Saved the log output/saddle_form.arrow.")
 nothing

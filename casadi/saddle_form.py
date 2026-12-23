@@ -13,7 +13,8 @@ The model is that of `load_model` in src/read_yaml.jl: the same files, spring la
 mass of the springs, first step and stops at the samples. The settings grid, prestretch,
 dyneema, tolerance and runs are those of data/gui.yml, but not solver: it is always Rodas5P.
 The setting casadi_tolerance, unless it is `same`, replaces tolerance: at the same tolerance, the
-error of Rodas5P is smaller than that of FBDF.
+error of Rodas5P is smaller than that of FBDF. With a v_wind that is not 0, a gusty wind blows, which
+changes every wind_interval seconds.
 A log in the format of KiteUtils.jl is saved to output/saddle_form_casadi.arrow, for
 examples/plot_saddle.jl.
 """
@@ -42,23 +43,29 @@ DATA = ROOT / "data" / "saddle_form"
 PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
 
 
-@kernel(dict(pos_a=3, pos_b=3, vel_a=3, vel_b=3),
+@kernel(dict(pos_a=3, pos_b=3, vel_a=3, vel_b=3, wind=3),
         dict(stiffness=1, damping=1, rest=1, diameter=1, cd=1, rho0=1, height_gnd=1))
-def saddle_spring(pos_a, pos_b, vel_a, vel_b, stiffness, damping, rest, diameter, cd, rho0,
+def saddle_spring(pos_a, pos_b, vel_a, vel_b, wind, stiffness, damping, rest, diameter, cd, rho0,
                   height_gnd):
     """The forces [N] of a spring on its two ends, as `spring_forces` in src/kernel.jl."""
     delta = pos_b - pos_a
     length = ca.norm_2(delta)
     unit = delta / length
     pull = (stiffness * (length - rest) + damping * ca.dot(vel_b - vel_a, unit)) * unit
-    # the air drag without wind, half on each end
+    # the air drag in a wind that is the same at all heights, half on each end
     height = ca.fmax((pos_a[2] + pos_b[2]) / 2, 0)
     rho = rho0 * ca.exp(-(height + height_gnd) / 8550)
-    apparent = -(vel_a + vel_b) / 2
+    apparent = wind - (vel_a + vel_b) / 2
     normal = apparent - ca.dot(apparent, unit) * unit
     speed = ca.sqrt(ca.dot(apparent, apparent) + 1e-24)  # smooth at zero speed
     half_drag = 0.25 * rho * cd * speed * length * diameter * normal
     return dict(force_a=pull + half_drag, force_b=-pull + half_drag)
+
+
+def gust_wind(v_wind, t):
+    """The wind [m/s] at the time `t` [s], as `gust_wind` in examples/wind.jl: change both."""
+    return np.array([v_wind * (1 + 0.3 * np.sin(2 * np.pi * t) + 0.1 * np.sin(2 * np.pi * 3.7 * t)),
+                     0.2 * v_wind * np.sin(2 * np.pi * 0.7 * t), 0.0])
 
 
 def read_gui():
@@ -73,7 +80,7 @@ class Saddle:
     """The net of a mesh file: `start` (nodes, 3) [m], `fixed` (nodes,), the `springs`
     (springs, 2) as pairs of nodes, and the parameters of the springs, nodes and simulation."""
 
-    def __init__(self, file, prestretch, dyneema, tolerance):
+    def __init__(self, file, prestretch, dyneema, tolerance, v_wind=0.0, wind_interval=0.02):
         settings = yaml.safe_load((DATA / "settings.yaml").read_text())
         data = yaml.load(file.read_text(), getattr(yaml, "CSafeLoader", yaml.SafeLoader))
         if dyneema:
@@ -106,6 +113,9 @@ class Saddle:
         self.n_steps = params["n_steps"]
         self.dt = 1 / settings["system"]["sample_freq"]
         self.abstol = self.reltol = tolerance
+        if wind_interval <= 0:
+            raise ValueError("wind_interval must be positive")
+        self.v_wind, self.wind_interval = v_wind, wind_interval
 
     @property
     def free(self):
@@ -118,7 +128,10 @@ class Saddle:
         n_free, n_springs = len(free), len(self.springs)
         a, b = self.springs.T
         net = Network()
-        for name in ("x.pos", "x.vel", "d.pos", "d.vel"):
+        for name in ("x.pos", "x.vel"):
+            net.add_field(name, 3, n_free, rows=False)
+        net.add_field("p.wind", 3, 1, rows=False)  # a parameter: simulate can change it
+        for name in ("d.pos", "d.vel"):
             net.add_field(name, 3, n_free, rows=False)
         net.add_field("pos", 3, n, np.where(self.fixed, self.start.T, 0.0))
         net.add_field("vel", 3, n)
@@ -128,7 +141,8 @@ class Saddle:
         net.copy("d.pos", np.arange(n_free), "x.vel")
         net.copy("force", free, "x.vel", -self.damping[free])
         net.apply(saddle_spring, n_springs,
-                  dict(pos_a=("pos", a), pos_b=("pos", b), vel_a=("vel", a), vel_b=("vel", b)),
+                  dict(pos_a=("pos", a), pos_b=("pos", b), vel_a=("vel", a), vel_b=("vel", b),
+                       wind=("p.wind", 0)),
                   self.constants,
                   dict(force_a=[("force", a, 1.0)], force_b=[("force", b, 1.0)]))
         accelerate = sp.coo_matrix((1 / self.masses[free], (free, np.arange(n_free))),
@@ -144,8 +158,27 @@ class Saddle:
         x = np.concatenate([self.start[self.free].ravel(), np.zeros(3 * len(self.free))])
         simulator.start(x)
         simulator.compiled.step_size = self.dt  # the first step, as in saddle_form.jl
-        no_parameters = np.zeros((self.n_steps, 0))
-        return np.vstack([x, simulator.advance(no_parameters, None)])
+        if self.v_wind == 0:
+            return np.vstack([x, simulator.advance(np.zeros((self.n_steps, 3)), None)])
+        states, time = [x], 0.0
+        for stop, is_sample in self.stops():
+            simulator.dt = stop - time
+            # the wind since the last change
+            changed = np.floor(time / self.wind_interval + 1e-6) * self.wind_interval
+            state = simulator.step(gust_wind(self.v_wind, changed))
+            if is_sample:
+                states.append(state)
+            time = stop
+        return np.array(states)
+
+    def stops(self):
+        """The times [s] at which the simulation stops after the start, the samples and the changes
+        of the wind, and for each if it is a sample."""
+        samples = self.dt * np.arange(1, self.n_steps + 1)
+        changes = self.wind_interval * np.arange(1, int(samples[-1] / self.wind_interval) + 1)
+        # rounded, so that a change at a sample is not a time just next to it
+        times = np.unique(np.round(np.r_[samples, changes], 9))
+        return list(zip(times, np.isin(times, np.round(samples, 9))))
 
     def nodes(self, states):
         """The positions [m] and velocities [m/s] of all nodes, (samples + 1, nodes, 3)."""
@@ -179,7 +212,8 @@ def main():
     tolerance = float(gui["tolerance"] if own == "same" else own)  # YAML reads 1e-5 as a string
     name, runs = f"saddle_gridsize{gui['grid']}.yaml", gui["runs"]
     start = time.perf_counter()
-    saddle = Saddle(DATA / name, gui["prestretch"], gui["dyneema"], tolerance)
+    saddle = Saddle(DATA / name, gui["prestretch"], gui["dyneema"], tolerance,
+                    float(gui["v_wind"]), float(gui["wind_interval"]))
     simulator = saddle.simulator()
     build_time = time.perf_counter() - start
 
@@ -189,7 +223,8 @@ def main():
         states = saddle.simulate(simulator)
         times.append(time.perf_counter() - start)
     report(name, gui["prestretch"], saddle, states, simulator.evaluations)
-    print(f"tolerance: {tolerance}{', dyneema' if gui['dyneema'] else ''}")
+    wind = f", wind {saddle.v_wind} m/s, changing every {saddle.wind_interval} s" if saddle.v_wind else ""
+    print(f"tolerance: {tolerance}{', dyneema' if gui['dyneema'] else ''}{wind}")
     print(f"build {build_time:.2f} s, first run {1e3 * times[0]:.2f} ms", end="")
     if runs > 1:
         print(f", best of {runs} runs {1e3 * min(times):.2f} ms, "

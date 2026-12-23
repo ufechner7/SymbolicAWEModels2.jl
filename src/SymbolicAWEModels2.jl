@@ -18,6 +18,7 @@ using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqBDF: FBDF
 using OrdinaryDiffEqRosenbrock: Rodas5P
 using PrecompileTools: @compile_workload, @setup_workload
+using SciMLBase: derivative_discontinuity!
 using SymbolicIndexingInterface: variable_index
 using Symbolics: @register_array_symbolic
 using Symbolics.SymbolicUtils: Unknown

@@ -11,6 +11,7 @@
 # It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting
 # saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
+# With a v_wind that is not 0, a gusty wind blows, see wind.jl, which changes every wind_interval seconds.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl.
 
 start_time = time()
@@ -19,6 +20,7 @@ using KiteUtils: init!, next_step!, set_data_path
 using SymbolicAWEModels
 import SymbolicAWEModels: Point
 include("gui_settings.jl")
+include("wind.jl")
 
 const PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
 
@@ -58,6 +60,11 @@ function build_saddle(file, prestretch, dyneema, tolerance, backend)
     dyneema && merge!(params, YAML.load_file(joinpath(dirname(file), "dyneema.yaml")))
     set = Settings("system.yaml")
     set.v_wind = Float64(params["v_wind"])
+    if v_wind != 0  # the wind is wind_vec, the same at all heights
+        set.use_wind_vec = true
+        set.profile_law = 0
+        set.wind_vec = gust_wind(v_wind, 0.0)
+    end
     set.g_earth = Float64(params["g_earth"])
     set.l_tether = Float64(params["l_tether"])
     set.abs_tol = set.rel_tol = tolerance
@@ -67,10 +74,26 @@ function build_saddle(file, prestretch, dyneema, tolerance, backend)
     return sam, points, segments
 end
 
-"""Simulate `n_steps` samples."""
-function fly!(sam, n_steps)
-    for _ in 1:n_steps
-        next_step!(sam)
+"""The times [s] at which the simulation of `n_steps` samples stops, after the start: the samples and the
+changes of the wind. For each, the time to it from the one before, and if it is a sample."""
+function stops(sam, n_steps)
+    samples = (1:n_steps) ./ sam.set.sample_freq
+    changes = v_wind == 0 ? Float64[] : wind_interval:wind_interval:last(samples)
+    # rounded, so that a change at a sample is not a time just next to it
+    times = sort!(unique(round.([samples; changes]; digits = 9)))
+    is_sample = in(Set(round.(samples; digits = 9)))
+    return collect(zip(times, round.(diff([0.0; times]); digits = 9), is_sample.(times)))
+end
+
+"""Simulate `n_steps` samples, and call `at_sample` at each."""
+function fly!(sam, n_steps, at_sample = () -> nothing)
+    for (time, dt, is_sample) in stops(sam, n_steps)
+        if v_wind != 0  # the wind since the last change
+            changed = floor((time - dt) / wind_interval + 1e-6) * wind_interval
+            sam.set.wind_vec = gust_wind(v_wind, changed)
+        end
+        next_step!(sam; dt)
+        is_sample && at_sample()
     end
     return nothing
 end
@@ -81,10 +104,7 @@ function sample_states!(sam, n_points, n_steps)
     state() = ([collect(run_value(sam, :points, i, :pos_w)) for i in 1:n_points],
                [collect(run_value(sam, :points, i, :vel_w)) for i in 1:n_points])
     states = [state()]
-    for _ in 1:n_steps
-        next_step!(sam)
-        push!(states, state())
-    end
+    fly!(sam, n_steps, () -> push!(states, state()))
     return states
 end
 
@@ -113,6 +133,8 @@ backend_name = gui_setting("saw_backend")
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
           error("saw_backend must be monolith or kernel, not $backend_name")
 runs = parse(Int, gui_setting("runs"))
+v_wind = parse(Float64, gui_setting("v_wind"))
+wind_interval = parse(Float64, gui_setting("wind_interval"))
 # a new data directory: SymbolicAWEModels.jl stores the compiled model there, and would load it in
 # the next run
 data = joinpath(mktempdir(), "saddle_form")
@@ -124,7 +146,8 @@ n_steps = Int(YAML.load_file(file)["params"]["n_steps"])
 build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, dyneema, tolerance, backend))
 first_time = @elapsed fly!(sam, n_steps)
 report_saddle(sam, points, length(segments), name, prestretch)
-println("tolerance: $tolerance, backend: $backend_name", dyneema ? ", dyneema" : "")
+println("tolerance: $tolerance, backend: $backend_name", dyneema ? ", dyneema" : "",
+        v_wind == 0 ? "" : ", wind $v_wind m/s, changing every $wind_interval s")
 
 best_time = first_time
 for _ in 2:runs

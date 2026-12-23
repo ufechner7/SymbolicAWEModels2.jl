@@ -129,6 +129,12 @@ select_prestretch() = select_setting("prestretch", ["true", "false"])
 """Select if the springs are those of a Dyneema tether, then always pre-stretched, for sim_saddle, sim_saw and sim_casadi."""
 select_dyneema() = select_setting("dyneema", ["true", "false"])
 
+"""Select the mean speed [m/s] of a gusty wind, 0 for none, for sim_saddle, sim_saw and sim_casadi."""
+select_wind() = select_setting("v_wind", ["0", "5", "10", "15", "20"])
+
+"""Select how often the wind changes, the time [s] between two changes."""
+select_wind_interval() = select_setting("wind_interval", ["0.01", "0.02", "0.05", "0.1"])
+
 """Select the grid size of sim_saddle, one of those with a mesh file in data/saddle_form."""
 function select_grid()
     files = readdir(joinpath(dirname(@__DIR__), "data", "saddle_form"))
@@ -160,6 +166,8 @@ function saddle_menu()
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
                "select_dyneema:     select if the springs are of Dyneema, much stiffer and always pre-stretched" => select_dyneema,
+               "select_wind:        select the mean speed of a gusty wind, 0 for none" => select_wind,
+               "select_wind_interval: select how often the wind changes" => select_wind_interval,
                "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
                "select_saw_tolerance: select another tolerance for sim_saw" => select_saw_tolerance,
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,

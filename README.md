@@ -76,6 +76,10 @@ by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh
 `select_dyneema`, the springs get the stiffness, damping and diameter of the Dyneema tether of
 [KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), from `data/saddle_form/dyneema.yaml`: 29 000
 times the stiffness of the mesh file. They are then always pre-stretched, whatever `prestretch` says.
+With a `v_wind` that is not 0, selected with `select_wind`, a gusty wind acts on the springs in all three
+packages. It is the same at all heights, and changes every `wind_interval` seconds, 0.02 by default. The
+solvers stop at each change and at each sample, every 0.05 s. In your own code, pass any function of the time:
+`simulate(model, prob; wind = t -> [10 + sin(t), 0, 0], wind_interval = 0.02)`.
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):

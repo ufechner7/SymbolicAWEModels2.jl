@@ -40,18 +40,19 @@ function SpringJacobian(kernel::SpringKernel)
                           reshape(places, 72, :), reshape(factors, 72, :))
 end
 
-function (jac::SpringJacobian)(J, u, _p, _t)
+function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
     velocity = reshape(view(u, 3nfree+1:6nfree), 3, nfree)
+    wind = SVector{3}(wind_values(p))
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
     values[jac.diagonal] .= .-jac.damping_rate
     @inbounds for (s, ends) in enumerate(m.springs)
-        block = ForwardDiff.jacobian(x -> spring_forces(k, s, x),
+        block = ForwardDiff.jacobian(x -> spring_forces(k, s, x, wind),
                                      spring_inputs(position, velocity, m, ends))
         for e in 1:72
             place = jac.places[e, s]

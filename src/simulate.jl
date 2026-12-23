@@ -5,7 +5,7 @@
     build_problem(model::SpringModel)
 
 The `ODEProblem` of `model`: the right-hand side from ModelingToolkit, the sparse Jacobian from
-ForwardDiff, and the free nodes at rest at their start positions.
+ForwardDiff, and the free nodes at rest at their start positions, without wind.
 """
 function build_problem(model::SpringModel)
     m = model.mesh
@@ -36,18 +36,72 @@ function build_solver(name)
 end
 
 """
-    simulate(model, prob = build_problem(model); options...)
+    simulate(model, prob = build_problem(model); wind = nothing, wind_interval = 0.02, options...)
 
 Solve `prob`, the problem of `model`, with the solver and the options of `model`; `options`
 (`abstol`, `reltol`, ...) replace or add to them. Only the start and the end are saved, unless
 `save_everystep = true` or `saveat` is given, such as `saveat = sample_times(model)`.
+
+`wind` is a function of the time [s] that returns the wind velocity [m/s], three numbers. It is the
+same at all heights, and acts on the springs with air drag. It is evaluated every `wind_interval` [s],
+and held constant until the next time. The solver stops at each change, and goes on
+with the same step size. FBDF does not restart there: this would make its error larger, because its first
+step after a restart has order 1.
 """
-function simulate(model::SpringModel, prob = build_problem(model); options...)
+function simulate(model::SpringModel, prob = build_problem(model); wind = nothing, wind_interval = 0.02,
+                  options...)
+    changes = wind === nothing ? Float64[] : wind_times(model.duration, wind_interval)
+    options = (; model.solver_options..., options...)
+    if !isempty(changes)
+        model.drag === nothing && error("$(model.name): wind needs springs with air drag")
+        options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))
+    end
+    set_wind!(prob.p, wind === nothing ? zeros(3) : wind(0.0))  # also resets that of an earlier run
     integrator = init(prob, build_solver(model.solver); save_everystep = false,
                       saveat = Float64[],  # the same type as sample_times: no new compile
-                      model.solver_options..., options...)
+                      options...)
     keep_stored_zeros!(integrator.cache)
+    for time in changes
+        advance!(integrator, time) || return integrator.sol
+        set_wind!(integrator.p, wind(time))
+        # true: evaluate the rates again, with the new wind; but FBDF would also restart
+        derivative_discontinuity!(integrator, !(integrator.alg isa FBDF))
+    end
     return solve!(integrator)
+end
+
+"""The times [s] at which the wind changes, after the start and before the end."""
+function wind_times(duration, interval)
+    interval > 0 || error("wind_interval must be positive")
+    # rounded, so that 5 * 0.02 is the sample at 0.1 and not a time just next to it
+    times = round.((1:ceil(Int, duration / interval)) .* interval; digits = 12)
+    return filter(<(duration - 1e-9), times)
+end
+
+"""The times of both vectors, sorted, each only once."""
+function merge_times(a, b)
+    times = sort!([a; b])
+    return [time for (i, time) in enumerate(times) if i == 1 || time - times[i-1] > 1e-9]
+end
+
+"""Set the wind [m/s] in the parameters `p` of a problem or an integrator."""
+function set_wind!(p, wind)
+    length(wind) == 3 || error("the wind must have three components, not $(length(wind))")
+    wind_values(p) .= wind
+    return nothing
+end
+
+"""Step `integrator` to `time`, one of its `tstops`. Returns false if the solver failed."""
+function advance!(integrator, time)
+    while integrator.t < time - 1e-9
+        step!(integrator)
+        code = SciMLBase.check_error(integrator)
+        if code != SciMLBase.ReturnCode.Success
+            integrator.sol = SciMLBase.solution_new_retcode(integrator.sol, code)
+            return false
+        end
+    end
+    return true
 end
 
 """Workaround for https://github.com/SciML/LinearSolve.jl/issues/1596: by default LinearSolve

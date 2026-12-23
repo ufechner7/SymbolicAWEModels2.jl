@@ -35,7 +35,7 @@ function read_params(data, file)
     params = data["params"]
     value(key) = Float64(required(params, key, file))
     value("compression_frac") == 1 || error("$file: compression_frac must be 1")
-    value("v_wind") == 0 || error("$file: v_wind must be 0, wind is not supported yet")
+    value("v_wind") == 0 || error("$file: v_wind must be 0, pass the wind to simulate")
     prestretch = required(params, "prestretch", file)
     prestretch isa Bool || error("$file: prestretch must be true or false")
     n_steps = required(params, "n_steps", file)
@@ -90,7 +90,7 @@ damping [Ns] are divided by the rest length of each spring. The rest length is `
 with `prestretch: true` $PRESTRETCH times the start length. `world_frame_damping` is a damping per
 unit mass [1/s]. The springs have air drag (`cd_tether`) and mass (`rho_tether`), half on each
 end. The simulation takes `n_steps` samples at `sample_freq`, and the solver stops at each.
-`compression_frac` must be 1 and `v_wind` 0. `l_tether` is not used.
+`compression_frac` must be 1 and `v_wind` 0: the wind is an argument of [`simulate`](@ref). `l_tether` is not used.
 
 With `bench`, the model is that of the benchmarks in mtk-casadi-bench instead: always
 pre-stretched, no drag and no mass of the springs, `world_frame_damping` in Ns/m, and

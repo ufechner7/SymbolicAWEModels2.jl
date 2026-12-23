@@ -10,3 +10,5 @@ gui:
     saw_backend: monolith # backend of sim_saw: monolith or kernel
     saw_tolerance: same    # tolerance of sim_saw, or same: that of the setting tolerance
     casadi_tolerance: same # tolerance of sim_casadi, or same: that of the setting tolerance
+    v_wind: 0            # mean speed of a gusty wind [m/s], 0: no wind
+    wind_interval: 0.02  # time between two changes of the wind [s]
