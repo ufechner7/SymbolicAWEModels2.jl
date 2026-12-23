@@ -39,8 +39,8 @@ end
         @test_throws "unknown solver" simulate(load_model(data; solver = "euler"))
     end
 
-    # 3 to 5 were written by hand, 10 and 20 by bin/saddle_mesh.jl
-    @testset "mesh of grid size $g" for g in (3, 4, 5, 10, 20)
+    # 3 to 5 were written by hand, 10, 20 and 40 by bin/saddle_mesh.jl
+    @testset "mesh of grid size $g" for g in (3, 4, 5, 10, 20, 40)
         mesh = load_model(data; file = mesh_file(g)).mesh
         nodes, springs = saddle_mesh(g)
         @test length(mesh.start) == length(nodes) == g^2 + (g - 1)^2
