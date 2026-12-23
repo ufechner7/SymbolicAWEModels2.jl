@@ -1,11 +1,12 @@
-Julia 1.14.0-rc1, SymbolicAWEModels2 92910bb, SymbolicAWEModels.jl fe223362
+Julia 1.14.0-rc1, SymbolicAWEModels2 38287ca, SymbolicAWEModels.jl fe223362
 
-Problem: grid 10, prestretch false; without Julia's native code cache and earlier C code; one thread on core 2
+Problem: grid 10, prestretch true, dyneema true, no wind; without Julia's native code cache and earlier C code; one thread on core 2
 
 | package | solver | tolerance | steps | rejected | setup [s] | first run [s] | setup + first run [s] | best of 3 runs [ms] | per step [µs] | max. displacement [m] | max. error [m] |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| CasADi | rodas5p | 0.0016 | 347 | 4 | 1.11 | 0.069 | 1.18 | 68.99 | 198.8 | 1.9764 | 0.0008 |
-| SymbolicAWEModels2 | rodas5p | 0.015 | 399 | 3 | 0.27 | 0.47 | 0.74 | 226.05 | 566.5 | 1.9763 | 0.00077 |
-| SymbolicAWEModels.jl (kernel) | fbdf | 0.0001 | 1980 | 40 | 13.12 | 0.42 | 13.54 | 398.47 | 201.2 | 1.9762 | 0.00078 |
+| CasADi | rodas5p | 8e-05 | 1148 | 54 | 1.2 | 0.246 | 1.45 | 242.47 | 211.2 | 0.1886 | 0.00044 |
+| SymbolicAWEModels2 | dnordsieckbdf_schur | 1.0e-5 | 5244 | 14 | 0.42 | 1.55 | 1.97 | 185.23 | 35.3 | 0.1886 | 0.00046 |
+| SymbolicAWEModels.jl (monolith) | fbdf | 0.0001 | 4365 | 152 | 94.53 | 11.89 | 106.42 | 10544.89 | 2415.8 | 0.1886 | 0.00044 |
+| SymbolicAWEModels.jl (kernel) | fbdf | 0.0001 | 4290 | 156 | 12.99 | 1.09 | 14.08 | 823.16 | 191.9 | 0.1886 | 0.00045 |
 
 Max. error: the largest distance of any node, at any sample, from a reference solution with a tolerance of at most 1e-8, computed with SymbolicAWEModels2

@@ -6,7 +6,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs, without wind, tethers or wings. The API will change.
+> and springs in a uniform wind, without tethers or wings. The API will change.
 > For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl).
 
@@ -71,7 +71,8 @@ its grid size, whether the springs are pre-stretched, the tolerance and the numb
 benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
 in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
-by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
+by git. The entry `reset_defaults` sets it back to the defaults. The script `examples/saddle_form.jl` uses it
+too, unless you pass a mesh file and solver.
 `prestretch` in `data/gui.yml` replaces the value in the mesh file. With `dyneema: true`, selected with
 `select_dyneema`, the springs get the stiffness, damping and diameter of the Dyneema tether of
 [KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), from `data/saddle_form/dyneema.yaml`: 29 000
@@ -96,7 +97,7 @@ selected grid size, pre-stretch, tolerance and number of runs, but always the so
 The entry `select_saw_tolerance` selects another tolerance for them, to compare the times at a similar error
 when `sim_saddle` uses Rodas5P: for grid size 10 without pre-stretch, FBDF with 0.0001 matches
 `rodas5p` with 0.015.
-The entry `select_saw_backend` selects its backend: `monolith`, its default, or `kernel`, which is
+The entry `select_saw_backend` selects its backend: `monolith`, or `kernel`, the default, which is
 closer to this package.
 Use a version of SymbolicAWEModels.jl with
 [pull request 557](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl/pull/557): older ones divide the
@@ -120,6 +121,54 @@ core (2, or that of the environment variable `CORE`), and saves a table of their
 Precompiling the package simulates a small net with each solver and saves a log, so that the first simulation in
 a session compiles less. This takes about 20 s after each change in `src/`. To switch it off, see
 `src/precompile_workload.jl`.
+
+## Reproducing the benchmark
+
+The table in [docs/bench_all.md](docs/bench_all.md) compares CasADi, this package and both backends of
+SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Linux:
+
+1. Install Julia 1.14 (the table: 1.14.0-rc1, juliaup channel `1.14+opt`) and make it the default of
+   juliaup. Install [uv](https://docs.astral.sh/uv/) and a C compiler, and add Revise as described under
+   [Requirements](#requirements).
+2. Clone and install both packages next to each other. The first line of the table gives the commits:
+
+   ```bash
+   git clone https://github.com/ufechner7/SymbolicAWEModels2.jl.git
+   git clone https://github.com/OpenSourceAWE/SymbolicAWEModels.jl.git
+   git -C SymbolicAWEModels.jl checkout fe223362
+   (cd SymbolicAWEModels.jl && ./bin/install)
+   cd SymbolicAWEModels2.jl
+   ./bin/install
+   ```
+
+   This uses the latest version of this package. The table was made with commit `38287ca`, whose default
+   settings were others.
+3. Check the settings in `data/gui.yml`. The defaults are those of the table. If you changed them, use
+   `reset_defaults` in the menu, or set these values:
+
+   | setting | value |
+   |---|---|
+   | `solver` | `dnordsieckbdf_schur` |
+   | `grid` | 10 |
+   | `dyneema` | true (the springs are then always pre-stretched) |
+   | `tolerance` | 1e-5 |
+   | `casadi_tolerance` | 8e-5 |
+   | `saw_tolerance` | 0.0001 |
+   | `v_wind` | 0 |
+   | `runs` | 3 |
+
+4. Close other programs, and run the benchmark. It takes about five minutes, most of it for the monolith
+   backend. It deletes Julia's native code cache, so the next start of other projects is slower:
+
+   ```bash
+   ./bin/run_julia examples/bench_all.jl
+   ```
+
+   The table is printed and saved to `output/bench/<timestamp>.md`.
+
+The times depend on the computer: those in the table are from an AMD Ryzen 7 7840U, with one thread on core 2.
+The steps and errors should be nearly the same everywhere. The tolerances give a similar error only for this
+problem. For other settings, compare the column `max. error` and adjust them.
 
 ## Running the tests
 
