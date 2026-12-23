@@ -1,14 +1,14 @@
 # The settings of sim_saddle in examples/menu.jl. The menu copies this file to gui.yml, which is
 # not in git, and changes the values there.
 gui:
-    solver: fbdf         # fbdf, rodas5p, dnordsieckbdf, or one of them with _schur
-    grid: 4              # grid size g of the mesh file saddle_form/saddle_gridsize<g>.yaml
-    prestretch: true     # true: pre-stretched springs, false: the rest_length of the mesh file
-    dyneema: false       # true: springs of Dyneema, always pre-stretched, false: the soft springs of the mesh file
-    tolerance: 0.01      # absolute and relative tolerance of the solver
-    runs: 10             # number of runs, the best time is reported
-    saw_backend: monolith # backend of sim_saw: monolith or kernel
-    saw_tolerance: same    # tolerance of sim_saw, or same: that of the setting tolerance
-    casadi_tolerance: same # tolerance of sim_casadi, or same: that of the setting tolerance
+    solver: dnordsieckbdf_schur         # fbdf, rodas5p, dnordsieckbdf, or one of them with _schur
+    grid: 10              # grid size g of the mesh file saddle_form/saddle_gridsize<g>.yaml
+    prestretch: false     # true: pre-stretched springs, false: the rest_length of the mesh file
+    runs: 3             # number of runs, the best time is reported
+    tolerance: 1e-5      # absolute and relative tolerance of the solver
+    saw_backend: kernel # backend of sim_saw: monolith or kernel
+    casadi_tolerance: 8e-5 # tolerance of sim_casadi, or same: that of the setting tolerance
+    saw_tolerance: 0.0001    # tolerance of sim_saw, or same: that of the setting tolerance
+    dyneema: true       # true: springs of Dyneema, false: the soft springs of the mesh file
     v_wind: 0            # mean speed of a gusty wind [m/s], 0: no wind
     wind_interval: 0.02  # time between two changes of the wind [s]

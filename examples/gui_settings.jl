@@ -46,3 +46,9 @@ function set_gui_setting(key, value, file = gui_file())
     write(file, replace(read_gui(file), gui_pattern(key) => SubstitutionString("\\g<1>$value")))
     return nothing
 end
+
+"""Replace the settings `file` by its default."""
+function reset_gui(file = gui_file())
+    write(file, read("$file.default"))
+    return nothing
+end

@@ -6,7 +6,7 @@
 #
 #     julia --project=../SymbolicAWEModels.jl examples/saddle_form_saw.jl
 #
-# The setting saw_backend selects its backend: monolith (its default) or kernel. If given,
+# The setting saw_backend selects its backend: monolith or kernel (the default). If given,
 # the first argument replaces it, as in bench_all.jl. The kernel backend is closer to
 # SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
 # It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting

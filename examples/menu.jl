@@ -161,6 +161,18 @@ select_saw_backend() = select_setting("saw_backend", ["monolith", "kernel"])
 """Select how often sim_saddle runs the simulation. With more than one run it reports the best time."""
 select_runs() = select_setting("runs", ["1", "3", "5", "10", "20", "50"])
 
+"""Set all settings to those of data/gui.yml.default, after a confirmation."""
+function reset_defaults()
+    choice = request("Replace all settings by the defaults?", RadioMenu(["cancel", "reset"]))
+    if choice == 2
+        reset_gui()
+        println("All settings are now the defaults:\n\n", read_gui(gui_file()))
+    else  # cancel, or -1 for `q`
+        println("The settings are unchanged.")
+    end
+    return nothing
+end
+
 function saddle_menu()
     entries = ["select_solver:      select the solver of sim_saddle" => select_solver,
                "select_grid:        select the grid size of sim_saddle" => select_grid,
@@ -173,6 +185,7 @@ function saddle_menu()
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,
                "select_saw_backend: select the backend of sim_saw" => select_saw_backend,
                "select_runs:        select the number of runs of sim_saddle" => select_runs,
+               "reset_defaults:     set all settings to those of data/gui.yml.default" => reset_defaults,
                "sim_saddle:         run a single simulation" => sim_saddle,
                "sim_saddle_clean:   delete the native code cache, then simulate in a new process" => sim_saddle_clean,
                "sim_saw:            the same as sim_saddle, but with SymbolicAWEModels.jl in a new process" => sim_saw,
