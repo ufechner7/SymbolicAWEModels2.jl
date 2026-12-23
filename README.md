@@ -67,7 +67,7 @@ The same as a script, with timing:
 ```
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to benchmark the
-solvers and to show the newest benchmark results.
+solvers, to show the newest benchmark results and to plot the net in 3D with GLMakie.
 
 ## Running the tests
 

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# A menu to simulate and to benchmark the saddle form. In a session of bin/run_julia, type `menu()`.
+# A menu to simulate, benchmark and plot the saddle form. In a session of bin/run_julia, type `menu()`.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -40,10 +40,14 @@ function show_saddle()
     return nothing
 end
 
+"""Plot the net at the end of the last simulation in 3D. Loads GLMakie at the first call."""
+plot_saddle() = include(joinpath(@__DIR__, "plot_saddle.jl"))
+
 function saddle_menu()
     entries = ["sim_saddle:   run a single simulation" => sim_saddle,
                "bench_saddle: benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "show_saddle:  show the newest result table" => show_saddle]
+               "show_saddle:  show the newest result table" => show_saddle,
+               "plot_saddle:  plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)
