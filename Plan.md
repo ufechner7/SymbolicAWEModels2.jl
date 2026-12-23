@@ -39,7 +39,7 @@ defines `menu()` if this file exists. The entries:
 - `bench_saddle`: run `bin/bench` for g = 4, 10 and 20 with the solvers `fbdf`, `fbdf_schur`,
   `rodas5p` and `rodas5p_schur` on the benchmark problem. Call the script, do not time inside the
   session: it uses a new process per case, one thread and one core.
-- `show_saddle`: show the newest result table in `output/bench`, or a message if there is none
+- `show_bench_table`: show the newest result table in `output/bench`, or a message if there is none
   (the folder is not in git)
 - `quit`
 

@@ -91,7 +91,7 @@ function open_browser(file)
 end
 
 """Show the newest table of bin/bench in the web browser, or here if there is none to open."""
-function show_saddle()
+function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
@@ -156,7 +156,7 @@ function saddle_menu()
                "sim_saddle:       run a single simulation" => sim_saddle,
                "sim_saddle_clean: delete the native code cache, then simulate in a new process" => sim_saddle_clean,
                "bench_saddle:     benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "show_saddle:      show the newest result table in the web browser" => show_saddle,
+               "show_bench_table: show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:      plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])
     while true
