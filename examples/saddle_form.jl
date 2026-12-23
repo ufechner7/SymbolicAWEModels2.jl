@@ -7,52 +7,47 @@
 #     bin/run_julia examples/saddle_form.jl [file.yaml] [fbdf|rodas5p][_schur] [bench]
 #
 # The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
-# setting prestretch there replaces that of the mesh file. With bench it is always true.
+# setting prestretch there replaces that of the mesh file, and tolerance both tolerances of
+# settings.yaml. With bench, prestretch is always true and the tolerance 1e-6.
 # The setting runs is the number of runs, including the first, which also compiles. With more than
 # one, the best time is reported too.
-# The net at the end is saved to output/saddle_net.toml, for plot_saddle.jl.
+# A log in the format of KiteUtils.jl is saved to output/saddle_form.arrow, for plot_saddle.jl.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using TOML
 using Timers
 tic()
 using SymbolicAWEModels2
 include("gui_settings.jl")
 
-"""Save the net of `model` at the end of the simulation `sol` to `file`."""
-function save_net(file, model, sol)
-    mesh = model.mesh
-    net = Dict("name" => model.name, "solver" => model.solver, "time" => sol.t[end],
-               "nodes" => [collect(final_position(model, sol, i)) for i in eachindex(mesh.start)],
-               "fixed" => collect(mesh.free .== 0), "springs" => collect.(mesh.springs))
-    mkpath(dirname(file))
-    open(io -> TOML.print(io, net), file, "w")
-    return nothing
-end
-
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
 solver = get(() -> gui_setting("solver"), ARGS, 2)
 prestretch = parse(Bool, gui_setting("prestretch"))
+tolerance = parse(Float64, gui_setting("tolerance"))
 runs = parse(Int, gui_setting("runs"))
 bench = get(ARGS, 3, "") == "bench"
 
 build_time = @elapsed begin
-    model = load_model(data; file, solver, prestretch, bench)
+    model = load_model(data; file, solver, prestretch, tolerance, bench)
     prob = build_problem(model)
 end
 first_time = @elapsed sol = simulate(model, prob)
 best_time = minimum(@elapsed(simulate(model, prob)) for _ in 2:runs; init = first_time)
 
 report(model, sol)
+println("tolerance: $(model.solver_options.abstol)")
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
 runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
                   "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
 println()
 toc()
-save_net(joinpath(dirname(@__DIR__), "output", "saddle_net.toml"), model, sol)
+
+# one more simulation for the log, because the timed ones save only the start and the end
+save_log(model, simulate(model, prob; saveat = sample_times(model)), "saddle_form";
+         path = joinpath(dirname(@__DIR__), "output"))
+println("Saved the log output/saddle_form.arrow.")
 nothing

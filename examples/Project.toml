@@ -1,5 +1,6 @@
 [deps]
 GLMakie = "e9467ef8-e4e7-5192-8a1a-b1aee30e663a"
+KiteUtils = "90980105-b163-44e5-ba9f-8b1c83bb0533"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
 SymbolicAWEModels2 = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 Timers = "21f18d07-b854-4dab-86f0-c15a3821819a"
@@ -9,4 +10,5 @@ SymbolicAWEModels2 = {path = ".."}
 
 [compat]
 GLMakie = "0.13"
+KiteUtils = "0.14.2"
 Timers = "0.1.6"

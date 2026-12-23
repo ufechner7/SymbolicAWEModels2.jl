@@ -67,16 +67,39 @@ The same as a script, with timing:
 ```
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
-its grid size, whether the springs are pre-stretched and the number of runs, to
+its grid size, whether the springs are pre-stretched, the tolerance and the number of runs, to
 benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
 in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
 by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
 `prestretch` in `data/gui.yml` replaces the value in the mesh file.
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
-the session compile again. It shows the last simulation, saved in `output/saddle_net.toml`.
+the session compile again. It shows the last simulation, from the newest log in `output/`.
+Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
+`output/saddle_form.arrow`, `output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
+`output/saddle_form_casadi.arrow` for `sim_casadi` and
+`sim_casadi_clean`. Read it with `load_log` of KiteUtils.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
+The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
+SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
+`SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They use the
+selected grid size, pre-stretch, tolerance and number of runs, but always the solver FBDF.
+Use a version of SymbolicAWEModels.jl with
+[pull request 557](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl/pull/557): older ones divide the
+unit stiffness and damping of a spring by its current length, not by its rest length. Without
+pre-stretch, where the springs are stretched to many times their rest length, their results are very
+different.
+The entry `sim_casadi` runs the simulation with [CasADi](https://web.casadi.org) from Python, in
+[casadi/](casadi/saddle_form.py), with the selected grid size, pre-stretch, tolerance and number of runs, but
+always the solver Rodas5P. It needs [uv](https://docs.astral.sh/uv/), which installs the Python
+packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
+earlier runs, to show the full build time. The integrator is copied from
+[symawe-casadi](casadi/symawe_casadi/README.md).
+
+Precompiling the package simulates a small net with each solver and saves a log, so that the first simulation in
+a session compiles less. This takes about 20 s after each change in `src/`. To switch it off, see
+`src/precompile_workload.jl`.
 
 ## Running the tests
 

@@ -1,0 +1,9 @@
+[project]
+name = "saddle-form-casadi"
+version = "0.1.0"
+description = "The saddle form of SymbolicAWEModels2.jl with CasADi from Python"
+requires-python = ">=3.11"
+dependencies = ["casadi>=3.7", "numpy", "pyarrow", "pyyaml", "scipy"]
+
+[tool.uv]
+package = false

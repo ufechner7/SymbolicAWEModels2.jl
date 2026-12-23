@@ -10,3 +10,5 @@ LocalPreferences.toml
 .JETLSConfig.toml
 /output/
 /data/gui.yml
+/casadi/.venv/
+__pycache__/
