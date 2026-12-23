@@ -127,8 +127,8 @@ These tolerances give a similar error for grid size 10:
 packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
 earlier runs, to show the full build time. The integrator is copied from
 [symawe-casadi](casadi/symawe_casadi/README.md).
-The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean`, `sim_saddle_clean`
-and `sim_saw_clean`, the last one with both backends, with the settings of `data/gui.yml`, all on one
+The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean` and `sim_saddle_clean`,
+and with the environment variable `SAW=true` also `sim_saw_clean`, with both backends, with the settings of `data/gui.yml`, all on one
 core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
@@ -176,7 +176,7 @@ SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Lin
    backend. It deletes Julia's native code cache, so the next start of other projects is slower:
 
    ```bash
-   ./bin/run_julia examples/bench_all.jl
+   SAW=true ./bin/run_julia examples/bench_all.jl
    ```
 
    The table is printed and saved to `output/bench/<timestamp>.md`.

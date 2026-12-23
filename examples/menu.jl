@@ -29,7 +29,7 @@ function bench_saddle()
     return nothing
 end
 
-"""Compare the packages: run sim_casadi_clean, sim_saddle_clean and sim_saw_clean, and write a table for
+"""Compare the packages: run sim_casadi_clean and sim_saddle_clean, with SAW=true also sim_saw_clean, and write a table for
 show_bench_table."""
 bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
 
@@ -193,7 +193,7 @@ function saddle_menu()
                "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "bench_all:          compare CasADi, this package and SymbolicAWEModels.jl, each without caches" => bench_all,
+               "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])

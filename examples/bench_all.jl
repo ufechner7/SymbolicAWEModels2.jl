@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Compare CasADi, SymbolicAWEModels2 and SymbolicAWEModels.jl: run sim_casadi_clean, sim_saddle_clean and
-# sim_saw_clean with the settings of data/gui.yml, and save a table to output/bench/<timestamp>.md.
-# SymbolicAWEModels.jl runs with both of its backends, monolith and kernel, whatever saw_backend says.
+# Compare CasADi and SymbolicAWEModels2: run sim_casadi_clean and sim_saddle_clean with the settings of
+# data/gui.yml, and save a table to output/bench/<timestamp>.md.
+# With the environment variable SAW=true, also run sim_saw_clean, for SymbolicAWEModels.jl, with both of its
+# backends, monolith and kernel, whatever saw_backend says. This is off by default, because it is slow.
 # Show it with show_bench_table of the menu.
 #
-#     bin/run_julia examples/bench_all.jl
+#     [SAW=true] bin/run_julia examples/bench_all.jl
 #
 # All simulations run on one core, with one thread: core 2, or that of the environment variable CORE,
 # as in bin/bench. macOS cannot pin a process to a core.
@@ -72,17 +73,17 @@ function commit(directory)
 end
 
 """Run the `simulations`, pairs of a package name and a function, each on the processor
-`core`, and save the table to `directory`."""
-function compare_packages(simulations, core, directory)
+`core`, and save the table to `directory`. `with_saw` tells if SymbolicAWEModels.jl is among them."""
+function compare_packages(simulations, core, directory; with_saw)
     grid, prestretch, dyneema, runs = gui_setting.(("grid", "prestretch", "dyneema", "runs"))
     v_wind, wind_interval = gui_setting.(("v_wind", "wind_interval"))
     wind = parse(Float64, v_wind) == 0 ? "no wind" : "wind $v_wind m/s, changing every $wind_interval s"
     dyneema == "true" && (prestretch = "true")  # as in src/read_yaml.jl
     # the smallest, because the reference solution has to be more accurate than all of them
-    tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("saw_tolerance"),
-                    own_tolerance("casadi_tolerance"))
+    tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("casadi_tolerance"))
+    with_saw && (tolerance = min(tolerance, own_tolerance("saw_tolerance")))
     versions = "Julia $VERSION, SymbolicAWEModels2 $(commit(dirname(@__DIR__)))"
-    saw = saw_directory()
+    saw = with_saw ? saw_directory() : nothing
     saw === nothing || (versions *= ", SymbolicAWEModels.jl $(commit(saw))")
     rows, logs, failed = String[], String[], String[]
     log_directory = mktempdir()  # copies of the logs, because two simulations can write the same file
@@ -120,9 +121,11 @@ function compare_packages(simulations, core, directory)
     return nothing
 end
 
-compare_packages(["CasADi" => sim_casadi_clean,
-                  "SymbolicAWEModels2" => sim_saddle_clean,
-                  "SymbolicAWEModels.jl (monolith)" => (; core) -> sim_saw_clean(; core, backend = "monolith"),
-                  "SymbolicAWEModels.jl (kernel)" => (; core) -> sim_saw_clean(; core, backend = "kernel")],
-                 Sys.isapple() ? nothing : parse(Int, get(ENV, "CORE", "2")),
-                 joinpath(dirname(@__DIR__), "output", "bench"))
+let with_saw = parse(Bool, get(ENV, "SAW", "false"))
+    simulations = Pair{String, Function}["CasADi" => sim_casadi_clean, "SymbolicAWEModels2" => sim_saddle_clean]
+    with_saw && push!(simulations,
+        "SymbolicAWEModels.jl (monolith)" => (; core) -> sim_saw_clean(; core, backend = "monolith"),
+        "SymbolicAWEModels.jl (kernel)" => (; core) -> sim_saw_clean(; core, backend = "kernel"))
+    compare_packages(simulations, Sys.isapple() ? nothing : parse(Int, get(ENV, "CORE", "2")),
+                     joinpath(dirname(@__DIR__), "output", "bench"); with_saw)
+end
