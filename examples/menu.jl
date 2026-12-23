@@ -14,6 +14,33 @@ using REPL.TerminalMenus
 """Run a single simulation and print the report. Leaves `model` and `sol` in the session."""
 sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
 
+"""
+Delete Julia's native code cache, which holds the code that earlier sessions compiled, for all
+projects. It exists since Julia 1.14. The precompiled packages are not touched.
+"""
+function delete_objcache()
+    version = "v$(VERSION.major).$(VERSION.minor)"
+    directory = get(ENV, "JULIA_OBJCACHE_PATH",
+                    joinpath(first(DEPOT_PATH), "cache", version, "objcache-lmdb1"))
+    files = [joinpath(root, name) for (root, _, names) in walkdir(directory; onerror = Returns(nothing))
+             for name in names if name in ("data.mdb", "lock.mdb")]
+    foreach(rm, files)
+    println(isempty(files) ? "No native code cache to delete." :
+            "Deleted the native code cache in $directory.")
+    return nothing
+end
+
+"""Run a single simulation without the native code cache, to see the full compile time. It uses a
+new Julia process, because this session keeps its compiled code in memory. So it leaves no `model`
+and `sol` here."""
+function sim_saddle_clean()
+    delete_objcache()
+    script = joinpath(@__DIR__, "saddle_form.jl")
+    command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script`
+    success(run(ignorestatus(command))) || println("The simulation failed.")
+    return nothing
+end
+
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
 function bench_saddle()
@@ -86,10 +113,11 @@ end
 plot_saddle() = include(joinpath(@__DIR__, "plot_saddle.jl"))
 
 function saddle_menu()
-    entries = ["sim_saddle:   run a single simulation" => sim_saddle,
-               "bench_saddle: benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "show_saddle:  show the newest result table in the web browser" => show_saddle,
-               "plot_saddle:  plot the last simulation in 3D" => plot_saddle]
+    entries = ["sim_saddle:       run a single simulation" => sim_saddle,
+               "sim_saddle_clean: delete the native code cache, then simulate in a new process" => sim_saddle_clean,
+               "bench_saddle:     benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
+               "show_saddle:      show the newest result table in the web browser" => show_saddle,
+               "plot_saddle:      plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

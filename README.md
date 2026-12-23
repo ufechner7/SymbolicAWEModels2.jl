@@ -68,6 +68,8 @@ The same as a script, with timing:
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to benchmark the
 solvers, to show the newest benchmark results in the web browser and to plot the net in 3D with GLMakie.
+The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
+1.14), to show the full compile time. All projects share this cache, so their next start is slower.
 
 ## Running the tests
 
