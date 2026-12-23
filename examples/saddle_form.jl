@@ -5,6 +5,8 @@
 # to its equilibrium from a flat start.
 #
 #     bin/run_julia examples/saddle_form.jl [file.yaml] [fbdf|rodas5p][_schur] [bench]
+#
+# The default mesh file and solver are those selected in the menu, stored in data/gui.yml.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -14,9 +16,11 @@ end
 using Timers
 tic()
 using SymbolicAWEModels2
+include("gui_settings.jl")
 
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
-file, solver = get(ARGS, 1, nothing), get(ARGS, 2, nothing)
+file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
+solver = get(() -> gui_setting("solver"), ARGS, 2)
 bench = get(ARGS, 3, "") == "bench"
 
 build_time = @elapsed begin

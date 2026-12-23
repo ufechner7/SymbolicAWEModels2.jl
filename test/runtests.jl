@@ -10,4 +10,5 @@ using Test
 
 @testset "SymbolicAWEModels2" begin
     include("test_saddle_form.jl")
+    include("test_gui_settings.jl")
 end

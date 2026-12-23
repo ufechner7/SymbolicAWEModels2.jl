@@ -66,8 +66,11 @@ The same as a script, with timing:
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to benchmark the
-solvers, to show the newest benchmark results in the web browser and to plot the net in 3D with GLMakie.
+In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver
+and grid size, to benchmark the solvers, to show the newest benchmark results in the web browser
+and to plot the net in 3D with GLMakie.
+The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
+by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
 
