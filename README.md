@@ -67,8 +67,9 @@ The same as a script, with timing:
 ```
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
-its grid size and whether the springs are pre-stretched, to benchmark the solvers, to show the
-newest benchmark results in the web browser and to plot the net in 3D with GLMakie.
+its grid size, whether the springs are pre-stretched and the number of runs for the best time, to
+benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
+in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
 by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
 `prestretch` in `data/gui.yml` replaces the value in the mesh file.

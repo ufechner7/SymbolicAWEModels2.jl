@@ -8,6 +8,7 @@
 #
 # The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
 # setting prestretch there replaces that of the mesh file. With bench it is always true.
+# The setting runs is the number of runs after the first, for the best time.
 # The net at the end is saved to output/saddle_net.toml, for plot_saddle.jl.
 
 using Pkg
@@ -36,6 +37,7 @@ data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
 solver = get(() -> gui_setting("solver"), ARGS, 2)
 prestretch = parse(Bool, gui_setting("prestretch"))
+runs = parse(Int, gui_setting("runs"))
 bench = get(ARGS, 3, "") == "bench"
 
 build_time = @elapsed begin
@@ -43,11 +45,11 @@ build_time = @elapsed begin
     prob = build_problem(model)
 end
 first_time = @elapsed sol = simulate(model, prob)
-best_time = minimum(@elapsed(simulate(model, prob)) for _ in 1:10)
+best_time = minimum(@elapsed(simulate(model, prob)) for _ in 1:runs)
 
 report(model, sol)
 println("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s, ",
-        "best of 10 runs $(round(1e3best_time; digits = 2)) ms, ",
+        "best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
         "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
 toc()
 save_net(joinpath(dirname(@__DIR__), "output", "saddle_net.toml"), model, sol)
