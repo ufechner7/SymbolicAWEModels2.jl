@@ -10,6 +10,7 @@ using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays, SymbolicAWEModels2,
 
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 mesh_file(g) = joinpath(data, "saddle_gridsize$g.yaml")
+include(joinpath(dirname(@__DIR__), "bin", "saddle_mesh.jl"))  # saddle_mesh
 
 """Load the model of grid size g after replacing `change` in its mesh file."""
 function changed_model(g, change; options...)
@@ -36,6 +37,18 @@ end
         @test_throws "v_wind" changed_model(4, "v_wind: 0.0" => "v_wind: 5.0")
         @test_throws "has no mass" changed_model(4, "  mass: 1.0" => "  other: 1.0")
         @test_throws "unknown solver" simulate(load_model(data; solver = "euler"))
+    end
+
+    # 3 to 5 were written by hand, 10 and 20 by bin/saddle_mesh.jl
+    @testset "mesh of grid size $g" for g in (3, 4, 5, 10, 20)
+        mesh = load_model(data; file = mesh_file(g)).mesh
+        nodes, springs = saddle_mesh(g)
+        @test length(mesh.start) == length(nodes) == g^2 + (g - 1)^2
+        @test all(isapprox(p, [n.x, n.y, n.z]; atol = 1e-9) for (p, n) in zip(mesh.start, nodes))
+        @test (mesh.free .== 0) == [n.fixed for n in nodes]
+        # the files may give the springs in another order, and their ends too
+        @test length(mesh.springs) == length(springs) == 4 * (g - 1)^2
+        @test Set(minmax(s...) for s in mesh.springs) == Set(minmax(s...) for s in springs)
     end
 
     @testset "Jacobian, bench = $bench" for bench in (false, true)
@@ -81,6 +94,12 @@ end
         for solver in ("fbdf", "rodas5p")
             model = load_model(data; solver, bench = true)
             @test position(model, simulate(model)) ≈ [1.72878765, 1.72878765, 2.32524695] atol = 2e-6
+        end
+
+        # the result of saddle/saddle_kernel.jl in mtk-casadi-bench
+        for solver in ("fbdf", "rodas5p_schur")
+            model = load_model(data; file = mesh_file(20), solver, bench = true)
+            @test position(model, simulate(model)) ≈ [0.359243531, 0.359243531, 2.442119949] atol = 2e-6
         end
     end
 end

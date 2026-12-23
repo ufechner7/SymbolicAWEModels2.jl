@@ -1,0 +1,2230 @@
+# written by bin/saddle_mesh.jl
+one_based: true
+name: "saddle_form_gridsize20"
+units: "SI"
+
+params:                   # read by examples/saddle_form.jl; all required
+  # springs
+  unit_stiffness: 24.0    # unit stiffness [N]; spring constant = unit_stiffness / rest length
+  unit_damping: 1.0       # unit damping [Ns]; damping = unit_damping / rest length
+  diameter: 0.002         # diameter of every spring [m]
+  rest_length: 0.01       # rest length l0 of every spring [m]
+  prestretch: false       # true: rest length 0.98 times each spring's start length, not rest_length
+  compression_frac: 1.0   # stiffness in compression, as a fraction of that in tension [-]
+  # nodes
+  mass: 1.0               # mass of a node that gives none [kg]
+  world_frame_damping: 1.0 # damping of the free nodes per unit mass [1/s]
+  # simulation
+  v_wind: 0.0             # wind speed [m/s]
+  g_earth: 0.0            # acceleration of gravity [m/s²]
+  l_tether: 10.0          # tether length [m]
+  n_steps: 100            # number of time steps, each 1/sample_freq of settings.yaml [-]
+
+nodes:
+  - { x: 0.0, y: 0.0, z: 0.0, fixed: true }
+  - { x: 0.5263157895, y: 0.0, z: 0.2631578947, fixed: true }
+  - { x: 1.0526315789, y: 0.0, z: 0.5263157895, fixed: true }
+  - { x: 1.5789473684, y: 0.0, z: 0.7894736842, fixed: true }
+  - { x: 2.1052631579, y: 0.0, z: 1.0526315789, fixed: true }
+  - { x: 2.6315789474, y: 0.0, z: 1.3157894737, fixed: true }
+  - { x: 3.1578947368, y: 0.0, z: 1.5789473684, fixed: true }
+  - { x: 3.6842105263, y: 0.0, z: 1.8421052632, fixed: true }
+  - { x: 4.2105263158, y: 0.0, z: 2.1052631579, fixed: true }
+  - { x: 4.7368421053, y: 0.0, z: 2.3684210526, fixed: true }
+  - { x: 5.2631578947, y: 0.0, z: 2.6315789474, fixed: true }
+  - { x: 5.7894736842, y: 0.0, z: 2.8947368421, fixed: true }
+  - { x: 6.3157894737, y: 0.0, z: 3.1578947368, fixed: true }
+  - { x: 6.8421052632, y: 0.0, z: 3.4210526316, fixed: true }
+  - { x: 7.3684210526, y: 0.0, z: 3.6842105263, fixed: true }
+  - { x: 7.8947368421, y: 0.0, z: 3.9473684211, fixed: true }
+  - { x: 8.4210526316, y: 0.0, z: 4.2105263158, fixed: true }
+  - { x: 8.9473684211, y: 0.0, z: 4.4736842105, fixed: true }
+  - { x: 9.4736842105, y: 0.0, z: 4.7368421053, fixed: true }
+  - { x: 10.0, y: 0.0, z: 5.0, fixed: true }
+  - { x: 0.2631578947, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 0.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 0.5263157895, z: 0.2631578947, fixed: true }
+  - { x: 0.5263157895, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 0.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 0.5263157895, z: 4.7368421053, fixed: true }
+  - { x: 0.2631578947, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 0.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 1.0526315789, z: 0.5263157895, fixed: true }
+  - { x: 0.5263157895, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 1.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 1.0526315789, z: 4.4736842105, fixed: true }
+  - { x: 0.2631578947, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 1.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 1.5789473684, z: 0.7894736842, fixed: true }
+  - { x: 0.5263157895, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 1.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 1.5789473684, z: 4.2105263158, fixed: true }
+  - { x: 0.2631578947, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 1.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 2.1052631579, z: 1.0526315789, fixed: true }
+  - { x: 0.5263157895, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 2.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 2.1052631579, z: 3.9473684211, fixed: true }
+  - { x: 0.2631578947, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 2.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 2.6315789474, z: 1.3157894737, fixed: true }
+  - { x: 0.5263157895, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 2.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 2.6315789474, z: 3.6842105263, fixed: true }
+  - { x: 0.2631578947, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 2.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 3.1578947368, z: 1.5789473684, fixed: true }
+  - { x: 0.5263157895, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 3.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 3.1578947368, z: 3.4210526316, fixed: true }
+  - { x: 0.2631578947, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 3.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 3.6842105263, z: 1.8421052632, fixed: true }
+  - { x: 0.5263157895, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 3.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 3.6842105263, z: 3.1578947368, fixed: true }
+  - { x: 0.2631578947, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 3.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 4.2105263158, z: 2.1052631579, fixed: true }
+  - { x: 0.5263157895, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 4.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 4.2105263158, z: 2.8947368421, fixed: true }
+  - { x: 0.2631578947, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 4.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 4.7368421053, z: 2.3684210526, fixed: true }
+  - { x: 0.5263157895, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 4.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 4.7368421053, z: 2.6315789474, fixed: true }
+  - { x: 0.2631578947, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 5.0, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 5.2631578947, z: 2.6315789474, fixed: true }
+  - { x: 0.5263157895, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 5.2631578947, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 5.2631578947, z: 2.3684210526, fixed: true }
+  - { x: 0.2631578947, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 5.5263157895, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 5.7894736842, z: 2.8947368421, fixed: true }
+  - { x: 0.5263157895, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 5.7894736842, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 5.7894736842, z: 2.1052631579, fixed: true }
+  - { x: 0.2631578947, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 6.0526315789, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 6.3157894737, z: 3.1578947368, fixed: true }
+  - { x: 0.5263157895, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 6.3157894737, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 6.3157894737, z: 1.8421052632, fixed: true }
+  - { x: 0.2631578947, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 6.5789473684, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 6.8421052632, z: 3.4210526316, fixed: true }
+  - { x: 0.5263157895, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 6.8421052632, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 6.8421052632, z: 1.5789473684, fixed: true }
+  - { x: 0.2631578947, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 7.1052631579, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 7.3684210526, z: 3.6842105263, fixed: true }
+  - { x: 0.5263157895, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 7.3684210526, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 7.3684210526, z: 1.3157894737, fixed: true }
+  - { x: 0.2631578947, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 7.6315789474, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 7.8947368421, z: 3.9473684211, fixed: true }
+  - { x: 0.5263157895, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 7.8947368421, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 7.8947368421, z: 1.0526315789, fixed: true }
+  - { x: 0.2631578947, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 8.1578947368, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 8.4210526316, z: 4.2105263158, fixed: true }
+  - { x: 0.5263157895, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 8.4210526316, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 8.4210526316, z: 0.7894736842, fixed: true }
+  - { x: 0.2631578947, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 8.6842105263, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 8.9473684211, z: 4.4736842105, fixed: true }
+  - { x: 0.5263157895, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 8.9473684211, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 8.9473684211, z: 0.5263157895, fixed: true }
+  - { x: 0.2631578947, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 9.2105263158, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 9.4736842105, z: 4.7368421053, fixed: true }
+  - { x: 0.5263157895, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.0526315789, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.5789473684, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.1052631579, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.6315789474, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.1578947368, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.6842105263, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.2105263158, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.7368421053, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.2631578947, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.7894736842, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.3157894737, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.8421052632, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.3684210526, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.8947368421, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.4210526316, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.9473684211, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.4736842105, y: 9.4736842105, z: 2.5, fixed: false, mass: 1 }
+  - { x: 10.0, y: 9.4736842105, z: 0.2631578947, fixed: true }
+  - { x: 0.2631578947, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.7894736842, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.3157894737, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 1.8421052632, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.3684210526, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 2.8947368421, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.4210526316, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 3.9473684211, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 4.4736842105, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.0, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 5.5263157895, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.0526315789, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 6.5789473684, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.1052631579, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 7.6315789474, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.1578947368, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 8.6842105263, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.2105263158, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 9.7368421053, y: 9.7368421053, z: 2.5, fixed: false, mass: 1 }
+  - { x: 0.0, y: 10.0, z: 5.0, fixed: true }
+  - { x: 0.5263157895, y: 10.0, z: 4.7368421053, fixed: true }
+  - { x: 1.0526315789, y: 10.0, z: 4.4736842105, fixed: true }
+  - { x: 1.5789473684, y: 10.0, z: 4.2105263158, fixed: true }
+  - { x: 2.1052631579, y: 10.0, z: 3.9473684211, fixed: true }
+  - { x: 2.6315789474, y: 10.0, z: 3.6842105263, fixed: true }
+  - { x: 3.1578947368, y: 10.0, z: 3.4210526316, fixed: true }
+  - { x: 3.6842105263, y: 10.0, z: 3.1578947368, fixed: true }
+  - { x: 4.2105263158, y: 10.0, z: 2.8947368421, fixed: true }
+  - { x: 4.7368421053, y: 10.0, z: 2.6315789474, fixed: true }
+  - { x: 5.2631578947, y: 10.0, z: 2.3684210526, fixed: true }
+  - { x: 5.7894736842, y: 10.0, z: 2.1052631579, fixed: true }
+  - { x: 6.3157894737, y: 10.0, z: 1.8421052632, fixed: true }
+  - { x: 6.8421052632, y: 10.0, z: 1.5789473684, fixed: true }
+  - { x: 7.3684210526, y: 10.0, z: 1.3157894737, fixed: true }
+  - { x: 7.8947368421, y: 10.0, z: 1.0526315789, fixed: true }
+  - { x: 8.4210526316, y: 10.0, z: 0.7894736842, fixed: true }
+  - { x: 8.9473684211, y: 10.0, z: 0.5263157895, fixed: true }
+  - { x: 9.4736842105, y: 10.0, z: 0.2631578947, fixed: true }
+  - { x: 10.0, y: 10.0, z: 0.0, fixed: true }
+
+connections:
+  - { i: 21, j: 1 }
+  - { i: 21, j: 2 }
+  - { i: 21, j: 40 }
+  - { i: 21, j: 41 }
+  - { i: 22, j: 2 }
+  - { i: 22, j: 3 }
+  - { i: 22, j: 41 }
+  - { i: 22, j: 42 }
+  - { i: 23, j: 3 }
+  - { i: 23, j: 4 }
+  - { i: 23, j: 42 }
+  - { i: 23, j: 43 }
+  - { i: 24, j: 4 }
+  - { i: 24, j: 5 }
+  - { i: 24, j: 43 }
+  - { i: 24, j: 44 }
+  - { i: 25, j: 5 }
+  - { i: 25, j: 6 }
+  - { i: 25, j: 44 }
+  - { i: 25, j: 45 }
+  - { i: 26, j: 6 }
+  - { i: 26, j: 7 }
+  - { i: 26, j: 45 }
+  - { i: 26, j: 46 }
+  - { i: 27, j: 7 }
+  - { i: 27, j: 8 }
+  - { i: 27, j: 46 }
+  - { i: 27, j: 47 }
+  - { i: 28, j: 8 }
+  - { i: 28, j: 9 }
+  - { i: 28, j: 47 }
+  - { i: 28, j: 48 }
+  - { i: 29, j: 9 }
+  - { i: 29, j: 10 }
+  - { i: 29, j: 48 }
+  - { i: 29, j: 49 }
+  - { i: 30, j: 10 }
+  - { i: 30, j: 11 }
+  - { i: 30, j: 49 }
+  - { i: 30, j: 50 }
+  - { i: 31, j: 11 }
+  - { i: 31, j: 12 }
+  - { i: 31, j: 50 }
+  - { i: 31, j: 51 }
+  - { i: 32, j: 12 }
+  - { i: 32, j: 13 }
+  - { i: 32, j: 51 }
+  - { i: 32, j: 52 }
+  - { i: 33, j: 13 }
+  - { i: 33, j: 14 }
+  - { i: 33, j: 52 }
+  - { i: 33, j: 53 }
+  - { i: 34, j: 14 }
+  - { i: 34, j: 15 }
+  - { i: 34, j: 53 }
+  - { i: 34, j: 54 }
+  - { i: 35, j: 15 }
+  - { i: 35, j: 16 }
+  - { i: 35, j: 54 }
+  - { i: 35, j: 55 }
+  - { i: 36, j: 16 }
+  - { i: 36, j: 17 }
+  - { i: 36, j: 55 }
+  - { i: 36, j: 56 }
+  - { i: 37, j: 17 }
+  - { i: 37, j: 18 }
+  - { i: 37, j: 56 }
+  - { i: 37, j: 57 }
+  - { i: 38, j: 18 }
+  - { i: 38, j: 19 }
+  - { i: 38, j: 57 }
+  - { i: 38, j: 58 }
+  - { i: 39, j: 19 }
+  - { i: 39, j: 20 }
+  - { i: 39, j: 58 }
+  - { i: 39, j: 59 }
+  - { i: 60, j: 40 }
+  - { i: 60, j: 41 }
+  - { i: 60, j: 79 }
+  - { i: 60, j: 80 }
+  - { i: 61, j: 41 }
+  - { i: 61, j: 42 }
+  - { i: 61, j: 80 }
+  - { i: 61, j: 81 }
+  - { i: 62, j: 42 }
+  - { i: 62, j: 43 }
+  - { i: 62, j: 81 }
+  - { i: 62, j: 82 }
+  - { i: 63, j: 43 }
+  - { i: 63, j: 44 }
+  - { i: 63, j: 82 }
+  - { i: 63, j: 83 }
+  - { i: 64, j: 44 }
+  - { i: 64, j: 45 }
+  - { i: 64, j: 83 }
+  - { i: 64, j: 84 }
+  - { i: 65, j: 45 }
+  - { i: 65, j: 46 }
+  - { i: 65, j: 84 }
+  - { i: 65, j: 85 }
+  - { i: 66, j: 46 }
+  - { i: 66, j: 47 }
+  - { i: 66, j: 85 }
+  - { i: 66, j: 86 }
+  - { i: 67, j: 47 }
+  - { i: 67, j: 48 }
+  - { i: 67, j: 86 }
+  - { i: 67, j: 87 }
+  - { i: 68, j: 48 }
+  - { i: 68, j: 49 }
+  - { i: 68, j: 87 }
+  - { i: 68, j: 88 }
+  - { i: 69, j: 49 }
+  - { i: 69, j: 50 }
+  - { i: 69, j: 88 }
+  - { i: 69, j: 89 }
+  - { i: 70, j: 50 }
+  - { i: 70, j: 51 }
+  - { i: 70, j: 89 }
+  - { i: 70, j: 90 }
+  - { i: 71, j: 51 }
+  - { i: 71, j: 52 }
+  - { i: 71, j: 90 }
+  - { i: 71, j: 91 }
+  - { i: 72, j: 52 }
+  - { i: 72, j: 53 }
+  - { i: 72, j: 91 }
+  - { i: 72, j: 92 }
+  - { i: 73, j: 53 }
+  - { i: 73, j: 54 }
+  - { i: 73, j: 92 }
+  - { i: 73, j: 93 }
+  - { i: 74, j: 54 }
+  - { i: 74, j: 55 }
+  - { i: 74, j: 93 }
+  - { i: 74, j: 94 }
+  - { i: 75, j: 55 }
+  - { i: 75, j: 56 }
+  - { i: 75, j: 94 }
+  - { i: 75, j: 95 }
+  - { i: 76, j: 56 }
+  - { i: 76, j: 57 }
+  - { i: 76, j: 95 }
+  - { i: 76, j: 96 }
+  - { i: 77, j: 57 }
+  - { i: 77, j: 58 }
+  - { i: 77, j: 96 }
+  - { i: 77, j: 97 }
+  - { i: 78, j: 58 }
+  - { i: 78, j: 59 }
+  - { i: 78, j: 97 }
+  - { i: 78, j: 98 }
+  - { i: 99, j: 79 }
+  - { i: 99, j: 80 }
+  - { i: 99, j: 118 }
+  - { i: 99, j: 119 }
+  - { i: 100, j: 80 }
+  - { i: 100, j: 81 }
+  - { i: 100, j: 119 }
+  - { i: 100, j: 120 }
+  - { i: 101, j: 81 }
+  - { i: 101, j: 82 }
+  - { i: 101, j: 120 }
+  - { i: 101, j: 121 }
+  - { i: 102, j: 82 }
+  - { i: 102, j: 83 }
+  - { i: 102, j: 121 }
+  - { i: 102, j: 122 }
+  - { i: 103, j: 83 }
+  - { i: 103, j: 84 }
+  - { i: 103, j: 122 }
+  - { i: 103, j: 123 }
+  - { i: 104, j: 84 }
+  - { i: 104, j: 85 }
+  - { i: 104, j: 123 }
+  - { i: 104, j: 124 }
+  - { i: 105, j: 85 }
+  - { i: 105, j: 86 }
+  - { i: 105, j: 124 }
+  - { i: 105, j: 125 }
+  - { i: 106, j: 86 }
+  - { i: 106, j: 87 }
+  - { i: 106, j: 125 }
+  - { i: 106, j: 126 }
+  - { i: 107, j: 87 }
+  - { i: 107, j: 88 }
+  - { i: 107, j: 126 }
+  - { i: 107, j: 127 }
+  - { i: 108, j: 88 }
+  - { i: 108, j: 89 }
+  - { i: 108, j: 127 }
+  - { i: 108, j: 128 }
+  - { i: 109, j: 89 }
+  - { i: 109, j: 90 }
+  - { i: 109, j: 128 }
+  - { i: 109, j: 129 }
+  - { i: 110, j: 90 }
+  - { i: 110, j: 91 }
+  - { i: 110, j: 129 }
+  - { i: 110, j: 130 }
+  - { i: 111, j: 91 }
+  - { i: 111, j: 92 }
+  - { i: 111, j: 130 }
+  - { i: 111, j: 131 }
+  - { i: 112, j: 92 }
+  - { i: 112, j: 93 }
+  - { i: 112, j: 131 }
+  - { i: 112, j: 132 }
+  - { i: 113, j: 93 }
+  - { i: 113, j: 94 }
+  - { i: 113, j: 132 }
+  - { i: 113, j: 133 }
+  - { i: 114, j: 94 }
+  - { i: 114, j: 95 }
+  - { i: 114, j: 133 }
+  - { i: 114, j: 134 }
+  - { i: 115, j: 95 }
+  - { i: 115, j: 96 }
+  - { i: 115, j: 134 }
+  - { i: 115, j: 135 }
+  - { i: 116, j: 96 }
+  - { i: 116, j: 97 }
+  - { i: 116, j: 135 }
+  - { i: 116, j: 136 }
+  - { i: 117, j: 97 }
+  - { i: 117, j: 98 }
+  - { i: 117, j: 136 }
+  - { i: 117, j: 137 }
+  - { i: 138, j: 118 }
+  - { i: 138, j: 119 }
+  - { i: 138, j: 157 }
+  - { i: 138, j: 158 }
+  - { i: 139, j: 119 }
+  - { i: 139, j: 120 }
+  - { i: 139, j: 158 }
+  - { i: 139, j: 159 }
+  - { i: 140, j: 120 }
+  - { i: 140, j: 121 }
+  - { i: 140, j: 159 }
+  - { i: 140, j: 160 }
+  - { i: 141, j: 121 }
+  - { i: 141, j: 122 }
+  - { i: 141, j: 160 }
+  - { i: 141, j: 161 }
+  - { i: 142, j: 122 }
+  - { i: 142, j: 123 }
+  - { i: 142, j: 161 }
+  - { i: 142, j: 162 }
+  - { i: 143, j: 123 }
+  - { i: 143, j: 124 }
+  - { i: 143, j: 162 }
+  - { i: 143, j: 163 }
+  - { i: 144, j: 124 }
+  - { i: 144, j: 125 }
+  - { i: 144, j: 163 }
+  - { i: 144, j: 164 }
+  - { i: 145, j: 125 }
+  - { i: 145, j: 126 }
+  - { i: 145, j: 164 }
+  - { i: 145, j: 165 }
+  - { i: 146, j: 126 }
+  - { i: 146, j: 127 }
+  - { i: 146, j: 165 }
+  - { i: 146, j: 166 }
+  - { i: 147, j: 127 }
+  - { i: 147, j: 128 }
+  - { i: 147, j: 166 }
+  - { i: 147, j: 167 }
+  - { i: 148, j: 128 }
+  - { i: 148, j: 129 }
+  - { i: 148, j: 167 }
+  - { i: 148, j: 168 }
+  - { i: 149, j: 129 }
+  - { i: 149, j: 130 }
+  - { i: 149, j: 168 }
+  - { i: 149, j: 169 }
+  - { i: 150, j: 130 }
+  - { i: 150, j: 131 }
+  - { i: 150, j: 169 }
+  - { i: 150, j: 170 }
+  - { i: 151, j: 131 }
+  - { i: 151, j: 132 }
+  - { i: 151, j: 170 }
+  - { i: 151, j: 171 }
+  - { i: 152, j: 132 }
+  - { i: 152, j: 133 }
+  - { i: 152, j: 171 }
+  - { i: 152, j: 172 }
+  - { i: 153, j: 133 }
+  - { i: 153, j: 134 }
+  - { i: 153, j: 172 }
+  - { i: 153, j: 173 }
+  - { i: 154, j: 134 }
+  - { i: 154, j: 135 }
+  - { i: 154, j: 173 }
+  - { i: 154, j: 174 }
+  - { i: 155, j: 135 }
+  - { i: 155, j: 136 }
+  - { i: 155, j: 174 }
+  - { i: 155, j: 175 }
+  - { i: 156, j: 136 }
+  - { i: 156, j: 137 }
+  - { i: 156, j: 175 }
+  - { i: 156, j: 176 }
+  - { i: 177, j: 157 }
+  - { i: 177, j: 158 }
+  - { i: 177, j: 196 }
+  - { i: 177, j: 197 }
+  - { i: 178, j: 158 }
+  - { i: 178, j: 159 }
+  - { i: 178, j: 197 }
+  - { i: 178, j: 198 }
+  - { i: 179, j: 159 }
+  - { i: 179, j: 160 }
+  - { i: 179, j: 198 }
+  - { i: 179, j: 199 }
+  - { i: 180, j: 160 }
+  - { i: 180, j: 161 }
+  - { i: 180, j: 199 }
+  - { i: 180, j: 200 }
+  - { i: 181, j: 161 }
+  - { i: 181, j: 162 }
+  - { i: 181, j: 200 }
+  - { i: 181, j: 201 }
+  - { i: 182, j: 162 }
+  - { i: 182, j: 163 }
+  - { i: 182, j: 201 }
+  - { i: 182, j: 202 }
+  - { i: 183, j: 163 }
+  - { i: 183, j: 164 }
+  - { i: 183, j: 202 }
+  - { i: 183, j: 203 }
+  - { i: 184, j: 164 }
+  - { i: 184, j: 165 }
+  - { i: 184, j: 203 }
+  - { i: 184, j: 204 }
+  - { i: 185, j: 165 }
+  - { i: 185, j: 166 }
+  - { i: 185, j: 204 }
+  - { i: 185, j: 205 }
+  - { i: 186, j: 166 }
+  - { i: 186, j: 167 }
+  - { i: 186, j: 205 }
+  - { i: 186, j: 206 }
+  - { i: 187, j: 167 }
+  - { i: 187, j: 168 }
+  - { i: 187, j: 206 }
+  - { i: 187, j: 207 }
+  - { i: 188, j: 168 }
+  - { i: 188, j: 169 }
+  - { i: 188, j: 207 }
+  - { i: 188, j: 208 }
+  - { i: 189, j: 169 }
+  - { i: 189, j: 170 }
+  - { i: 189, j: 208 }
+  - { i: 189, j: 209 }
+  - { i: 190, j: 170 }
+  - { i: 190, j: 171 }
+  - { i: 190, j: 209 }
+  - { i: 190, j: 210 }
+  - { i: 191, j: 171 }
+  - { i: 191, j: 172 }
+  - { i: 191, j: 210 }
+  - { i: 191, j: 211 }
+  - { i: 192, j: 172 }
+  - { i: 192, j: 173 }
+  - { i: 192, j: 211 }
+  - { i: 192, j: 212 }
+  - { i: 193, j: 173 }
+  - { i: 193, j: 174 }
+  - { i: 193, j: 212 }
+  - { i: 193, j: 213 }
+  - { i: 194, j: 174 }
+  - { i: 194, j: 175 }
+  - { i: 194, j: 213 }
+  - { i: 194, j: 214 }
+  - { i: 195, j: 175 }
+  - { i: 195, j: 176 }
+  - { i: 195, j: 214 }
+  - { i: 195, j: 215 }
+  - { i: 216, j: 196 }
+  - { i: 216, j: 197 }
+  - { i: 216, j: 235 }
+  - { i: 216, j: 236 }
+  - { i: 217, j: 197 }
+  - { i: 217, j: 198 }
+  - { i: 217, j: 236 }
+  - { i: 217, j: 237 }
+  - { i: 218, j: 198 }
+  - { i: 218, j: 199 }
+  - { i: 218, j: 237 }
+  - { i: 218, j: 238 }
+  - { i: 219, j: 199 }
+  - { i: 219, j: 200 }
+  - { i: 219, j: 238 }
+  - { i: 219, j: 239 }
+  - { i: 220, j: 200 }
+  - { i: 220, j: 201 }
+  - { i: 220, j: 239 }
+  - { i: 220, j: 240 }
+  - { i: 221, j: 201 }
+  - { i: 221, j: 202 }
+  - { i: 221, j: 240 }
+  - { i: 221, j: 241 }
+  - { i: 222, j: 202 }
+  - { i: 222, j: 203 }
+  - { i: 222, j: 241 }
+  - { i: 222, j: 242 }
+  - { i: 223, j: 203 }
+  - { i: 223, j: 204 }
+  - { i: 223, j: 242 }
+  - { i: 223, j: 243 }
+  - { i: 224, j: 204 }
+  - { i: 224, j: 205 }
+  - { i: 224, j: 243 }
+  - { i: 224, j: 244 }
+  - { i: 225, j: 205 }
+  - { i: 225, j: 206 }
+  - { i: 225, j: 244 }
+  - { i: 225, j: 245 }
+  - { i: 226, j: 206 }
+  - { i: 226, j: 207 }
+  - { i: 226, j: 245 }
+  - { i: 226, j: 246 }
+  - { i: 227, j: 207 }
+  - { i: 227, j: 208 }
+  - { i: 227, j: 246 }
+  - { i: 227, j: 247 }
+  - { i: 228, j: 208 }
+  - { i: 228, j: 209 }
+  - { i: 228, j: 247 }
+  - { i: 228, j: 248 }
+  - { i: 229, j: 209 }
+  - { i: 229, j: 210 }
+  - { i: 229, j: 248 }
+  - { i: 229, j: 249 }
+  - { i: 230, j: 210 }
+  - { i: 230, j: 211 }
+  - { i: 230, j: 249 }
+  - { i: 230, j: 250 }
+  - { i: 231, j: 211 }
+  - { i: 231, j: 212 }
+  - { i: 231, j: 250 }
+  - { i: 231, j: 251 }
+  - { i: 232, j: 212 }
+  - { i: 232, j: 213 }
+  - { i: 232, j: 251 }
+  - { i: 232, j: 252 }
+  - { i: 233, j: 213 }
+  - { i: 233, j: 214 }
+  - { i: 233, j: 252 }
+  - { i: 233, j: 253 }
+  - { i: 234, j: 214 }
+  - { i: 234, j: 215 }
+  - { i: 234, j: 253 }
+  - { i: 234, j: 254 }
+  - { i: 255, j: 235 }
+  - { i: 255, j: 236 }
+  - { i: 255, j: 274 }
+  - { i: 255, j: 275 }
+  - { i: 256, j: 236 }
+  - { i: 256, j: 237 }
+  - { i: 256, j: 275 }
+  - { i: 256, j: 276 }
+  - { i: 257, j: 237 }
+  - { i: 257, j: 238 }
+  - { i: 257, j: 276 }
+  - { i: 257, j: 277 }
+  - { i: 258, j: 238 }
+  - { i: 258, j: 239 }
+  - { i: 258, j: 277 }
+  - { i: 258, j: 278 }
+  - { i: 259, j: 239 }
+  - { i: 259, j: 240 }
+  - { i: 259, j: 278 }
+  - { i: 259, j: 279 }
+  - { i: 260, j: 240 }
+  - { i: 260, j: 241 }
+  - { i: 260, j: 279 }
+  - { i: 260, j: 280 }
+  - { i: 261, j: 241 }
+  - { i: 261, j: 242 }
+  - { i: 261, j: 280 }
+  - { i: 261, j: 281 }
+  - { i: 262, j: 242 }
+  - { i: 262, j: 243 }
+  - { i: 262, j: 281 }
+  - { i: 262, j: 282 }
+  - { i: 263, j: 243 }
+  - { i: 263, j: 244 }
+  - { i: 263, j: 282 }
+  - { i: 263, j: 283 }
+  - { i: 264, j: 244 }
+  - { i: 264, j: 245 }
+  - { i: 264, j: 283 }
+  - { i: 264, j: 284 }
+  - { i: 265, j: 245 }
+  - { i: 265, j: 246 }
+  - { i: 265, j: 284 }
+  - { i: 265, j: 285 }
+  - { i: 266, j: 246 }
+  - { i: 266, j: 247 }
+  - { i: 266, j: 285 }
+  - { i: 266, j: 286 }
+  - { i: 267, j: 247 }
+  - { i: 267, j: 248 }
+  - { i: 267, j: 286 }
+  - { i: 267, j: 287 }
+  - { i: 268, j: 248 }
+  - { i: 268, j: 249 }
+  - { i: 268, j: 287 }
+  - { i: 268, j: 288 }
+  - { i: 269, j: 249 }
+  - { i: 269, j: 250 }
+  - { i: 269, j: 288 }
+  - { i: 269, j: 289 }
+  - { i: 270, j: 250 }
+  - { i: 270, j: 251 }
+  - { i: 270, j: 289 }
+  - { i: 270, j: 290 }
+  - { i: 271, j: 251 }
+  - { i: 271, j: 252 }
+  - { i: 271, j: 290 }
+  - { i: 271, j: 291 }
+  - { i: 272, j: 252 }
+  - { i: 272, j: 253 }
+  - { i: 272, j: 291 }
+  - { i: 272, j: 292 }
+  - { i: 273, j: 253 }
+  - { i: 273, j: 254 }
+  - { i: 273, j: 292 }
+  - { i: 273, j: 293 }
+  - { i: 294, j: 274 }
+  - { i: 294, j: 275 }
+  - { i: 294, j: 313 }
+  - { i: 294, j: 314 }
+  - { i: 295, j: 275 }
+  - { i: 295, j: 276 }
+  - { i: 295, j: 314 }
+  - { i: 295, j: 315 }
+  - { i: 296, j: 276 }
+  - { i: 296, j: 277 }
+  - { i: 296, j: 315 }
+  - { i: 296, j: 316 }
+  - { i: 297, j: 277 }
+  - { i: 297, j: 278 }
+  - { i: 297, j: 316 }
+  - { i: 297, j: 317 }
+  - { i: 298, j: 278 }
+  - { i: 298, j: 279 }
+  - { i: 298, j: 317 }
+  - { i: 298, j: 318 }
+  - { i: 299, j: 279 }
+  - { i: 299, j: 280 }
+  - { i: 299, j: 318 }
+  - { i: 299, j: 319 }
+  - { i: 300, j: 280 }
+  - { i: 300, j: 281 }
+  - { i: 300, j: 319 }
+  - { i: 300, j: 320 }
+  - { i: 301, j: 281 }
+  - { i: 301, j: 282 }
+  - { i: 301, j: 320 }
+  - { i: 301, j: 321 }
+  - { i: 302, j: 282 }
+  - { i: 302, j: 283 }
+  - { i: 302, j: 321 }
+  - { i: 302, j: 322 }
+  - { i: 303, j: 283 }
+  - { i: 303, j: 284 }
+  - { i: 303, j: 322 }
+  - { i: 303, j: 323 }
+  - { i: 304, j: 284 }
+  - { i: 304, j: 285 }
+  - { i: 304, j: 323 }
+  - { i: 304, j: 324 }
+  - { i: 305, j: 285 }
+  - { i: 305, j: 286 }
+  - { i: 305, j: 324 }
+  - { i: 305, j: 325 }
+  - { i: 306, j: 286 }
+  - { i: 306, j: 287 }
+  - { i: 306, j: 325 }
+  - { i: 306, j: 326 }
+  - { i: 307, j: 287 }
+  - { i: 307, j: 288 }
+  - { i: 307, j: 326 }
+  - { i: 307, j: 327 }
+  - { i: 308, j: 288 }
+  - { i: 308, j: 289 }
+  - { i: 308, j: 327 }
+  - { i: 308, j: 328 }
+  - { i: 309, j: 289 }
+  - { i: 309, j: 290 }
+  - { i: 309, j: 328 }
+  - { i: 309, j: 329 }
+  - { i: 310, j: 290 }
+  - { i: 310, j: 291 }
+  - { i: 310, j: 329 }
+  - { i: 310, j: 330 }
+  - { i: 311, j: 291 }
+  - { i: 311, j: 292 }
+  - { i: 311, j: 330 }
+  - { i: 311, j: 331 }
+  - { i: 312, j: 292 }
+  - { i: 312, j: 293 }
+  - { i: 312, j: 331 }
+  - { i: 312, j: 332 }
+  - { i: 333, j: 313 }
+  - { i: 333, j: 314 }
+  - { i: 333, j: 352 }
+  - { i: 333, j: 353 }
+  - { i: 334, j: 314 }
+  - { i: 334, j: 315 }
+  - { i: 334, j: 353 }
+  - { i: 334, j: 354 }
+  - { i: 335, j: 315 }
+  - { i: 335, j: 316 }
+  - { i: 335, j: 354 }
+  - { i: 335, j: 355 }
+  - { i: 336, j: 316 }
+  - { i: 336, j: 317 }
+  - { i: 336, j: 355 }
+  - { i: 336, j: 356 }
+  - { i: 337, j: 317 }
+  - { i: 337, j: 318 }
+  - { i: 337, j: 356 }
+  - { i: 337, j: 357 }
+  - { i: 338, j: 318 }
+  - { i: 338, j: 319 }
+  - { i: 338, j: 357 }
+  - { i: 338, j: 358 }
+  - { i: 339, j: 319 }
+  - { i: 339, j: 320 }
+  - { i: 339, j: 358 }
+  - { i: 339, j: 359 }
+  - { i: 340, j: 320 }
+  - { i: 340, j: 321 }
+  - { i: 340, j: 359 }
+  - { i: 340, j: 360 }
+  - { i: 341, j: 321 }
+  - { i: 341, j: 322 }
+  - { i: 341, j: 360 }
+  - { i: 341, j: 361 }
+  - { i: 342, j: 322 }
+  - { i: 342, j: 323 }
+  - { i: 342, j: 361 }
+  - { i: 342, j: 362 }
+  - { i: 343, j: 323 }
+  - { i: 343, j: 324 }
+  - { i: 343, j: 362 }
+  - { i: 343, j: 363 }
+  - { i: 344, j: 324 }
+  - { i: 344, j: 325 }
+  - { i: 344, j: 363 }
+  - { i: 344, j: 364 }
+  - { i: 345, j: 325 }
+  - { i: 345, j: 326 }
+  - { i: 345, j: 364 }
+  - { i: 345, j: 365 }
+  - { i: 346, j: 326 }
+  - { i: 346, j: 327 }
+  - { i: 346, j: 365 }
+  - { i: 346, j: 366 }
+  - { i: 347, j: 327 }
+  - { i: 347, j: 328 }
+  - { i: 347, j: 366 }
+  - { i: 347, j: 367 }
+  - { i: 348, j: 328 }
+  - { i: 348, j: 329 }
+  - { i: 348, j: 367 }
+  - { i: 348, j: 368 }
+  - { i: 349, j: 329 }
+  - { i: 349, j: 330 }
+  - { i: 349, j: 368 }
+  - { i: 349, j: 369 }
+  - { i: 350, j: 330 }
+  - { i: 350, j: 331 }
+  - { i: 350, j: 369 }
+  - { i: 350, j: 370 }
+  - { i: 351, j: 331 }
+  - { i: 351, j: 332 }
+  - { i: 351, j: 370 }
+  - { i: 351, j: 371 }
+  - { i: 372, j: 352 }
+  - { i: 372, j: 353 }
+  - { i: 372, j: 391 }
+  - { i: 372, j: 392 }
+  - { i: 373, j: 353 }
+  - { i: 373, j: 354 }
+  - { i: 373, j: 392 }
+  - { i: 373, j: 393 }
+  - { i: 374, j: 354 }
+  - { i: 374, j: 355 }
+  - { i: 374, j: 393 }
+  - { i: 374, j: 394 }
+  - { i: 375, j: 355 }
+  - { i: 375, j: 356 }
+  - { i: 375, j: 394 }
+  - { i: 375, j: 395 }
+  - { i: 376, j: 356 }
+  - { i: 376, j: 357 }
+  - { i: 376, j: 395 }
+  - { i: 376, j: 396 }
+  - { i: 377, j: 357 }
+  - { i: 377, j: 358 }
+  - { i: 377, j: 396 }
+  - { i: 377, j: 397 }
+  - { i: 378, j: 358 }
+  - { i: 378, j: 359 }
+  - { i: 378, j: 397 }
+  - { i: 378, j: 398 }
+  - { i: 379, j: 359 }
+  - { i: 379, j: 360 }
+  - { i: 379, j: 398 }
+  - { i: 379, j: 399 }
+  - { i: 380, j: 360 }
+  - { i: 380, j: 361 }
+  - { i: 380, j: 399 }
+  - { i: 380, j: 400 }
+  - { i: 381, j: 361 }
+  - { i: 381, j: 362 }
+  - { i: 381, j: 400 }
+  - { i: 381, j: 401 }
+  - { i: 382, j: 362 }
+  - { i: 382, j: 363 }
+  - { i: 382, j: 401 }
+  - { i: 382, j: 402 }
+  - { i: 383, j: 363 }
+  - { i: 383, j: 364 }
+  - { i: 383, j: 402 }
+  - { i: 383, j: 403 }
+  - { i: 384, j: 364 }
+  - { i: 384, j: 365 }
+  - { i: 384, j: 403 }
+  - { i: 384, j: 404 }
+  - { i: 385, j: 365 }
+  - { i: 385, j: 366 }
+  - { i: 385, j: 404 }
+  - { i: 385, j: 405 }
+  - { i: 386, j: 366 }
+  - { i: 386, j: 367 }
+  - { i: 386, j: 405 }
+  - { i: 386, j: 406 }
+  - { i: 387, j: 367 }
+  - { i: 387, j: 368 }
+  - { i: 387, j: 406 }
+  - { i: 387, j: 407 }
+  - { i: 388, j: 368 }
+  - { i: 388, j: 369 }
+  - { i: 388, j: 407 }
+  - { i: 388, j: 408 }
+  - { i: 389, j: 369 }
+  - { i: 389, j: 370 }
+  - { i: 389, j: 408 }
+  - { i: 389, j: 409 }
+  - { i: 390, j: 370 }
+  - { i: 390, j: 371 }
+  - { i: 390, j: 409 }
+  - { i: 390, j: 410 }
+  - { i: 411, j: 391 }
+  - { i: 411, j: 392 }
+  - { i: 411, j: 430 }
+  - { i: 411, j: 431 }
+  - { i: 412, j: 392 }
+  - { i: 412, j: 393 }
+  - { i: 412, j: 431 }
+  - { i: 412, j: 432 }
+  - { i: 413, j: 393 }
+  - { i: 413, j: 394 }
+  - { i: 413, j: 432 }
+  - { i: 413, j: 433 }
+  - { i: 414, j: 394 }
+  - { i: 414, j: 395 }
+  - { i: 414, j: 433 }
+  - { i: 414, j: 434 }
+  - { i: 415, j: 395 }
+  - { i: 415, j: 396 }
+  - { i: 415, j: 434 }
+  - { i: 415, j: 435 }
+  - { i: 416, j: 396 }
+  - { i: 416, j: 397 }
+  - { i: 416, j: 435 }
+  - { i: 416, j: 436 }
+  - { i: 417, j: 397 }
+  - { i: 417, j: 398 }
+  - { i: 417, j: 436 }
+  - { i: 417, j: 437 }
+  - { i: 418, j: 398 }
+  - { i: 418, j: 399 }
+  - { i: 418, j: 437 }
+  - { i: 418, j: 438 }
+  - { i: 419, j: 399 }
+  - { i: 419, j: 400 }
+  - { i: 419, j: 438 }
+  - { i: 419, j: 439 }
+  - { i: 420, j: 400 }
+  - { i: 420, j: 401 }
+  - { i: 420, j: 439 }
+  - { i: 420, j: 440 }
+  - { i: 421, j: 401 }
+  - { i: 421, j: 402 }
+  - { i: 421, j: 440 }
+  - { i: 421, j: 441 }
+  - { i: 422, j: 402 }
+  - { i: 422, j: 403 }
+  - { i: 422, j: 441 }
+  - { i: 422, j: 442 }
+  - { i: 423, j: 403 }
+  - { i: 423, j: 404 }
+  - { i: 423, j: 442 }
+  - { i: 423, j: 443 }
+  - { i: 424, j: 404 }
+  - { i: 424, j: 405 }
+  - { i: 424, j: 443 }
+  - { i: 424, j: 444 }
+  - { i: 425, j: 405 }
+  - { i: 425, j: 406 }
+  - { i: 425, j: 444 }
+  - { i: 425, j: 445 }
+  - { i: 426, j: 406 }
+  - { i: 426, j: 407 }
+  - { i: 426, j: 445 }
+  - { i: 426, j: 446 }
+  - { i: 427, j: 407 }
+  - { i: 427, j: 408 }
+  - { i: 427, j: 446 }
+  - { i: 427, j: 447 }
+  - { i: 428, j: 408 }
+  - { i: 428, j: 409 }
+  - { i: 428, j: 447 }
+  - { i: 428, j: 448 }
+  - { i: 429, j: 409 }
+  - { i: 429, j: 410 }
+  - { i: 429, j: 448 }
+  - { i: 429, j: 449 }
+  - { i: 450, j: 430 }
+  - { i: 450, j: 431 }
+  - { i: 450, j: 469 }
+  - { i: 450, j: 470 }
+  - { i: 451, j: 431 }
+  - { i: 451, j: 432 }
+  - { i: 451, j: 470 }
+  - { i: 451, j: 471 }
+  - { i: 452, j: 432 }
+  - { i: 452, j: 433 }
+  - { i: 452, j: 471 }
+  - { i: 452, j: 472 }
+  - { i: 453, j: 433 }
+  - { i: 453, j: 434 }
+  - { i: 453, j: 472 }
+  - { i: 453, j: 473 }
+  - { i: 454, j: 434 }
+  - { i: 454, j: 435 }
+  - { i: 454, j: 473 }
+  - { i: 454, j: 474 }
+  - { i: 455, j: 435 }
+  - { i: 455, j: 436 }
+  - { i: 455, j: 474 }
+  - { i: 455, j: 475 }
+  - { i: 456, j: 436 }
+  - { i: 456, j: 437 }
+  - { i: 456, j: 475 }
+  - { i: 456, j: 476 }
+  - { i: 457, j: 437 }
+  - { i: 457, j: 438 }
+  - { i: 457, j: 476 }
+  - { i: 457, j: 477 }
+  - { i: 458, j: 438 }
+  - { i: 458, j: 439 }
+  - { i: 458, j: 477 }
+  - { i: 458, j: 478 }
+  - { i: 459, j: 439 }
+  - { i: 459, j: 440 }
+  - { i: 459, j: 478 }
+  - { i: 459, j: 479 }
+  - { i: 460, j: 440 }
+  - { i: 460, j: 441 }
+  - { i: 460, j: 479 }
+  - { i: 460, j: 480 }
+  - { i: 461, j: 441 }
+  - { i: 461, j: 442 }
+  - { i: 461, j: 480 }
+  - { i: 461, j: 481 }
+  - { i: 462, j: 442 }
+  - { i: 462, j: 443 }
+  - { i: 462, j: 481 }
+  - { i: 462, j: 482 }
+  - { i: 463, j: 443 }
+  - { i: 463, j: 444 }
+  - { i: 463, j: 482 }
+  - { i: 463, j: 483 }
+  - { i: 464, j: 444 }
+  - { i: 464, j: 445 }
+  - { i: 464, j: 483 }
+  - { i: 464, j: 484 }
+  - { i: 465, j: 445 }
+  - { i: 465, j: 446 }
+  - { i: 465, j: 484 }
+  - { i: 465, j: 485 }
+  - { i: 466, j: 446 }
+  - { i: 466, j: 447 }
+  - { i: 466, j: 485 }
+  - { i: 466, j: 486 }
+  - { i: 467, j: 447 }
+  - { i: 467, j: 448 }
+  - { i: 467, j: 486 }
+  - { i: 467, j: 487 }
+  - { i: 468, j: 448 }
+  - { i: 468, j: 449 }
+  - { i: 468, j: 487 }
+  - { i: 468, j: 488 }
+  - { i: 489, j: 469 }
+  - { i: 489, j: 470 }
+  - { i: 489, j: 508 }
+  - { i: 489, j: 509 }
+  - { i: 490, j: 470 }
+  - { i: 490, j: 471 }
+  - { i: 490, j: 509 }
+  - { i: 490, j: 510 }
+  - { i: 491, j: 471 }
+  - { i: 491, j: 472 }
+  - { i: 491, j: 510 }
+  - { i: 491, j: 511 }
+  - { i: 492, j: 472 }
+  - { i: 492, j: 473 }
+  - { i: 492, j: 511 }
+  - { i: 492, j: 512 }
+  - { i: 493, j: 473 }
+  - { i: 493, j: 474 }
+  - { i: 493, j: 512 }
+  - { i: 493, j: 513 }
+  - { i: 494, j: 474 }
+  - { i: 494, j: 475 }
+  - { i: 494, j: 513 }
+  - { i: 494, j: 514 }
+  - { i: 495, j: 475 }
+  - { i: 495, j: 476 }
+  - { i: 495, j: 514 }
+  - { i: 495, j: 515 }
+  - { i: 496, j: 476 }
+  - { i: 496, j: 477 }
+  - { i: 496, j: 515 }
+  - { i: 496, j: 516 }
+  - { i: 497, j: 477 }
+  - { i: 497, j: 478 }
+  - { i: 497, j: 516 }
+  - { i: 497, j: 517 }
+  - { i: 498, j: 478 }
+  - { i: 498, j: 479 }
+  - { i: 498, j: 517 }
+  - { i: 498, j: 518 }
+  - { i: 499, j: 479 }
+  - { i: 499, j: 480 }
+  - { i: 499, j: 518 }
+  - { i: 499, j: 519 }
+  - { i: 500, j: 480 }
+  - { i: 500, j: 481 }
+  - { i: 500, j: 519 }
+  - { i: 500, j: 520 }
+  - { i: 501, j: 481 }
+  - { i: 501, j: 482 }
+  - { i: 501, j: 520 }
+  - { i: 501, j: 521 }
+  - { i: 502, j: 482 }
+  - { i: 502, j: 483 }
+  - { i: 502, j: 521 }
+  - { i: 502, j: 522 }
+  - { i: 503, j: 483 }
+  - { i: 503, j: 484 }
+  - { i: 503, j: 522 }
+  - { i: 503, j: 523 }
+  - { i: 504, j: 484 }
+  - { i: 504, j: 485 }
+  - { i: 504, j: 523 }
+  - { i: 504, j: 524 }
+  - { i: 505, j: 485 }
+  - { i: 505, j: 486 }
+  - { i: 505, j: 524 }
+  - { i: 505, j: 525 }
+  - { i: 506, j: 486 }
+  - { i: 506, j: 487 }
+  - { i: 506, j: 525 }
+  - { i: 506, j: 526 }
+  - { i: 507, j: 487 }
+  - { i: 507, j: 488 }
+  - { i: 507, j: 526 }
+  - { i: 507, j: 527 }
+  - { i: 528, j: 508 }
+  - { i: 528, j: 509 }
+  - { i: 528, j: 547 }
+  - { i: 528, j: 548 }
+  - { i: 529, j: 509 }
+  - { i: 529, j: 510 }
+  - { i: 529, j: 548 }
+  - { i: 529, j: 549 }
+  - { i: 530, j: 510 }
+  - { i: 530, j: 511 }
+  - { i: 530, j: 549 }
+  - { i: 530, j: 550 }
+  - { i: 531, j: 511 }
+  - { i: 531, j: 512 }
+  - { i: 531, j: 550 }
+  - { i: 531, j: 551 }
+  - { i: 532, j: 512 }
+  - { i: 532, j: 513 }
+  - { i: 532, j: 551 }
+  - { i: 532, j: 552 }
+  - { i: 533, j: 513 }
+  - { i: 533, j: 514 }
+  - { i: 533, j: 552 }
+  - { i: 533, j: 553 }
+  - { i: 534, j: 514 }
+  - { i: 534, j: 515 }
+  - { i: 534, j: 553 }
+  - { i: 534, j: 554 }
+  - { i: 535, j: 515 }
+  - { i: 535, j: 516 }
+  - { i: 535, j: 554 }
+  - { i: 535, j: 555 }
+  - { i: 536, j: 516 }
+  - { i: 536, j: 517 }
+  - { i: 536, j: 555 }
+  - { i: 536, j: 556 }
+  - { i: 537, j: 517 }
+  - { i: 537, j: 518 }
+  - { i: 537, j: 556 }
+  - { i: 537, j: 557 }
+  - { i: 538, j: 518 }
+  - { i: 538, j: 519 }
+  - { i: 538, j: 557 }
+  - { i: 538, j: 558 }
+  - { i: 539, j: 519 }
+  - { i: 539, j: 520 }
+  - { i: 539, j: 558 }
+  - { i: 539, j: 559 }
+  - { i: 540, j: 520 }
+  - { i: 540, j: 521 }
+  - { i: 540, j: 559 }
+  - { i: 540, j: 560 }
+  - { i: 541, j: 521 }
+  - { i: 541, j: 522 }
+  - { i: 541, j: 560 }
+  - { i: 541, j: 561 }
+  - { i: 542, j: 522 }
+  - { i: 542, j: 523 }
+  - { i: 542, j: 561 }
+  - { i: 542, j: 562 }
+  - { i: 543, j: 523 }
+  - { i: 543, j: 524 }
+  - { i: 543, j: 562 }
+  - { i: 543, j: 563 }
+  - { i: 544, j: 524 }
+  - { i: 544, j: 525 }
+  - { i: 544, j: 563 }
+  - { i: 544, j: 564 }
+  - { i: 545, j: 525 }
+  - { i: 545, j: 526 }
+  - { i: 545, j: 564 }
+  - { i: 545, j: 565 }
+  - { i: 546, j: 526 }
+  - { i: 546, j: 527 }
+  - { i: 546, j: 565 }
+  - { i: 546, j: 566 }
+  - { i: 567, j: 547 }
+  - { i: 567, j: 548 }
+  - { i: 567, j: 586 }
+  - { i: 567, j: 587 }
+  - { i: 568, j: 548 }
+  - { i: 568, j: 549 }
+  - { i: 568, j: 587 }
+  - { i: 568, j: 588 }
+  - { i: 569, j: 549 }
+  - { i: 569, j: 550 }
+  - { i: 569, j: 588 }
+  - { i: 569, j: 589 }
+  - { i: 570, j: 550 }
+  - { i: 570, j: 551 }
+  - { i: 570, j: 589 }
+  - { i: 570, j: 590 }
+  - { i: 571, j: 551 }
+  - { i: 571, j: 552 }
+  - { i: 571, j: 590 }
+  - { i: 571, j: 591 }
+  - { i: 572, j: 552 }
+  - { i: 572, j: 553 }
+  - { i: 572, j: 591 }
+  - { i: 572, j: 592 }
+  - { i: 573, j: 553 }
+  - { i: 573, j: 554 }
+  - { i: 573, j: 592 }
+  - { i: 573, j: 593 }
+  - { i: 574, j: 554 }
+  - { i: 574, j: 555 }
+  - { i: 574, j: 593 }
+  - { i: 574, j: 594 }
+  - { i: 575, j: 555 }
+  - { i: 575, j: 556 }
+  - { i: 575, j: 594 }
+  - { i: 575, j: 595 }
+  - { i: 576, j: 556 }
+  - { i: 576, j: 557 }
+  - { i: 576, j: 595 }
+  - { i: 576, j: 596 }
+  - { i: 577, j: 557 }
+  - { i: 577, j: 558 }
+  - { i: 577, j: 596 }
+  - { i: 577, j: 597 }
+  - { i: 578, j: 558 }
+  - { i: 578, j: 559 }
+  - { i: 578, j: 597 }
+  - { i: 578, j: 598 }
+  - { i: 579, j: 559 }
+  - { i: 579, j: 560 }
+  - { i: 579, j: 598 }
+  - { i: 579, j: 599 }
+  - { i: 580, j: 560 }
+  - { i: 580, j: 561 }
+  - { i: 580, j: 599 }
+  - { i: 580, j: 600 }
+  - { i: 581, j: 561 }
+  - { i: 581, j: 562 }
+  - { i: 581, j: 600 }
+  - { i: 581, j: 601 }
+  - { i: 582, j: 562 }
+  - { i: 582, j: 563 }
+  - { i: 582, j: 601 }
+  - { i: 582, j: 602 }
+  - { i: 583, j: 563 }
+  - { i: 583, j: 564 }
+  - { i: 583, j: 602 }
+  - { i: 583, j: 603 }
+  - { i: 584, j: 564 }
+  - { i: 584, j: 565 }
+  - { i: 584, j: 603 }
+  - { i: 584, j: 604 }
+  - { i: 585, j: 565 }
+  - { i: 585, j: 566 }
+  - { i: 585, j: 604 }
+  - { i: 585, j: 605 }
+  - { i: 606, j: 586 }
+  - { i: 606, j: 587 }
+  - { i: 606, j: 625 }
+  - { i: 606, j: 626 }
+  - { i: 607, j: 587 }
+  - { i: 607, j: 588 }
+  - { i: 607, j: 626 }
+  - { i: 607, j: 627 }
+  - { i: 608, j: 588 }
+  - { i: 608, j: 589 }
+  - { i: 608, j: 627 }
+  - { i: 608, j: 628 }
+  - { i: 609, j: 589 }
+  - { i: 609, j: 590 }
+  - { i: 609, j: 628 }
+  - { i: 609, j: 629 }
+  - { i: 610, j: 590 }
+  - { i: 610, j: 591 }
+  - { i: 610, j: 629 }
+  - { i: 610, j: 630 }
+  - { i: 611, j: 591 }
+  - { i: 611, j: 592 }
+  - { i: 611, j: 630 }
+  - { i: 611, j: 631 }
+  - { i: 612, j: 592 }
+  - { i: 612, j: 593 }
+  - { i: 612, j: 631 }
+  - { i: 612, j: 632 }
+  - { i: 613, j: 593 }
+  - { i: 613, j: 594 }
+  - { i: 613, j: 632 }
+  - { i: 613, j: 633 }
+  - { i: 614, j: 594 }
+  - { i: 614, j: 595 }
+  - { i: 614, j: 633 }
+  - { i: 614, j: 634 }
+  - { i: 615, j: 595 }
+  - { i: 615, j: 596 }
+  - { i: 615, j: 634 }
+  - { i: 615, j: 635 }
+  - { i: 616, j: 596 }
+  - { i: 616, j: 597 }
+  - { i: 616, j: 635 }
+  - { i: 616, j: 636 }
+  - { i: 617, j: 597 }
+  - { i: 617, j: 598 }
+  - { i: 617, j: 636 }
+  - { i: 617, j: 637 }
+  - { i: 618, j: 598 }
+  - { i: 618, j: 599 }
+  - { i: 618, j: 637 }
+  - { i: 618, j: 638 }
+  - { i: 619, j: 599 }
+  - { i: 619, j: 600 }
+  - { i: 619, j: 638 }
+  - { i: 619, j: 639 }
+  - { i: 620, j: 600 }
+  - { i: 620, j: 601 }
+  - { i: 620, j: 639 }
+  - { i: 620, j: 640 }
+  - { i: 621, j: 601 }
+  - { i: 621, j: 602 }
+  - { i: 621, j: 640 }
+  - { i: 621, j: 641 }
+  - { i: 622, j: 602 }
+  - { i: 622, j: 603 }
+  - { i: 622, j: 641 }
+  - { i: 622, j: 642 }
+  - { i: 623, j: 603 }
+  - { i: 623, j: 604 }
+  - { i: 623, j: 642 }
+  - { i: 623, j: 643 }
+  - { i: 624, j: 604 }
+  - { i: 624, j: 605 }
+  - { i: 624, j: 643 }
+  - { i: 624, j: 644 }
+  - { i: 645, j: 625 }
+  - { i: 645, j: 626 }
+  - { i: 645, j: 664 }
+  - { i: 645, j: 665 }
+  - { i: 646, j: 626 }
+  - { i: 646, j: 627 }
+  - { i: 646, j: 665 }
+  - { i: 646, j: 666 }
+  - { i: 647, j: 627 }
+  - { i: 647, j: 628 }
+  - { i: 647, j: 666 }
+  - { i: 647, j: 667 }
+  - { i: 648, j: 628 }
+  - { i: 648, j: 629 }
+  - { i: 648, j: 667 }
+  - { i: 648, j: 668 }
+  - { i: 649, j: 629 }
+  - { i: 649, j: 630 }
+  - { i: 649, j: 668 }
+  - { i: 649, j: 669 }
+  - { i: 650, j: 630 }
+  - { i: 650, j: 631 }
+  - { i: 650, j: 669 }
+  - { i: 650, j: 670 }
+  - { i: 651, j: 631 }
+  - { i: 651, j: 632 }
+  - { i: 651, j: 670 }
+  - { i: 651, j: 671 }
+  - { i: 652, j: 632 }
+  - { i: 652, j: 633 }
+  - { i: 652, j: 671 }
+  - { i: 652, j: 672 }
+  - { i: 653, j: 633 }
+  - { i: 653, j: 634 }
+  - { i: 653, j: 672 }
+  - { i: 653, j: 673 }
+  - { i: 654, j: 634 }
+  - { i: 654, j: 635 }
+  - { i: 654, j: 673 }
+  - { i: 654, j: 674 }
+  - { i: 655, j: 635 }
+  - { i: 655, j: 636 }
+  - { i: 655, j: 674 }
+  - { i: 655, j: 675 }
+  - { i: 656, j: 636 }
+  - { i: 656, j: 637 }
+  - { i: 656, j: 675 }
+  - { i: 656, j: 676 }
+  - { i: 657, j: 637 }
+  - { i: 657, j: 638 }
+  - { i: 657, j: 676 }
+  - { i: 657, j: 677 }
+  - { i: 658, j: 638 }
+  - { i: 658, j: 639 }
+  - { i: 658, j: 677 }
+  - { i: 658, j: 678 }
+  - { i: 659, j: 639 }
+  - { i: 659, j: 640 }
+  - { i: 659, j: 678 }
+  - { i: 659, j: 679 }
+  - { i: 660, j: 640 }
+  - { i: 660, j: 641 }
+  - { i: 660, j: 679 }
+  - { i: 660, j: 680 }
+  - { i: 661, j: 641 }
+  - { i: 661, j: 642 }
+  - { i: 661, j: 680 }
+  - { i: 661, j: 681 }
+  - { i: 662, j: 642 }
+  - { i: 662, j: 643 }
+  - { i: 662, j: 681 }
+  - { i: 662, j: 682 }
+  - { i: 663, j: 643 }
+  - { i: 663, j: 644 }
+  - { i: 663, j: 682 }
+  - { i: 663, j: 683 }
+  - { i: 684, j: 664 }
+  - { i: 684, j: 665 }
+  - { i: 684, j: 703 }
+  - { i: 684, j: 704 }
+  - { i: 685, j: 665 }
+  - { i: 685, j: 666 }
+  - { i: 685, j: 704 }
+  - { i: 685, j: 705 }
+  - { i: 686, j: 666 }
+  - { i: 686, j: 667 }
+  - { i: 686, j: 705 }
+  - { i: 686, j: 706 }
+  - { i: 687, j: 667 }
+  - { i: 687, j: 668 }
+  - { i: 687, j: 706 }
+  - { i: 687, j: 707 }
+  - { i: 688, j: 668 }
+  - { i: 688, j: 669 }
+  - { i: 688, j: 707 }
+  - { i: 688, j: 708 }
+  - { i: 689, j: 669 }
+  - { i: 689, j: 670 }
+  - { i: 689, j: 708 }
+  - { i: 689, j: 709 }
+  - { i: 690, j: 670 }
+  - { i: 690, j: 671 }
+  - { i: 690, j: 709 }
+  - { i: 690, j: 710 }
+  - { i: 691, j: 671 }
+  - { i: 691, j: 672 }
+  - { i: 691, j: 710 }
+  - { i: 691, j: 711 }
+  - { i: 692, j: 672 }
+  - { i: 692, j: 673 }
+  - { i: 692, j: 711 }
+  - { i: 692, j: 712 }
+  - { i: 693, j: 673 }
+  - { i: 693, j: 674 }
+  - { i: 693, j: 712 }
+  - { i: 693, j: 713 }
+  - { i: 694, j: 674 }
+  - { i: 694, j: 675 }
+  - { i: 694, j: 713 }
+  - { i: 694, j: 714 }
+  - { i: 695, j: 675 }
+  - { i: 695, j: 676 }
+  - { i: 695, j: 714 }
+  - { i: 695, j: 715 }
+  - { i: 696, j: 676 }
+  - { i: 696, j: 677 }
+  - { i: 696, j: 715 }
+  - { i: 696, j: 716 }
+  - { i: 697, j: 677 }
+  - { i: 697, j: 678 }
+  - { i: 697, j: 716 }
+  - { i: 697, j: 717 }
+  - { i: 698, j: 678 }
+  - { i: 698, j: 679 }
+  - { i: 698, j: 717 }
+  - { i: 698, j: 718 }
+  - { i: 699, j: 679 }
+  - { i: 699, j: 680 }
+  - { i: 699, j: 718 }
+  - { i: 699, j: 719 }
+  - { i: 700, j: 680 }
+  - { i: 700, j: 681 }
+  - { i: 700, j: 719 }
+  - { i: 700, j: 720 }
+  - { i: 701, j: 681 }
+  - { i: 701, j: 682 }
+  - { i: 701, j: 720 }
+  - { i: 701, j: 721 }
+  - { i: 702, j: 682 }
+  - { i: 702, j: 683 }
+  - { i: 702, j: 721 }
+  - { i: 702, j: 722 }
+  - { i: 723, j: 703 }
+  - { i: 723, j: 704 }
+  - { i: 723, j: 742 }
+  - { i: 723, j: 743 }
+  - { i: 724, j: 704 }
+  - { i: 724, j: 705 }
+  - { i: 724, j: 743 }
+  - { i: 724, j: 744 }
+  - { i: 725, j: 705 }
+  - { i: 725, j: 706 }
+  - { i: 725, j: 744 }
+  - { i: 725, j: 745 }
+  - { i: 726, j: 706 }
+  - { i: 726, j: 707 }
+  - { i: 726, j: 745 }
+  - { i: 726, j: 746 }
+  - { i: 727, j: 707 }
+  - { i: 727, j: 708 }
+  - { i: 727, j: 746 }
+  - { i: 727, j: 747 }
+  - { i: 728, j: 708 }
+  - { i: 728, j: 709 }
+  - { i: 728, j: 747 }
+  - { i: 728, j: 748 }
+  - { i: 729, j: 709 }
+  - { i: 729, j: 710 }
+  - { i: 729, j: 748 }
+  - { i: 729, j: 749 }
+  - { i: 730, j: 710 }
+  - { i: 730, j: 711 }
+  - { i: 730, j: 749 }
+  - { i: 730, j: 750 }
+  - { i: 731, j: 711 }
+  - { i: 731, j: 712 }
+  - { i: 731, j: 750 }
+  - { i: 731, j: 751 }
+  - { i: 732, j: 712 }
+  - { i: 732, j: 713 }
+  - { i: 732, j: 751 }
+  - { i: 732, j: 752 }
+  - { i: 733, j: 713 }
+  - { i: 733, j: 714 }
+  - { i: 733, j: 752 }
+  - { i: 733, j: 753 }
+  - { i: 734, j: 714 }
+  - { i: 734, j: 715 }
+  - { i: 734, j: 753 }
+  - { i: 734, j: 754 }
+  - { i: 735, j: 715 }
+  - { i: 735, j: 716 }
+  - { i: 735, j: 754 }
+  - { i: 735, j: 755 }
+  - { i: 736, j: 716 }
+  - { i: 736, j: 717 }
+  - { i: 736, j: 755 }
+  - { i: 736, j: 756 }
+  - { i: 737, j: 717 }
+  - { i: 737, j: 718 }
+  - { i: 737, j: 756 }
+  - { i: 737, j: 757 }
+  - { i: 738, j: 718 }
+  - { i: 738, j: 719 }
+  - { i: 738, j: 757 }
+  - { i: 738, j: 758 }
+  - { i: 739, j: 719 }
+  - { i: 739, j: 720 }
+  - { i: 739, j: 758 }
+  - { i: 739, j: 759 }
+  - { i: 740, j: 720 }
+  - { i: 740, j: 721 }
+  - { i: 740, j: 759 }
+  - { i: 740, j: 760 }
+  - { i: 741, j: 721 }
+  - { i: 741, j: 722 }
+  - { i: 741, j: 760 }
+  - { i: 741, j: 761 }

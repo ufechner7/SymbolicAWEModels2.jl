@@ -12,7 +12,7 @@
 # exists, on one core. The table is printed and saved to output/bench/<timestamp>.md.
 #
 # Settings are passed as environment variables:
-#   GRID           grid sizes (default "3 4 5", the mesh files in data/saddle_form)
+#   GRID           grid sizes (default "3 4 5"; the mesh files are in data/saddle_form)
 #   SOLVER         fbdf, fbdf_schur, rodas5p, rodas5p_schur (default "fbdf fbdf_schur")
 #   REPEATS        runs after the first (default 3)
 #   CORE           the core to use (default 2)
