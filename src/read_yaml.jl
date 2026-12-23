@@ -73,12 +73,12 @@ function read_mesh(data, file, params, prestretch)
 end
 
 """
-    load_model(directory; file = nothing, solver = nothing, bench = false)
+    load_model(directory; file = nothing, solver = nothing, prestretch = nothing, bench = false)
 
 Read a [`SpringModel`](@ref) from the YAML files in `directory`, which have the format of
 SymbolicAWEModels.jl's `data/saddle_form`. `system.yaml` names the settings file and the mesh
 file. `file` is another mesh file to use, and `solver` another solver than that of the settings
-(see [`build_solver`](@ref)).
+(see [`build_solver`](@ref)). `prestretch`, true or false, replaces that of the mesh file.
 
 The mesh file gives the nodes, the springs and the parameters. The unit stiffness [N] and unit
 damping [Ns] are divided by the rest length of each spring. The rest length is `rest_length`, or
@@ -91,13 +91,13 @@ With `bench`, the model is that of the benchmarks in mtk-casadi-bench instead: a
 pre-stretched, no drag and no mass of the springs, `world_frame_damping` in Ns/m, and
 $BENCH_DURATION s with tolerances of $(BENCH_OPTIONS.abstol).
 """
-function load_model(directory; file = nothing, solver = nothing, bench = false)
+function load_model(directory; file = nothing, solver = nothing, prestretch = nothing, bench = false)
     system = YAML.load_file(joinpath(directory, "system.yaml"))["system"]
     settings = read_settings(joinpath(directory, system["sim_settings"]))
     file = something(file, joinpath(directory, system["structural_geometry"]))
     data = YAML.load_file(file)
     params = read_params(data, file)
-    prestretch = bench || params.prestretch
+    prestretch = bench || something(prestretch, params.prestretch)
     mesh, masses = read_mesh(data, file, params, prestretch)
 
     if bench

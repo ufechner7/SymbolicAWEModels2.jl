@@ -84,6 +84,9 @@ end
         sol = simulate(model)
         @test (sol.stats.naccept, sol.stats.nreject) == (100, 0)
         @test position(model, sol) ≈ [1.728839664, 1.728839664, 2.32533965] atol = 1e-8
+        # the option gives the same as the mesh file
+        model = load_model(data; prestretch = true)
+        @test position(model, simulate(model)) == position(model, sol)
 
         model = load_model(data; file = mesh_file(3), solver = "rodas5p_schur")
         @test position(model, simulate(model)) ≈ [2.499820719, 2.499820719, 1.874865479] atol = 1e-4
