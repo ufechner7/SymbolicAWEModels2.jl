@@ -112,8 +112,18 @@ function show_saddle()
     return nothing
 end
 
-"""Plot the net at the end of the last simulation in 3D. Loads GLMakie at the first call."""
-plot_saddle() = include(joinpath(@__DIR__, "plot_saddle.jl"))
+"""Plot the net at the end of the last simulation in 3D. It uses a new Julia process, because GLMakie
+invalidates compiled code: the next simulation in this session would have to compile it again."""
+function plot_saddle()
+    root = dirname(@__DIR__)
+    isfile(joinpath(root, "output", "saddle_net.toml")) || sim_saddle()
+    script = joinpath(@__DIR__, "plot_saddle.jl")
+    command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script`
+    # do not wait: the process runs as long as the window is open
+    run(pipeline(detach(command); stdin = devnull, stdout = devnull, stderr); wait = false)
+    println("The plot opens in its own window in a few seconds.")
+    return nothing
+end
 
 """Let the user select one of `options` for the setting `key` of sim_saddle in data/gui.yml."""
 function select_setting(key, options)
@@ -141,10 +151,10 @@ function select_grid()
 end
 
 function saddle_menu()
-    entries = ["sim_saddle:       run a single simulation" => sim_saddle,
-               "sim_saddle_clean: delete the native code cache, then simulate in a new process" => sim_saddle_clean,
-               "select_solver:    select the solver of sim_saddle" => select_solver,
+    entries = ["select_solver:    select the solver of sim_saddle" => select_solver,
                "select_grid:      select the grid size of sim_saddle" => select_grid,
+               "sim_saddle:       run a single simulation" => sim_saddle,
+               "sim_saddle_clean: delete the native code cache, then simulate in a new process" => sim_saddle_clean,
                "bench_saddle:     benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "show_saddle:      show the newest result table in the web browser" => show_saddle,
                "plot_saddle:      plot the last simulation in 3D" => plot_saddle]

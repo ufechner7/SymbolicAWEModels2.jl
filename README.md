@@ -71,6 +71,9 @@ and grid size, to benchmark the solvers, to show the newest benchmark results in
 and to plot the net in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
 by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
+It always pre-stretches the springs, whatever `prestretch` in the mesh file says.
+The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
+the session compile again. It shows the last simulation, saved in `output/saddle_net.toml`.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
 
