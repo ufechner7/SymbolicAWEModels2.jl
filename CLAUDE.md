@@ -31,6 +31,8 @@ In a session, use `include("test/runtests.jl")`. The scripts in `test/` and `exa
 - **State order:** the positions of all free nodes (three each), then their velocities. The Jacobian, `SchurKLU` and `final_position` rely on it, and `spring_system` checks it. Fixed nodes are not states: `mesh.free[i]` is the index of node `i` among the free nodes, or 0 if it is fixed.
 - **Jacobian (`jacobian.jl`):** ForwardDiff differentiates `spring_forces` for each spring (6 × 12), and the blocks are added to a sparse pattern planned once. So a force between the two ends of a spring needs no change here, but a term outside `spring_forces`, such as the world-frame damping, must be added by hand. A test compares the result with ForwardDiff on the whole right-hand side.
 - **Solvers:** `fbdf`, `rodas5p`, and both with `_schur`. `SchurKLU` (`schur_klu.jl`) eliminates the positions, so KLU factors a matrix of half the size. The list of names is repeated in `build_solver`, `bin/bench` and `examples/menu.jl`.
+- **Precompile workload (`precompile_workload.jl`):** simulates g = 3 with every solver while the package is precompiled. Without it the first build and run take about 7 s instead of 1 s. A new solver must be added there too.
+- **KiteUtils is a dependency of the package, not only of the examples:** it loads Arrow, which invalidates the compiled solver code. Loaded after the first simulation, the next one compiles for 7 s. `write_log` (`log.jl`) does not use `Logger`, whose type depends on the number of nodes.
 - **`keep_stored_zeros!`** changes internals of LinearSolve to work around its issue 1596. Check it when LinearSolve is updated.
 
 ### Two problem settings
@@ -40,7 +42,8 @@ In a session, use `include("test/runtests.jl")`. The scripts in `test/` and `exa
 
 ## Examples and menu
 
-- `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
+- `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, tolerance, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
 - `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
-- Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads `output/saddle_net.toml`, which `saddle_form.jl` writes.
+- Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).
+- `casadi/saddle_form.py` is the same model in Python. A change of the spring law in `kernel.jl` or of `load_model` must be made there too. `casadi/symawe_casadi` is copied code: do not edit it.
 - `bench_saddle` calls `bin/bench`, which uses a new process, one thread and one core for each case. Do not time solvers inside the menu session.

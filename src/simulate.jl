@@ -40,10 +40,11 @@ end
 
 Solve `prob`, the problem of `model`, with the solver and the options of `model`; `options`
 (`abstol`, `reltol`, ...) replace or add to them. Only the start and the end are saved, unless
-`save_everystep = true` or `saveat` is given.
+`save_everystep = true` or `saveat` is given, such as `saveat = sample_times(model)`.
 """
 function simulate(model::SpringModel, prob = build_problem(model); options...)
     integrator = init(prob, build_solver(model.solver); save_everystep = false,
+                      saveat = Float64[],  # the same type as sample_times: no new compile
                       model.solver_options..., options...)
     keep_stored_zeros!(integrator.cache)
     return solve!(integrator)
@@ -104,3 +105,34 @@ function report(io::IO, model::SpringModel, sol)
     println(io, "displacement: max $largest m, mean $mean m")
 end
 report(model::SpringModel, sol) = report(stdout, model, sol)
+
+"""
+    sample_times(model)
+
+The start and the times [s] at which the solver stops, for `saveat` of [`simulate`](@ref). If it does
+not stop (`load_model(...; bench = true)`), 101 times evenly spread over the simulation.
+"""
+function sample_times(model::SpringModel)
+    options = model.solver_options
+    haskey(options, :tstops) || return collect(range(0.0, model.duration; length = 101))
+    return [0.0; options.tstops]
+end
+
+"""
+    save_log(model, sol, name = "sim_log"; path = "")
+
+Save the states in `sol` as a log in the format of KiteUtils.jl, `name`.arrow in the folder `path`,
+by default its output path. Read it with `load_log` of KiteUtils. The log has a row for each time
+saved in `sol`, so simulate with `saveat = sample_times(model)`. See [`write_log`](@ref).
+"""
+function KiteUtils.save_log(model::SpringModel, sol::SciMLBase.AbstractODESolution, name = "sim_log";
+                            path = "")
+    mesh = model.mesh
+    offset = 3free_count(mesh)  # the velocities follow the positions
+    node(u, f, shift, fixed) = f == 0 ? fixed : SVector{3}(u[shift + 3f - 2], u[shift + 3f - 1], u[shift + 3f])
+    states = [([node(u, f, 0, start) for (f, start) in zip(mesh.free, mesh.start)],
+               [node(u, f, offset, zero(SVector{3, Float64})) for f in mesh.free]) for u in sol.u]
+    file = joinpath(isempty(path) ? KiteUtils.get_output_path() : path, "$name.arrow")
+    return write_log(file, sol.t, states; name = model.name, model.solver, mesh.springs,
+                     fixed = mesh.free .== 0)
+end
