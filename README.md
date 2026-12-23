@@ -66,6 +66,9 @@ The same as a script, with timing:
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
+In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to benchmark the
+solvers and to show the newest benchmark results.
+
 ## Running the tests
 
 In the Julia session:
@@ -82,7 +85,7 @@ The script activates the test environment itself.
 |---|---|
 | `bin/install` | Install the dependencies |
 | `bin/run_julia` | Start Julia with this project |
-| `bin/bench` | Benchmark the saddle form for several grid sizes and solvers; see `bin/bench --help` |
+| `bin/bench` | Benchmark the saddle form for several grid sizes and solvers, with the normal settings or as benchmark problem (`PROBLEM=bench`); see `bin/bench --help` |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
 | `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
