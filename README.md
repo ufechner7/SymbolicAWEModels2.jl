@@ -86,6 +86,9 @@ SymbolicAWEModels.jl, for comparison. They need an installed checkout of that pa
 `SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
 that checkout is not the latest version of its `main` branch, but do not update it. They use the
 selected grid size, pre-stretch, tolerance and number of runs, but always the solver FBDF.
+The entry `select_saw_tolerance` selects another tolerance for them, to compare the times at a similar error
+when `sim_saddle` uses Rodas5P: for grid size 10 without pre-stretch, FBDF with 0.0001 matches
+`rodas5p` with 0.015.
 The entry `select_saw_backend` selects its backend: `monolith`, its default, or `kernel`, which is
 closer to this package.
 Use a version of SymbolicAWEModels.jl with

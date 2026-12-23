@@ -73,7 +73,10 @@ end
 """Run the `simulations`, pairs of a package name and a function, each on the processor
 `core`, and save the table to `directory`."""
 function compare_packages(simulations, core, directory)
-    grid, prestretch, tolerance, runs = gui_setting.(("grid", "prestretch", "tolerance", "runs"))
+    grid, prestretch, runs = gui_setting.(("grid", "prestretch", "runs"))
+    # the smallest, because the reference solution has to be more accurate than all of them
+    tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("saw_tolerance"),
+                    own_tolerance("casadi_tolerance"))
     versions = "Julia $VERSION, SymbolicAWEModels2 $(commit(dirname(@__DIR__)))"
     saw = saw_directory()
     saw === nothing || (versions *= ", SymbolicAWEModels.jl $(commit(saw))")

@@ -134,7 +134,12 @@ function select_grid()
 end
 
 """Select the absolute and relative tolerance of the solver, for sim_saddle, sim_saw and sim_casadi."""
-select_tolerance() = select_setting("tolerance", ["0.01", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+select_tolerance() = select_setting("tolerance", ["0.015", "0.01", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+
+"""Select the tolerance of sim_saw, if it shall differ from that of sim_saddle, for example for a similar error
+when sim_saddle uses Rodas5P: the solver of sim_saw is always FBDF."""
+select_saw_tolerance() =
+    select_setting("saw_tolerance", ["same", "0.01", "0.001", "0.0001", "1e-5", "1e-6"])
 
 """Select the tolerance of sim_casadi, if it shall differ from that of the others, for example for a similar
 error: its solver Rodas5P is more accurate than FBDF at the same tolerance."""
@@ -152,6 +157,7 @@ function saddle_menu()
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
                "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
+               "select_saw_tolerance: select another tolerance for sim_saw" => select_saw_tolerance,
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,
                "select_saw_backend: select the backend of sim_saw" => select_saw_backend,
                "select_runs:        select the number of runs of sim_saddle" => select_runs,

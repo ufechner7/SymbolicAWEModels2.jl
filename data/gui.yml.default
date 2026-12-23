@@ -7,4 +7,5 @@ gui:
     tolerance: 0.01      # absolute and relative tolerance of the solver
     runs: 10             # number of runs, the best time is reported
     saw_backend: monolith # backend of sim_saw: monolith or kernel
+    saw_tolerance: same    # tolerance of sim_saw, or same: that of the setting tolerance
     casadi_tolerance: same # tolerance of sim_casadi, or same: that of the setting tolerance

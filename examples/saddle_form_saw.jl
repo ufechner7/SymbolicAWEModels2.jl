@@ -8,7 +8,8 @@
 #
 # The setting saw_backend selects its backend: monolith (its default) or kernel. The kernel backend
 # is closer to SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
-# It uses the settings grid, prestretch, tolerance and runs of data/gui.yml, but not solver: the solver is that
+# It uses the settings grid, prestretch, tolerance and runs of data/gui.yml. The setting saw_tolerance, unless
+# it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl.
 
@@ -105,7 +106,7 @@ end
 
 name = "saddle_gridsize$(gui_setting("grid")).yaml"
 prestretch = parse(Bool, gui_setting("prestretch"))
-tolerance = parse(Float64, gui_setting("tolerance"))
+tolerance = own_tolerance("saw_tolerance")
 backend_name = gui_setting("saw_backend")
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
           error("saw_backend must be monolith or kernel, not $backend_name")

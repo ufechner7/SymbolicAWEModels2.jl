@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Read and change the settings of sim_saddle, `solver`, `grid`, `prestretch`, `tolerance` and `runs`,
-# `saw_backend` of sim_saw and `casadi_tolerance` of sim_casadi, in data/gui.yml.
+# `saw_backend` and `saw_tolerance` of sim_saw, and `casadi_tolerance` of sim_casadi, in data/gui.yml.
 # If that file does not exist, it is created from data/gui.yml.default, and settings that it lacks
 # are added from there. It is handled as text, not with YAML.jl, to keep its comments.
 
@@ -30,6 +30,13 @@ function gui_setting(key, file = gui_file())
     found = match(gui_pattern(key), read_gui(file))
     found === nothing && error("$file: gui has no $key")
     return String(found[2])
+end
+
+"""The tolerance of the setting `key`, saw_tolerance or casadi_tolerance: that of the setting tolerance if
+it is `same`."""
+function own_tolerance(key, file = gui_file())
+    value = gui_setting(key, file)
+    return parse(Float64, value == "same" ? gui_setting("tolerance", file) : value)
 end
 
 """Set `key` in the settings `file` to `value`."""
