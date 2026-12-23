@@ -66,12 +66,12 @@ The same as a script, with timing:
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver
-and grid size, to benchmark the solvers, to show the newest benchmark results in the web browser
-and to plot the net in 3D with GLMakie.
+In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
+its grid size and whether the springs are pre-stretched, to benchmark the solvers, to show the
+newest benchmark results in the web browser and to plot the net in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
 by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
-It always pre-stretches the springs, whatever `prestretch` in the mesh file says.
+`prestretch` in `data/gui.yml` replaces the value in the mesh file.
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, saved in `output/saddle_net.toml`.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia

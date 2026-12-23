@@ -13,7 +13,7 @@ using REPL.TerminalMenus
 
 include("gui_settings.jl")
 
-"""Run a single simulation with the selected solver and grid, and print the report. Leaves
+"""Run a single simulation with the selected settings, and print the report. Leaves
 `model` and `sol` in the session."""
 sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
 
@@ -130,18 +130,21 @@ function select_setting(key, options)
     current = gui_setting(key)
     menu = RadioMenu([options; "cancel"])
     cursor = something(findfirst(==(current), options), 1)
-    choice = request("Select the $key (current: $current):", menu; cursor)
+    choice = request("Select $key (current: $current):", menu; cursor)
     if choice in eachindex(options)
         set_gui_setting(key, options[choice])
-        println("The $key is now $(options[choice]).")
+        println("$key is now $(options[choice]).")
     else  # cancel, or -1 for `q`
-        println("The $key is still $current.")
+        println("$key is still $current.")
     end
     return nothing
 end
 
 """Select the solver of sim_saddle."""
 select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur"])
+
+"""Select if the springs of sim_saddle are pre-stretched."""
+select_prestretch() = select_setting("prestretch", ["true", "false"])
 
 """Select the grid size of sim_saddle, one of those with a mesh file in data/saddle_form."""
 function select_grid()
@@ -151,13 +154,14 @@ function select_grid()
 end
 
 function saddle_menu()
-    entries = ["select_solver:    select the solver of sim_saddle" => select_solver,
-               "select_grid:      select the grid size of sim_saddle" => select_grid,
-               "sim_saddle:       run a single simulation" => sim_saddle,
-               "sim_saddle_clean: delete the native code cache, then simulate in a new process" => sim_saddle_clean,
-               "bench_saddle:     benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "show_bench_table: show the newest result table in the web browser" => show_bench_table,
-               "plot_saddle:      plot the last simulation in 3D" => plot_saddle]
+    entries = ["select_solver:     select the solver of sim_saddle" => select_solver,
+               "select_grid:       select the grid size of sim_saddle" => select_grid,
+               "select_prestretch: select if the springs of sim_saddle are pre-stretched" => select_prestretch,
+               "sim_saddle:        run a single simulation" => sim_saddle,
+               "sim_saddle_clean:  delete the native code cache, then simulate in a new process" => sim_saddle_clean,
+               "bench_saddle:      benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
+               "show_bench_table:  show the newest result table in the web browser" => show_bench_table,
+               "plot_saddle:       plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

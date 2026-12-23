@@ -3,3 +3,4 @@
 gui:
     solver: fbdf         # fbdf, fbdf_schur, rodas5p or rodas5p_schur
     grid: 4              # grid size g of the mesh file saddle_form/saddle_gridsize<g>.yaml
+    prestretch: true     # true: pre-stretched springs, false: the rest_length of the mesh file

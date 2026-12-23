@@ -1,19 +1,28 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Read and change the settings of sim_saddle, `solver` and `grid`, in data/gui.yml. If that file
-# does not exist, it is created from data/gui.yml.default. It is handled as text, not with YAML.jl,
-# to keep its comments.
+# Read and change the settings of sim_saddle, `solver`, `grid` and `prestretch`, in data/gui.yml.
+# If that file does not exist, it is created from data/gui.yml.default, and settings that it lacks
+# are added from there. It is handled as text, not with YAML.jl, to keep its comments.
 
 gui_file() = joinpath(dirname(@__DIR__), "data", "gui.yml")
 
-"""The text of the settings `file`, which is created from its default if it does not exist."""
-function read_gui(file)
-    isfile(file) || write(file, read("$file.default"))
-    return read(file, String)
-end
-
 gui_pattern(key) = Regex("^(\\s+$key:[ \\t]*)([^\\s#]+)", "m")
+
+"""The text of the settings `file`. It is created from its default if it does not exist, and gets
+the settings of the default that it lacks, such as those added in a newer version."""
+function read_gui(file)
+    default = "$file.default"
+    isfile(file) || write(file, read(default))
+    text = read(file, String)
+    for line in eachline(default)
+        key = match(r"^\s+(\w+):", line)
+        (key === nothing || occursin(gui_pattern(key[1]), text)) && continue
+        text = "$(rstrip(text))\n$line\n"
+        write(file, text)
+    end
+    return text
+end
 
 """The value of `key` in the settings `file`, as a string."""
 function gui_setting(key, file = gui_file())

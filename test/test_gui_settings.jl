@@ -24,6 +24,11 @@ include(joinpath(dirname(@__DIR__), "examples", "gui_settings.jl"))
         default = read("$file.default", String)
         @test read(file, String) ==
               replace(default, "solver: fbdf " => "solver: rodas5p_schur ", "grid: 4 " => "grid: 20 ")
+        # a setting that the file lacks is added from the default
+        write(file, "gui:\n    solver: rodas5p\n    grid: 5\n")
+        @test gui_setting("prestretch", file) == "true"
+        @test startswith(read(file, String), "gui:\n    solver: rodas5p\n    grid: 5\n    prestretch: true")
+        @test gui_setting("grid", file) == "5"
         @test_throws "gui has no other" set_gui_setting("other", 1, file)
     end
 end

@@ -6,8 +6,8 @@
 #
 #     bin/run_julia examples/saddle_form.jl [file.yaml] [fbdf|rodas5p][_schur] [bench]
 #
-# The default mesh file and solver are those selected in the menu, stored in data/gui.yml.
-# The springs are always pre-stretched, whatever the mesh file says.
+# The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
+# setting prestretch there replaces that of the mesh file. With bench it is always true.
 # The net at the end is saved to output/saddle_net.toml, for plot_saddle.jl.
 
 using Pkg
@@ -35,10 +35,11 @@ end
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
 solver = get(() -> gui_setting("solver"), ARGS, 2)
+prestretch = parse(Bool, gui_setting("prestretch"))
 bench = get(ARGS, 3, "") == "bench"
 
 build_time = @elapsed begin
-    model = load_model(data; file, solver, prestretch = true, bench)
+    model = load_model(data; file, solver, prestretch, bench)
     prob = build_problem(model)
 end
 first_time = @elapsed sol = simulate(model, prob)
