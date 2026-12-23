@@ -67,7 +67,7 @@ The same as a script, with timing:
 ```
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
-its grid size, whether the springs are pre-stretched and the number of runs for the best time, to
+its grid size, whether the springs are pre-stretched and the number of runs, to
 benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
 in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored

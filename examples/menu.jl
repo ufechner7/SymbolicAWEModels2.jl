@@ -153,14 +153,14 @@ function select_grid()
     return select_setting("grid", string.(sort([parse(Int, m[1]) for m in found])))
 end
 
-"""Select how often sim_saddle repeats the simulation after the first run, for the best time."""
+"""Select how often sim_saddle runs the simulation. With more than one run it reports the best time."""
 select_runs() = select_setting("runs", ["1", "3", "5", "10", "20", "50"])
 
 function saddle_menu()
     entries = ["select_solver:     select the solver of sim_saddle" => select_solver,
                "select_grid:       select the grid size of sim_saddle" => select_grid,
                "select_prestretch: select if the springs of sim_saddle are pre-stretched" => select_prestretch,
-               "select_runs:       select the number of runs of sim_saddle for the best time" => select_runs,
+               "select_runs:       select the number of runs of sim_saddle" => select_runs,
                "sim_saddle:        run a single simulation" => sim_saddle,
                "sim_saddle_clean:  delete the native code cache, then simulate in a new process" => sim_saddle_clean,
                "bench_saddle:      benchmark the solvers for g = 4, 10 and 20" => bench_saddle,

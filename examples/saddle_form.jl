@@ -8,7 +8,8 @@
 #
 # The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
 # setting prestretch there replaces that of the mesh file. With bench it is always true.
-# The setting runs is the number of runs after the first, for the best time.
+# The setting runs is the number of runs, including the first, which also compiles. With more than
+# one, the best time is reported too.
 # The net at the end is saved to output/saddle_net.toml, for plot_saddle.jl.
 
 using Pkg
@@ -45,12 +46,13 @@ build_time = @elapsed begin
     prob = build_problem(model)
 end
 first_time = @elapsed sol = simulate(model, prob)
-best_time = minimum(@elapsed(simulate(model, prob)) for _ in 1:runs)
+best_time = minimum(@elapsed(simulate(model, prob)) for _ in 2:runs; init = first_time)
 
 report(model, sol)
-println("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s, ",
-        "best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
-        "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
+print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
+runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
+                  "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
+println()
 toc()
 save_net(joinpath(dirname(@__DIR__), "output", "saddle_net.toml"), model, sol)
 nothing
