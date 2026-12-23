@@ -6,8 +6,9 @@
 #
 #     julia --project=../SymbolicAWEModels.jl examples/saddle_form_saw.jl
 #
-# The setting saw_backend selects its backend: monolith (its default) or kernel. The kernel backend
-# is closer to SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
+# The setting saw_backend selects its backend: monolith (its default) or kernel. If given,
+# the first argument replaces it, as in bench_all.jl. The kernel backend is closer to
+# SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
 # It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting
 # saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
@@ -129,9 +130,9 @@ name = "saddle_gridsize$(gui_setting("grid")).yaml"
 dyneema = parse(Bool, gui_setting("dyneema"))
 prestretch = dyneema || parse(Bool, gui_setting("prestretch"))  # as in src/read_yaml.jl
 tolerance = own_tolerance("saw_tolerance")
-backend_name = gui_setting("saw_backend")
+backend_name = get(() -> gui_setting("saw_backend"), ARGS, 1)
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
-          error("saw_backend must be monolith or kernel, not $backend_name")
+          error("the backend must be monolith or kernel, not $backend_name")
 runs = parse(Int, gui_setting("runs"))
 v_wind = parse(Float64, gui_setting("v_wind"))
 wind_interval = parse(Float64, gui_setting("wind_interval"))

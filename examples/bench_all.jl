@@ -3,6 +3,7 @@
 
 # Compare CasADi, SymbolicAWEModels2 and SymbolicAWEModels.jl: run sim_casadi_clean, sim_saddle_clean and
 # sim_saw_clean with the settings of data/gui.yml, and save a table to output/bench/<timestamp>.md.
+# SymbolicAWEModels.jl runs with both of its backends, monolith and kernel, whatever saw_backend says.
 # Show it with show_bench_table of the menu.
 #
 #     bin/run_julia examples/bench_all.jl
@@ -84,6 +85,7 @@ function compare_packages(simulations, core, directory)
     saw = saw_directory()
     saw === nothing || (versions *= ", SymbolicAWEModels.jl $(commit(saw))")
     rows, logs, failed = String[], String[], String[]
+    log_directory = mktempdir()  # copies of the logs, because two simulations can write the same file
     for (package, simulate) in simulations
         println("\n--- $package")
         result = result_row(package, shown_output(() -> simulate(; core)))
@@ -91,7 +93,7 @@ function compare_packages(simulations, core, directory)
             push!(failed, package)
         else
             push!(rows, result[1])
-            push!(logs, result[2])
+            push!(logs, cp(result[2], joinpath(log_directory, "$(length(rows)).arrow")))
         end
     end
     if isempty(rows)
@@ -120,6 +122,7 @@ end
 
 compare_packages(["CasADi" => sim_casadi_clean,
                   "SymbolicAWEModels2" => sim_saddle_clean,
-                  "SymbolicAWEModels.jl ($(gui_setting("saw_backend")))" => sim_saw_clean],
+                  "SymbolicAWEModels.jl (monolith)" => (; core) -> sim_saw_clean(; core, backend = "monolith"),
+                  "SymbolicAWEModels.jl (kernel)" => (; core) -> sim_saw_clean(; core, backend = "kernel")],
                  Sys.isapple() ? nothing : parse(Int, get(ENV, "CORE", "2")),
                  joinpath(dirname(@__DIR__), "output", "bench"))

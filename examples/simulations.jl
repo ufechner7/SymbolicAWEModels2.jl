@@ -75,8 +75,9 @@ function check_saw(directory)
 end
 
 """The simulation of sim_saddle with SymbolicAWEModels.jl, in a new Julia process with the project of
-its checkout. Its solver is always FBDF. With `clean`, delete the native code cache first."""
-function sim_saw(; clean = false, core = nothing)
+its checkout. Its solver is always FBDF. With `clean`, delete the native code cache first. `backend`,
+"monolith" or "kernel", is by default that of the setting saw_backend."""
+function sim_saw(; clean = false, core = nothing, backend = gui_setting("saw_backend"))
     directory = saw_directory()
     if directory === nothing
         println("No checkout of SymbolicAWEModels.jl found. Clone it next to this repository, or set ",
@@ -87,13 +88,13 @@ function sim_saw(; clean = false, core = nothing)
     clean && delete_objcache()
     println("Simulating with $directory, this can take a few minutes.")
     script = joinpath(@__DIR__, "saddle_form_saw.jl")
-    command = `$(Base.julia_cmd()) --startup-file=no --project=$directory $script`
+    command = `$(Base.julia_cmd()) --startup-file=no --project=$directory $script $backend`
     success(run(ignorestatus(on_core(command, core)))) || println("The simulation failed. Is $directory installed?")
     return nothing
 end
 
 """The simulation of sim_saw without the native code cache, to see the full compile time."""
-sim_saw_clean(; core = nothing) = sim_saw(; clean = true, core)
+sim_saw_clean(; options...) = sim_saw(; clean = true, options...)
 
 """The simulation of sim_saddle with CasADi from Python, see casadi/saddle_form.py. `uv` installs the
 Python packages on the first call. Its solver is always Rodas5P. With `clean`, compile the C code
