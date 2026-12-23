@@ -4,7 +4,7 @@
 
 Add menu.jl
 
-Add a text mode menu with three entries:
+Add a text mode menu with four entries:
 
 - sim_saddle: run a single simulation
 - bench_saddle: benchmark for different solvers and g=4,10,20
