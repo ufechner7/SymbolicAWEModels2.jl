@@ -18,12 +18,14 @@ Done when:
 
 ## Step 2: Benchmark problem in bin/bench
 
-With the normal settings (tolerance 0.01, a stop at each of 100 samples) every solver takes at
-least 100 steps, which blurs the comparison. `load_model(...; bench = true)` has tolerances of
-1e-6 and no stops at the samples.
+The normal settings give every spring a rest length of 0.01 m, far below its start length. This
+makes the problem very stiff: at g = 10 and 20 the solvers take 450 to 1505 steps, with a tolerance
+of only 0.01. `load_model(...; bench = true)` is the cleaner comparison: pre-stretched springs and
+tolerances of 1e-6, with 44 to 131 steps, and no stops at the samples. It is also the problem of the
+benchmarks in mtk-casadi-bench, so the results can be compared.
 
-- Add an option to `bin/bench`, an environment variable like the others, that selects
-  `bench = true`. The default stays as it is.
+- Add an option to `bin/bench`, the environment variable `PROBLEM`, `normal` or `bench`, that
+  selects `bench = true`. The default stays as it is, `normal`.
 - State in the saved table which problem was used.
 
 Done when `bin/bench` runs g = 4, 10 and 20 with all four solvers on the benchmark problem.

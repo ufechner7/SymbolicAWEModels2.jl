@@ -1,15 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Uwe Fechner
 # SPDX-License-Identifier: MIT
 
-# One case of bin/bench, as a row of its table: julia --project bin/bench.jl grid solver repeats
+# One case of bin/bench, as a row of its table: julia --project bin/bench.jl grid solver repeats problem
 
 using SymbolicAWEModels2
 
-function run_case(grid, solver, repeats)
+function run_case(grid, solver, repeats, problem)
     data = joinpath(dirname(@__DIR__), "data", "saddle_form")
     file = joinpath(data, "saddle_gridsize$grid.yaml")
     setup = @elapsed begin
-        model = load_model(data; file, solver)
+        model = load_model(data; file, solver, bench = problem == "bench")
         prob = build_problem(model)
     end
     first_run = @elapsed sol = simulate(model, prob)
@@ -21,4 +21,4 @@ function run_case(grid, solver, repeats)
     println("| ", join(row, " | "), " |")
 end
 
-run_case(ARGS[1], ARGS[2], parse(Int, ARGS[3]))
+run_case(ARGS[1], ARGS[2], parse(Int, ARGS[3]), ARGS[4])
