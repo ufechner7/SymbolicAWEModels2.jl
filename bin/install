@@ -16,7 +16,8 @@ Usage: bin/install [-y] [-i] [+X.Y | --version X.Y] [--no-precompile] [--update]
 Make this checkout ready to use with the tested package versions:
   - check that the Julia version is supported, i.e. that a
     Manifest-v<version>.toml.default exists for it
-  - add the General registry if there is no registry yet, otherwise update it
+  - add the General registry if it is missing, otherwise update it; other
+    registries are not updated
   - back up manifests that are no longer needed (*.bak): a plain Manifest.toml,
     a locally changed Manifest-v<version>.toml and the manifests in examples/,
     test/ and docs/, which are not used because these folders belong to the
@@ -275,13 +276,15 @@ is_supported "$version" ||
   Run bin/install -i to install or select a supported version."
 echo "Installing for Julia $version..."
 
-# Pkg.resolve() fails in an empty depot, so add the General registry if there is none;
+# Pkg.resolve() fails in an empty depot, so add the General registry if it is missing;
 # otherwise update it, because the default manifest may contain package versions that
-# were registered recently
-echo "Updating the package registry ..."
+# were registered recently. All packages come from General. Other registries are not
+# updated, because private ones may ask for a password or be unreachable; for the same
+# reason the Pkg calls below must not update the registries again.
+echo "Updating the General registry ..."
 run_julia -e 'using Pkg
-    isempty(Pkg.Registry.reachable_registries()) ? Pkg.Registry.add("General") :
-        Pkg.Registry.update()'
+    any(r -> r.name == "General", Pkg.Registry.reachable_registries()) ?
+        Pkg.Registry.update("General") : Pkg.Registry.add("General")'
 
 rm -f "bin/kps-image-$version.so"
 
@@ -303,7 +306,7 @@ if $update; then
     # Load Pkg before activating the project, see the KiteUtils page "Repository scripts".
     echo "Updating all packages ..."
     : > "$manifest"
-    run_julia -e 'using Pkg; Pkg.activate("."); Pkg.update()'
+    run_julia -e 'using Pkg; Pkg.activate("."); Pkg.update(; update_registry=false)'
     cp "$manifest" "$manifest.default"
     echo "Copied $manifest to $manifest.default"
 else
@@ -327,7 +330,7 @@ done
 # the given folder
 install_env() {
     echo "Installing the environment in $1 ..."
-    run_julia --project="$1" -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'
+    run_julia --project="$1" -e 'using Pkg; Pkg.resolve(); Pkg.instantiate(; update_registry=false)'
     if $precompile; then
         run_julia --project="$1" -e 'using Pkg; Pkg.precompile(; strict=true)'
     fi
@@ -337,7 +340,9 @@ install_env .
 install_env examples
 if $install_revise; then
     echo "Adding Revise to the global environment ..."
-    run_julia -e 'using Pkg; Pkg.activate(); Pkg.add("Revise")'
+    # Pkg.add() has no option update_registry
+    run_julia -e 'using Pkg; Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
+        Pkg.activate(); Pkg.add("Revise")'
 fi
 if $precompile_tests; then
     install_env test
