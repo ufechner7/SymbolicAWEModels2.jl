@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: no wind, tethers or wings yet. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. Reference results in the tests come from the repository mtk-casadi-bench.
+
+## Commands
+
+```bash
+bin/install                                  # install the versions of Manifest-vX.Y.toml.default
+bin/run_julia                                # interactive session with Revise; menu() opens the examples menu
+julia --project test/runtests.jl             # all tests
+julia --project test/test_gui_settings.jl    # one test file; there is no filter for single testsets
+bin/jetls                                    # static check of src/, needs bin/install_jetls
+bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
+julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
+bin/run_julia examples/saddle_form.jl [file.yaml] [solver] [bench]
+```
+
+In a session, use `include("test/runtests.jl")`. The scripts in `test/` and `examples/` activate their own environment.
+
+## Dependencies
+
+`examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`. GLMakie belongs in `examples/Project.toml` only.
+
+## Architecture
+
+`load_model` (`read_yaml.jl`) → `SpringModel` (`model.jl`) → `build_problem` → `simulate` → `report` (`simulate.jl`)
+
+- **Opaque kernel:** MTK sees only two array equations, `D(position) ~ velocity` and `D(velocity) ~ kernel(position, velocity)`. `SpringKernel` (`kernel.jl`) is a callable struct, registered with `@register_array_symbolic`, that loops over the springs. New physics goes into `spring_forces` or the kernel's loop, not into symbolic equations.
+- **State order:** the positions of all free nodes (three each), then their velocities. The Jacobian, `SchurKLU` and `final_position` rely on it, and `spring_system` checks it. Fixed nodes are not states: `mesh.free[i]` is the index of node `i` among the free nodes, or 0 if it is fixed.
+- **Jacobian (`jacobian.jl`):** ForwardDiff differentiates `spring_forces` for each spring (6 × 12), and the blocks are added to a sparse pattern planned once. So a force between the two ends of a spring needs no change here, but a term outside `spring_forces`, such as the world-frame damping, must be added by hand. A test compares the result with ForwardDiff on the whole right-hand side.
+- **Solvers:** `fbdf`, `rodas5p`, and both with `_schur`. `SchurKLU` (`schur_klu.jl`) eliminates the positions, so KLU factors a matrix of half the size. The list of names is repeated in `build_solver`, `bin/bench` and `examples/menu.jl`.
+- **`keep_stored_zeros!`** changes internals of LinearSolve to work around its issue 1596. Check it when LinearSolve is updated.
+
+### Two problem settings
+
+- **Normal:** the values in `data/saddle_form`. `system.yaml` names the settings and the mesh file. With `prestretch: false` the rest length is 0.01 m, which makes the problem very stiff. Rounding then changes the solver's steps, so tests compare step counts only for the pre-stretched problem.
+- **`bench = true`:** the problem of mtk-casadi-bench: pre-stretched, springs without drag and mass, tolerances of 1e-6.
+
+## Examples and menu
+
+- `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
+- `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
+- Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads `output/saddle_net.toml`, which `saddle_form.jl` writes.
+- `bench_saddle` calls `bin/bench`, which uses a new process, one thread and one core for each case. Do not time solvers inside the menu session.
