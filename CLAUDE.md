@@ -46,4 +46,5 @@ In a session, use `include("test/runtests.jl")`. The scripts in `test/` and `exa
 - `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
 - Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).
 - `casadi/saddle_form.py` is the same model in Python. A change of the spring law in `kernel.jl` or of `load_model` must be made there too. `casadi/symawe_casadi` is copied code: do not edit it.
+- `bench_all` compares the packages; `examples/bench_all.jl` reads the numbers from what the simulation scripts print, so keep the format of their reports in step with `result_row` there.
 - `bench_saddle` calls `bin/bench`, which uses a new process, one thread and one core for each case. Do not time solvers inside the menu session.

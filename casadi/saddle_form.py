@@ -12,6 +12,8 @@ compiled again, to a temporary folder, to show the full build time.
 The model is that of `load_model` in src/read_yaml.jl: the same files, spring law, air drag and
 mass of the springs, first step and stops at the samples. The settings grid, prestretch,
 tolerance and runs are those of data/gui.yml, but not solver: it is always Rodas5P.
+The setting casadi_tolerance, unless it is `same`, replaces tolerance: at the same tolerance, the
+error of Rodas5P is smaller than that of FBDF.
 A log in the format of KiteUtils.jl is saved to output/saddle_form_casadi.arrow, for
 examples/plot_saddle.jl.
 """
@@ -170,7 +172,8 @@ def report(name, prestretch, saddle, states, evaluations):
 
 def main():
     gui = read_gui()
-    tolerance = float(gui["tolerance"])  # float: YAML reads 1e-5 as a string
+    own = gui["casadi_tolerance"]
+    tolerance = float(gui["tolerance"] if own == "same" else own)  # YAML reads 1e-5 as a string
     name, runs = f"saddle_gridsize{gui['grid']}.yaml", gui["runs"]
     start = time.perf_counter()
     saddle = Saddle(DATA / name, gui["prestretch"], tolerance)

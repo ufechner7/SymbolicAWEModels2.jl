@@ -83,8 +83,11 @@ The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
 The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
 SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
-`SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They use the
+`SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
+that checkout is not the latest version of its `main` branch, but do not update it. They use the
 selected grid size, pre-stretch, tolerance and number of runs, but always the solver FBDF.
+The entry `select_saw_backend` selects its backend: `monolith`, its default, or `kernel`, which is
+closer to this package.
 Use a version of SymbolicAWEModels.jl with
 [pull request 557](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl/pull/557): older ones divide the
 unit stiffness and damping of a spring by its current length, not by its rest length. Without
@@ -92,10 +95,17 @@ pre-stretch, where the springs are stretched to many times their rest length, th
 different.
 The entry `sim_casadi` runs the simulation with [CasADi](https://web.casadi.org) from Python, in
 [casadi/](casadi/saddle_form.py), with the selected grid size, pre-stretch, tolerance and number of runs, but
-always the solver Rodas5P. It needs [uv](https://docs.astral.sh/uv/), which installs the Python
+always the solver Rodas5P. At the same tolerance, its error is smaller than that of FBDF. To compare
+the times at a similar error, select another tolerance for it with `select_casadi_tolerance`: for
+grid size 10 without pre-stretch, 0.0016 matches FBDF with 0.0001. It needs [uv](https://docs.astral.sh/uv/), which installs the Python
 packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
 earlier runs, to show the full build time. The integrator is copied from
 [symawe-casadi](casadi/symawe_casadi/README.md).
+The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean`, `sim_saddle_clean`
+and `sim_saw_clean` with the settings of `data/gui.yml`, all on one
+core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
+`output/bench`. The error is the largest distance of any node from an accurate reference solution.
+`show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
 
 Precompiling the package simulates a small net with each solver and saves a log, so that the first simulation in
 a session compiles less. This takes about 20 s after each change in `src/`. To switch it off, see

@@ -12,87 +12,11 @@ using Markdown
 using REPL.TerminalMenus
 
 include("gui_settings.jl")
+include("simulations.jl")
 
 """Run a single simulation with the selected settings, and print the report. Leaves
 `model` and `sol` in the session."""
 sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
-
-"""
-Delete Julia's native code cache, which holds the code that earlier sessions compiled, for all
-projects. It exists since Julia 1.14. The precompiled packages are not touched.
-"""
-function delete_objcache()
-    version = "v$(VERSION.major).$(VERSION.minor)"
-    directory = get(ENV, "JULIA_OBJCACHE_PATH",
-                    joinpath(first(DEPOT_PATH), "cache", version, "objcache-lmdb1"))
-    files = [joinpath(root, name) for (root, _, names) in walkdir(directory; onerror = Returns(nothing))
-             for name in names if name in ("data.mdb", "lock.mdb")]
-    foreach(rm, files)
-    println(isempty(files) ? "No native code cache to delete." :
-            "Deleted the native code cache in $directory.")
-    return nothing
-end
-
-"""Run a single simulation without the native code cache, to see the full compile time. It uses a
-new Julia process, because this session keeps its compiled code in memory. So it leaves no `model`
-and `sol` here."""
-function sim_saddle_clean()
-    delete_objcache()
-    script = joinpath(@__DIR__, "saddle_form.jl")
-    command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script`
-    success(run(ignorestatus(command))) || println("The simulation failed.")
-    return nothing
-end
-
-"""The checkout of SymbolicAWEModels.jl: the environment variable SAW_PATH, or else a folder next to
-this repository. `nothing` if there is none."""
-function saw_directory()
-    parent = dirname(dirname(@__DIR__))
-    candidates = haskey(ENV, "SAW_PATH") ? [abspath(ENV["SAW_PATH"])] :
-                 joinpath.(parent, ["SymbolicAWEModels.jl", "SymbolicAWEModels"])
-    found = findfirst(dir -> isfile(joinpath(dir, "Project.toml")), candidates)
-    return found === nothing ? nothing : candidates[found]
-end
-
-"""The simulation of sim_saddle with SymbolicAWEModels.jl, in a new Julia process with the project of
-its checkout. Its solver is always FBDF. With `clean`, delete the native code cache first."""
-function sim_saw(; clean = false)
-    directory = saw_directory()
-    if directory === nothing
-        println("No checkout of SymbolicAWEModels.jl found. Clone it next to this repository, or set ",
-                "SAW_PATH to its folder.")
-        return nothing
-    end
-    clean && delete_objcache()
-    println("Simulating with $directory, this can take a few minutes.")
-    script = joinpath(@__DIR__, "saddle_form_saw.jl")
-    command = `$(Base.julia_cmd()) --startup-file=no --project=$directory $script`
-    success(run(ignorestatus(command))) || println("The simulation failed. Is $directory installed?")
-    return nothing
-end
-
-"""The simulation of sim_saw without the native code cache, to see the full compile time."""
-sim_saw_clean() = sim_saw(; clean = true)
-
-"""The simulation of sim_saddle with CasADi from Python, see casadi/saddle_form.py. `uv` installs the
-Python packages on the first call. Its solver is always Rodas5P. With `clean`, compile the C code
-again."""
-function sim_casadi(; clean = false)
-    if Sys.which("uv") === nothing
-        println("uv is not installed, see https://docs.astral.sh/uv/")
-        return nothing
-    end
-    folder = joinpath(dirname(@__DIR__), "casadi")
-    # without VIRTUAL_ENV, uv does not warn that it uses another environment than the active one
-    command = addenv(`uv run --project $folder $(joinpath(folder, "saddle_form.py")) $(clean ? ["clean"] : [])`,
-                     "VIRTUAL_ENV" => nothing)
-    success(run(ignorestatus(command))) || println("The simulation failed.")
-    return nothing
-end
-
-"""The simulation of sim_casadi without the compiled kernel of earlier runs, to see the full build
-time."""
-sim_casadi_clean() = sim_casadi(; clean = true)
 
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
@@ -104,6 +28,10 @@ function bench_saddle()
     success(run(ignorestatus(command))) || println("The benchmark failed.")
     return nothing
 end
+
+"""Compare the packages: run sim_casadi_clean, sim_saddle_clean and sim_saw_clean, and write a table for
+show_bench_table."""
+bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
 
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
@@ -140,12 +68,13 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bin/bench in the web browser, or here if there is none to open."""
+"""Show the newest table of bench_saddle, bench_all or bin/bench in the web browser, or here if
+there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
-        println("No results in output/bench yet: run bench_saddle first.")
+        println("No results in output/bench yet: run bench_saddle or bench_all first.")
         return nothing
     end
     newest = first(splitext(maximum(files)))  # the names are timestamps
@@ -207,24 +136,35 @@ end
 """Select the absolute and relative tolerance of the solver, for sim_saddle, sim_saw and sim_casadi."""
 select_tolerance() = select_setting("tolerance", ["0.01", "0.001", "0.0001", "1e-5", "1e-6"])
 
+"""Select the tolerance of sim_casadi, if it shall differ from that of the others, for example for a similar
+error: its solver Rodas5P is more accurate than FBDF at the same tolerance."""
+select_casadi_tolerance() =
+    select_setting("casadi_tolerance", ["same", "0.01", "0.005", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+
+"""Select the backend of SymbolicAWEModels.jl for sim_saw."""
+select_saw_backend() = select_setting("saw_backend", ["monolith", "kernel"])
+
 """Select how often sim_saddle runs the simulation. With more than one run it reports the best time."""
 select_runs() = select_setting("runs", ["1", "3", "5", "10", "20", "50"])
 
 function saddle_menu()
-    entries = ["select_solver:     select the solver of sim_saddle" => select_solver,
-               "select_grid:       select the grid size of sim_saddle" => select_grid,
-               "select_prestretch: select if the springs of sim_saddle are pre-stretched" => select_prestretch,
-               "select_tolerance:  select the absolute and relative tolerance of the solver" => select_tolerance,
-               "select_runs:       select the number of runs of sim_saddle" => select_runs,
-               "sim_saddle:        run a single simulation" => sim_saddle,
-               "sim_saddle_clean:  delete the native code cache, then simulate in a new process" => sim_saddle_clean,
-               "sim_saw:           the same as sim_saddle, but with SymbolicAWEModels.jl in a new process" => sim_saw,
-               "sim_saw_clean:     the same as sim_saddle_clean, but with SymbolicAWEModels.jl" => sim_saw_clean,
-               "sim_casadi:        the same as sim_saddle, but with CasADi from Python" => sim_casadi,
-               "sim_casadi_clean:  the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
-               "bench_saddle:      benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
-               "show_bench_table:  show the newest result table in the web browser" => show_bench_table,
-               "plot_saddle:       plot the last simulation in 3D" => plot_saddle]
+    entries = ["select_solver:      select the solver of sim_saddle" => select_solver,
+               "select_grid:        select the grid size of sim_saddle" => select_grid,
+               "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
+               "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
+               "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,
+               "select_saw_backend: select the backend of sim_saw" => select_saw_backend,
+               "select_runs:        select the number of runs of sim_saddle" => select_runs,
+               "sim_saddle:         run a single simulation" => sim_saddle,
+               "sim_saddle_clean:   delete the native code cache, then simulate in a new process" => sim_saddle_clean,
+               "sim_saw:            the same as sim_saddle, but with SymbolicAWEModels.jl in a new process" => sim_saw,
+               "sim_saw_clean:      the same as sim_saddle_clean, but with SymbolicAWEModels.jl" => sim_saw_clean,
+               "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,
+               "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
+               "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
+               "bench_all:          compare CasADi, this package and SymbolicAWEModels.jl, each without caches" => bench_all,
+               "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
+               "plot_saddle:        plot the last simulation in 3D" => plot_saddle]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

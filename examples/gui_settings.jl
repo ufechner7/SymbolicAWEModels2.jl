@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Read and change the settings of sim_saddle, `solver`, `grid`, `prestretch`, `tolerance` and `runs`,
-# in data/gui.yml.
+# `saw_backend` of sim_saw and `casadi_tolerance` of sim_casadi, in data/gui.yml.
 # If that file does not exist, it is created from data/gui.yml.default, and settings that it lacks
 # are added from there. It is handled as text, not with YAML.jl, to keep its comments.
 

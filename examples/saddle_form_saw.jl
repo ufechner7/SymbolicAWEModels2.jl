@@ -6,8 +6,10 @@
 #
 #     julia --project=../SymbolicAWEModels.jl examples/saddle_form_saw.jl
 #
+# The setting saw_backend selects its backend: monolith (its default) or kernel. The kernel backend
+# is closer to SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
 # It uses the settings grid, prestretch, tolerance and runs of data/gui.yml, but not solver: the solver is that
-# of data/saddle_form/settings.yaml, FBDF, with the default linear solver of SymbolicAWEModels.jl.
+# of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl.
 
 start_time = time()
@@ -49,7 +51,7 @@ function read_saddle(data, set, prestretch)
 end
 
 """The initialised model of the mesh `file`, its points and its segments."""
-function build_saddle(file, prestretch, tolerance)
+function build_saddle(file, prestretch, tolerance, backend)
     data = YAML.load_file(file)
     params = data["params"]
     set = Settings("system.yaml")
@@ -58,7 +60,7 @@ function build_saddle(file, prestretch, tolerance)
     set.l_tether = Float64(params["l_tether"])
     set.abs_tol = set.rel_tol = tolerance
     points, segments = read_saddle(data, set, prestretch)
-    sam = SymbolicAWEModel(set, system_definition("saddle_form", set; points, segments))
+    sam = SymbolicAWEModel(set, system_definition("saddle_form", set; points, segments); backend)
     init!(sam; remake = false, prn = false)
     return sam, points, segments
 end
@@ -104,6 +106,9 @@ end
 name = "saddle_gridsize$(gui_setting("grid")).yaml"
 prestretch = parse(Bool, gui_setting("prestretch"))
 tolerance = parse(Float64, gui_setting("tolerance"))
+backend_name = gui_setting("saw_backend")
+backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
+          error("saw_backend must be monolith or kernel, not $backend_name")
 runs = parse(Int, gui_setting("runs"))
 # a new data directory: SymbolicAWEModels.jl stores the compiled model there, and would load it in
 # the next run
@@ -113,14 +118,14 @@ set_data_path(data)
 file = joinpath(data, name)
 n_steps = Int(YAML.load_file(file)["params"]["n_steps"])
 
-build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, tolerance))
+build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, tolerance, backend))
 first_time = @elapsed fly!(sam, n_steps)
 report_saddle(sam, points, length(segments), name, prestretch)
-println("tolerance: $tolerance")
+println("tolerance: $tolerance, backend: $backend_name")
 
 best_time = first_time
 for _ in 2:runs
-    model, _, _ = build_saddle(file, prestretch, tolerance)  # each run from the start, not timed
+    model, _, _ = build_saddle(file, prestretch, tolerance, backend)  # each run from the start, not timed
     global best_time = min(best_time, @elapsed fly!(model, n_steps))
 end
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
@@ -130,9 +135,9 @@ println("\ntotal $(round(time() - start_time; digits = 2)) s")
 
 # one more simulation for the log, so that logging does not count in the times above
 include("../src/log.jl")
-model, _, _ = build_saddle(file, prestretch, tolerance)
+model, _, _ = build_saddle(file, prestretch, tolerance, backend)
 write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_saw.arrow"),
           (0:n_steps) ./ model.set.sample_freq, sample_states!(model, length(points), n_steps);
-          name = "SymbolicAWEModels.jl, $name", solver = lowercase(model.set.solver),
+          name = "SymbolicAWEModels.jl ($backend_name), $name", solver = lowercase(model.set.solver),
           springs = saddle_springs(YAML.load_file(file)), fixed = [point.fixed for point in points])
 println("Saved the log output/saddle_form_saw.arrow.")
