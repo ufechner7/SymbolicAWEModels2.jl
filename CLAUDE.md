@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: no wind, tethers or wings yet. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. Reference results in the tests come from the repository mtk-casadi-bench.
+SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: no wind, tethers or wings yet. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Reference results in the tests come from the repository mtk-casadi-bench.
 
 ## Commands
 
