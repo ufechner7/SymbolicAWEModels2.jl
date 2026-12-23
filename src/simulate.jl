@@ -5,7 +5,8 @@
     build_problem(model::SpringModel)
 
 The `ODEProblem` of `model`: the right-hand side from ModelingToolkit, the sparse Jacobian from
-ForwardDiff, and the free nodes at rest at their start positions, without wind.
+ForwardDiff, and the free nodes at rest at their start positions, without wind. For the solver
+DNordsieckBDF, which needs an implicit problem, the `DAEProblem` of the same equations.
 """
 function build_problem(model::SpringModel)
     m = model.mesh
@@ -18,21 +19,58 @@ function build_problem(model::SpringModel)
     f = ODEFunction{true}(generated.f; jac, tgrad, jac_prototype = jac.pattern,
                           sys = generated.sys, observed = generated.observed)
     u0 = [reduce(vcat, m.start[m.free .> 0]); zeros(3nfree)]
-    return ODEProblem(f, u0, (0.0, model.duration), ModelingToolkit.MTKParameters(sys, []))
+    prob = ODEProblem(f, u0, (0.0, model.duration), ModelingToolkit.MTKParameters(sys, []))
+    return startswith(model.solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
 end
+
+"""The `DAEProblem` 0 = du - f(u, p, t) of the `ODEProblem` du = f(u, p, t)."""
+function implicit_problem(prob)
+    f, pattern = prob.f, prob.f.jac_prototype
+    residual!(r, du, u, p, t) = (f(r, u, p, t); r .= du .- r; nothing)
+    # the places of the diagonal in the stored entries
+    diagonal = [nzrange(pattern, j)[searchsortedfirst(view(rowvals(pattern), nzrange(pattern, j)), j)]
+                for j in axes(pattern, 2)]
+    function jac!(J, _du, u, p, gamma, t)  # gamma * d(residual)/d(du) + d(residual)/d(u)
+        f.jac(J, u, p, t)
+        values = nonzeros(J)
+        values .*= -1
+        @inbounds for k in diagonal
+            values[k] += gamma
+        end
+        return nothing
+    end
+    implicit = DAEFunction{true}(residual!; jac = jac!, jac_prototype = pattern, f.sys)
+    problem = DAEProblem(implicit, zero(prob.u0), prob.u0, prob.tspan, prob.p;
+                         differential_vars = trues(length(prob.u0)))
+    set_start_rates!(problem)
+    return problem
+end
+
+"""Set the rates at the start, which an implicit problem needs, to those that solve it."""
+function set_start_rates!(prob::SciMLBase.DAEProblem)
+    prob.du0 .= 0
+    rates = similar(prob.du0)
+    prob.f(rates, prob.du0, prob.u0, prob.p, prob.tspan[1])  # 0 - f(u, p, t)
+    prob.du0 .= .-rates
+    return nothing
+end
+set_start_rates!(_prob) = nothing  # an ODEProblem has none
 
 """
     build_solver(name)
 
-The solver `name`: "fbdf" or "rodas5p" with KLU on the whole matrix, or "fbdf_schur" or
-"rodas5p_schur" with KLU on its Schur complement ([`SchurKLU`](@ref)).
+The solver `name`: "fbdf", "rodas5p" or "dnordsieckbdf" with KLU on the whole matrix, or
+"fbdf_schur", "rodas5p_schur" or "dnordsieckbdf_schur" with KLU on its Schur complement
+([`SchurKLU`](@ref)). `DNordsieckBDF` is a method for implicit problems, like that of IDA.
 """
 function build_solver(name)
     name == "fbdf" && return FBDF(; linsolve = KLUFactorization())
     name == "rodas5p" && return Rodas5P(; linsolve = KLUFactorization())
     name == "fbdf_schur" && return FBDF(; linsolve = SchurKLU())
     name == "rodas5p_schur" && return Rodas5P(; linsolve = SchurKLU())
-    error("unknown solver $name: must be fbdf, rodas5p, fbdf_schur or rodas5p_schur")
+    name == "dnordsieckbdf" && return DNordsieckBDF(; linsolve = KLUFactorization())
+    name == "dnordsieckbdf_schur" && return DNordsieckBDF(; linsolve = SchurKLU())
+    error("unknown solver $name: must be fbdf, rodas5p or dnordsieckbdf, or one of them with _schur")
 end
 
 """
@@ -45,8 +83,8 @@ Solve `prob`, the problem of `model`, with the solver and the options of `model`
 `wind` is a function of the time [s] that returns the wind velocity [m/s], three numbers. It is the
 same at all heights, and acts on the springs with air drag. It is evaluated every `wind_interval` [s],
 and held constant until the next time. The solver stops at each change, and goes on
-with the same step size. FBDF does not restart there: this would make its error larger, because its first
-step after a restart has order 1.
+with the same step size. FBDF and DNordsieckBDF do not restart there: with FBDF this makes the error larger, because
+its first step after a restart has order 1.
 """
 function simulate(model::SpringModel, prob = build_problem(model); wind = nothing, wind_interval = 0.02,
                   options...)
@@ -57,6 +95,7 @@ function simulate(model::SpringModel, prob = build_problem(model); wind = nothin
         options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))
     end
     set_wind!(prob.p, wind === nothing ? zeros(3) : wind(0.0))  # also resets that of an earlier run
+    set_start_rates!(prob)  # they depend on the wind
     integrator = init(prob, build_solver(model.solver); save_everystep = false,
                       saveat = Float64[],  # the same type as sample_times: no new compile
                       options...)
@@ -64,8 +103,8 @@ function simulate(model::SpringModel, prob = build_problem(model); wind = nothin
     for time in changes
         advance!(integrator, time) || return integrator.sol
         set_wind!(integrator.p, wind(time))
-        # true: evaluate the rates again, with the new wind; but FBDF would also restart
-        derivative_discontinuity!(integrator, !(integrator.alg isa FBDF))
+        # true: evaluate the rates again, with the new wind; but the multistep methods would also restart
+        derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     end
     return solve!(integrator)
 end

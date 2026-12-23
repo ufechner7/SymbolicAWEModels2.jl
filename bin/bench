@@ -13,7 +13,7 @@
 #
 # Settings are passed as environment variables:
 #   GRID           grid sizes (default "3 4 5"; the mesh files are in data/saddle_form)
-#   SOLVER         fbdf, fbdf_schur, rodas5p, rodas5p_schur (default "fbdf fbdf_schur")
+#   SOLVER         fbdf, rodas5p, dnordsieckbdf, or one of them with _schur (default "fbdf fbdf_schur")
 #   PROBLEM        normal: the settings and parameters in data/saddle_form (default)
 #                  bench: that of mtk-casadi-bench, with pre-stretched springs, without drag and
 #                  mass of the springs, and with tolerances of 1e-6; see bench in ?load_model
@@ -41,7 +41,7 @@ CORE=${CORE:-2}
 [[ $REPEATS =~ ^[1-9][0-9]*$ ]] || { echo "REPEATS must be a positive integer" >&2; exit 2; }
 [[ $PROBLEM =~ ^(normal|bench)$ ]] || { echo "PROBLEM must be normal or bench" >&2; exit 2; }
 for solver in $SOLVER; do
-    [[ $solver =~ ^(fbdf|rodas5p)(_schur)?$ ]] || { echo "unknown solver $solver, see bin/bench --help" >&2; exit 2; }
+    [[ $solver =~ ^(fbdf|rodas5p|dnordsieckbdf)(_schur)?$ ]] || { echo "unknown solver $solver, see bin/bench --help" >&2; exit 2; }
 done
 for g in $GRID; do
     [[ -f data/saddle_form/saddle_gridsize$g.yaml ]] ||

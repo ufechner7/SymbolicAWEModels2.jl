@@ -87,6 +87,8 @@ end
         @test constant.u[end] ≈ once.u[end] atol = 1e-5
         fbdf = load_model(data; prestretch = true, solver = "fbdf", tolerance = 1e-6)
         @test simulate(fbdf; wind = gust).u[end] ≈ windy.u[end] atol = 1e-4
+        implicit = load_model(data; prestretch = true, solver = "dnordsieckbdf_schur", tolerance = 1e-7)
+        @test simulate(implicit; wind = gust).u[end] ≈ windy.u[end] atol = 1e-4
         @test_throws "air drag" simulate(load_model(data; bench = true); wind = gust)
         @test_throws "three components" simulate(model, prob; wind = _ -> [1.0, 2.0])
         @test_throws "wind_interval" simulate(model, prob; wind = gust, wind_interval = 0)
@@ -145,6 +147,12 @@ end
 
         model = load_model(data; file = mesh_file(5), solver = "fbdf_schur")
         @test position(model, simulate(model)) ≈ [1.249814565, 1.249814565, 1.093539614] atol = 1e-4
+
+        for solver in ("dnordsieckbdf", "dnordsieckbdf_schur")
+            model = load_model(data; solver, prestretch = true, tolerance = 1e-7)
+            reference = load_model(data; solver = "rodas5p_schur", prestretch = true, tolerance = 1e-7)
+            @test position(model, simulate(model)) ≈ position(reference, simulate(reference)) atol = 1e-5
+        end
 
         for solver in ("fbdf", "rodas5p")
             model = load_model(data; solver, bench = true)

@@ -21,10 +21,10 @@ sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
 function bench_saddle()
-    println("Benchmark of 12 cases, this takes one to two minutes.\n")
+    println("Benchmark of 18 cases, this takes two to three minutes.\n")
     script = joinpath(dirname(@__DIR__), "bin", "bench")
     command = addenv(`$script`, "GRID" => "4 10 20", "PROBLEM" => "bench",
-                     "SOLVER" => "fbdf fbdf_schur rodas5p rodas5p_schur")
+                     "SOLVER" => "fbdf fbdf_schur rodas5p rodas5p_schur dnordsieckbdf dnordsieckbdf_schur")
     success(run(ignorestatus(command))) || println("The benchmark failed.")
     return nothing
 end
@@ -121,7 +121,7 @@ function select_setting(key, options)
 end
 
 """Select the solver of sim_saddle."""
-select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur"])
+select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur"])
 
 """Select if the springs of sim_saddle are pre-stretched."""
 select_prestretch() = select_setting("prestretch", ["true", "false"])

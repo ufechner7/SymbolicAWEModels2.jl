@@ -15,7 +15,7 @@ using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, 
 using StaticArrays, YAML
 using KiteUtils: KiteUtils, save_log
 using ModelingToolkit: t_nounits as t, D_nounits as D
-using OrdinaryDiffEqBDF: FBDF
+using OrdinaryDiffEqBDF: DNordsieckBDF, FBDF
 using OrdinaryDiffEqRosenbrock: Rodas5P
 using PrecompileTools: @compile_workload, @setup_workload
 using SciMLBase: derivative_discontinuity!

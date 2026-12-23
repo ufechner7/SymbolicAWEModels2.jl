@@ -4,7 +4,7 @@
 # The saddle form: a net of point masses and springs with a fixed, saddle-shaped boundary, relaxed
 # to its equilibrium from a flat start.
 #
-#     bin/run_julia examples/saddle_form.jl [file.yaml] [fbdf|rodas5p][_schur] [bench]
+#     bin/run_julia examples/saddle_form.jl [file.yaml] [fbdf|rodas5p|dnordsieckbdf][_schur] [bench]
 #
 # The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
 # setting prestretch there replaces that of the mesh file, and tolerance both tolerances of
