@@ -57,7 +57,16 @@ report(model, sol)
 
 `load_model` also takes another mesh file and solver, for example
 `load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p")`.
-See `?load_model` for the file format.
+See `?load_model` for the file format. The solvers are:
+
+| Solver | Method |
+|---|---|
+| `fbdf` | FBDF, a multistep method |
+| `rodas5p` | Rodas5P, a Rosenbrock method |
+| `dnordsieckbdf` | DNordsieckBDF, a multistep method for implicit problems, like that of IDA |
+
+They solve the linear systems with KLU on the whole matrix. With `_schur` appended, such as
+`dnordsieckbdf_schur`, the default of the menu, they use KLU on its Schur complement.
 
 The same as a script, with timing:
 
@@ -93,10 +102,9 @@ The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_s
 SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
 `SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
 that checkout is not the latest version of its `main` branch, but do not update it. They use the
-selected grid size, pre-stretch, tolerance and number of runs, but always the solver FBDF.
-The entry `select_saw_tolerance` selects another tolerance for them, to compare the times at a similar error
-when `sim_saddle` uses Rodas5P: for grid size 10 without pre-stretch, FBDF with 0.0001 matches
-`rodas5p` with 0.015.
+selected grid size, springs, wind and number of runs, but always the solver FBDF.
+They have their own tolerance, to compare the times at a similar error: 0.0001 by default, selected with
+`select_saw_tolerance`. With `same`, they use that of `select_tolerance`.
 The entry `select_saw_backend` selects its backend: `monolith`, or `kernel`, the default, which is
 closer to this package.
 Use a version of SymbolicAWEModels.jl with
@@ -105,10 +113,17 @@ unit stiffness and damping of a spring by its current length, not by its rest le
 pre-stretch, where the springs are stretched to many times their rest length, their results are very
 different.
 The entry `sim_casadi` runs the simulation with [CasADi](https://web.casadi.org) from Python, in
-[casadi/](casadi/saddle_form.py), with the selected grid size, pre-stretch, tolerance and number of runs, but
-always the solver Rodas5P. At the same tolerance, its error is smaller than that of FBDF. To compare
-the times at a similar error, select another tolerance for it with `select_casadi_tolerance`: for
-grid size 10 without pre-stretch, 0.0016 matches FBDF with 0.0001. It needs [uv](https://docs.astral.sh/uv/), which installs the Python
+[casadi/](casadi/saddle_form.py), with the selected grid size, springs, wind and number of runs, but
+always the solver Rodas5P. At the same tolerance, its error is smaller than that of FBDF. So it also has its
+own tolerance: 8e-5 by default, selected with `select_casadi_tolerance`, or `same`.
+These tolerances give a similar error for grid size 10:
+
+| springs | `tolerance`, with solver | `saw_tolerance` | `casadi_tolerance` |
+|---|---|---:|---:|
+| Dyneema (the defaults) | 1e-5, `dnordsieckbdf_schur` | 0.0001 | 8e-5 |
+| of the mesh file, without pre-stretch | 0.015, `rodas5p` | 0.0001 | 0.0016 |
+
+`sim_casadi` needs [uv](https://docs.astral.sh/uv/), which installs the Python
 packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
 earlier runs, to show the full build time. The integrator is copied from
 [symawe-casadi](casadi/symawe_casadi/README.md).
