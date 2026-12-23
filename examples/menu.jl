@@ -147,7 +147,7 @@ select_saw_tolerance() =
 """Select the tolerance of sim_casadi, if it shall differ from that of the others, for example for a similar
 error: its solver Rodas5P is more accurate than FBDF at the same tolerance."""
 select_casadi_tolerance() =
-    select_setting("casadi_tolerance", ["same", "0.01", "0.005", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+    select_setting("casadi_tolerance", ["same", "0.01", "0.005", "0.0016", "0.001", "0.0001", "8e-5", "1e-5", "1e-6"])
 
 """Select the backend of SymbolicAWEModels.jl for sim_saw."""
 select_saw_backend() = select_setting("saw_backend", ["monolith", "kernel"])
