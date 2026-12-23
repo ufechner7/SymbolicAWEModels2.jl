@@ -1,0 +1,6 @@
+# The springs of the saddle form as the Dyneema tether of KiteModels.jl (data/settings.yaml there). With the
+# setting dyneema, these values replace those in the params of the mesh file, and the
+# springs are always pre-stretched.
+unit_stiffness: 691150.0  # e_tether times the cross-section: 55 GPa * pi * (0.002 m)^2 [N]
+unit_damping: 473.0       # unit damping [Ns]
+diameter: 0.004           # diameter of every spring [m]

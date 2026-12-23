@@ -53,10 +53,10 @@ function result_row(package, text)
 end
 
 """The errors [m] of the `logs`, as text, from a new process because this one may lack the packages."""
-function log_errors(logs, grid, prestretch, tolerance, core)
+function log_errors(logs, grid, prestretch, dyneema, tolerance, core)
     println("\n--- Comparing the logs with a reference solution")
     script = joinpath(@__DIR__, "saddle_errors.jl")
-    command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script $grid $prestretch $tolerance $logs`
+    command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script $grid $prestretch $dyneema $tolerance $logs`
     text = IOBuffer()
     process = run(pipeline(ignorestatus(on_core(command, core)); stdout = text))
     success(process) && return split(String(take!(text)))
@@ -73,7 +73,8 @@ end
 """Run the `simulations`, pairs of a package name and a function, each on the processor
 `core`, and save the table to `directory`."""
 function compare_packages(simulations, core, directory)
-    grid, prestretch, runs = gui_setting.(("grid", "prestretch", "runs"))
+    grid, prestretch, dyneema, runs = gui_setting.(("grid", "prestretch", "dyneema", "runs"))
+    dyneema == "true" && (prestretch = "true")  # as in src/read_yaml.jl
     # the smallest, because the reference solution has to be more accurate than all of them
     tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("saw_tolerance"),
                     own_tolerance("casadi_tolerance"))
@@ -95,11 +96,11 @@ function compare_packages(simulations, core, directory)
         println("\nAll simulations failed, no table saved.")
         return nothing
     end
-    rows .*= " | " .* log_errors(logs, grid, prestretch, tolerance, core) .* " |"
+    rows .*= " | " .* log_errors(logs, grid, prestretch, dyneema, tolerance, core) .* " |"
     table = """
         $versions
 
-        Problem: grid $grid, prestretch $prestretch; without Julia's native code cache and earlier C code; $(core === nothing ? "not pinned to a core" : "one thread on core $core")
+        Problem: grid $grid, prestretch $prestretch, dyneema $dyneema; without Julia's native code cache and earlier C code; $(core === nothing ? "not pinned to a core" : "one thread on core $core")
 
         | package | solver | tolerance | steps | rejected | setup [s] | first run [s] | setup + first run [s] | best of $runs runs [ms] | per step [µs] | max. displacement [m] | max. error [m] |
         |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|

@@ -4,7 +4,7 @@
 # Print the error of each log of the saddle form, one line per log, for bench_all.jl: the largest distance
 # [m] of any node, at any sample, from its position in a reference solution.
 #
-#     julia --project=examples examples/saddle_errors.jl grid prestretch tolerance log.arrow...
+#     julia --project=examples examples/saddle_errors.jl grid prestretch dyneema tolerance log.arrow...
 #
 # The reference is this package with rodas5p_schur and a tolerance of 1e-8, or 100 times less than
 # `tolerance` if that is smaller. The logs have single precision, so errors below about 1e-6 m are not exact.
@@ -21,9 +21,9 @@ function log_positions(file, times)
 end
 
 """The positions of all nodes in the reference solution, as those of `log_positions`, and the times."""
-function reference_positions(grid, prestretch, tolerance)
+function reference_positions(grid, prestretch, dyneema, tolerance)
     data = joinpath(dirname(@__DIR__), "data", "saddle_form")
-    model = load_model(data; file = joinpath(data, "saddle_gridsize$grid.yaml"), prestretch,
+    model = load_model(data; file = joinpath(data, "saddle_gridsize$grid.yaml"), prestretch, dyneema,
                        solver = "rodas5p_schur", tolerance = min(1e-8, tolerance / 100))
     times = sample_times(model)
     sol = simulate(model; saveat = times)
@@ -38,7 +38,8 @@ end
 """The largest distance [m] of a node between two lists of positions."""
 largest_error(a, b) = maximum(maximum(sqrt.(sum(abs2, x - y; dims = 2))) for (x, y) in zip(a, b))
 
-reference, times = reference_positions(ARGS[1], parse(Bool, ARGS[2]), parse(Float64, ARGS[3]))
-for file in ARGS[4:end]
+reference, times = reference_positions(ARGS[1], parse(Bool, ARGS[2]), parse(Bool, ARGS[3]),
+                                       parse(Float64, ARGS[4]))
+for file in ARGS[5:end]
     println(round(largest_error(log_positions(file, times), reference); sigdigits = 2))
 end

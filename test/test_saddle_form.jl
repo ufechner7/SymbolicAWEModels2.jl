@@ -85,6 +85,15 @@ end
         @test length(split(log.metadata["springs"], ";")) == length(model.mesh.springs)
     end
 
+    @testset "dyneema" begin
+        soft, stiff = load_model(data; prestretch = true), load_model(data; dyneema = true)
+        @test stiff.mesh.rest == soft.mesh.rest  # always pre-stretched
+        @test stiff.mesh.stiffness .* stiff.mesh.rest ≈ fill(691150.0, length(stiff.mesh.rest))
+        @test stiff.masses[1] > soft.masses[1]  # thicker springs
+        @test load_model(data; dyneema = true, prestretch = false).mesh.rest == soft.mesh.rest
+        @test load_model(data; dyneema = true, bench = true).mesh.stiffness == soft.mesh.stiffness
+    end
+
     # The results of saddle/saddle_from_yaml_mtk.jl in mtk-casadi-bench. The solver's steps are
     # compared only where the problem is not stiff: else rounding changes them.
     @testset "simulation" begin

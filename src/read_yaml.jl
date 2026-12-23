@@ -74,14 +74,16 @@ end
 
 """
     load_model(directory; file = nothing, solver = nothing, prestretch = nothing,
-               tolerance = nothing, bench = false)
+               tolerance = nothing, dyneema = false, bench = false)
 
 Read a [`SpringModel`](@ref) from the YAML files in `directory`, which have the format of
 SymbolicAWEModels.jl's `data/saddle_form`. `system.yaml` names the settings file and the mesh
 file. `file` is another mesh file to use, and `solver` another solver than that of the settings
 (see [`build_solver`](@ref)). `prestretch`, true or false, replaces that of the mesh file.
 `tolerance` replaces both the absolute [m, m/s] and the relative tolerance of the settings, but not
-those of `bench`.
+those of `bench`. With `dyneema`, `dyneema.yaml` replaces the unit stiffness, the unit damping and the
+diameter of the springs, with those of a Dyneema tether, and the springs are always pre-stretched:
+`rest_length` would stretch them to about 100 times their length. `bench` ignores `dyneema`.
 
 The mesh file gives the nodes, the springs and the parameters. The unit stiffness [N] and unit
 damping [Ns] are divided by the rest length of each spring. The rest length is `rest_length`, or
@@ -95,14 +97,15 @@ pre-stretched, no drag and no mass of the springs, `world_frame_damping` in Ns/m
 $BENCH_DURATION s with tolerances of $(BENCH_OPTIONS.abstol).
 """
 function load_model(directory; file = nothing, solver = nothing, prestretch = nothing,
-                    tolerance = nothing, bench = false)
+                    tolerance = nothing, dyneema = false, bench = false)
     tolerance === nothing || tolerance > 0 || error("the tolerance must be positive")
     system = YAML.load_file(joinpath(directory, "system.yaml"))["system"]
     settings = read_settings(joinpath(directory, system["sim_settings"]))
     file = something(file, joinpath(directory, system["structural_geometry"]))
     data = YAML.load_file(file)
+    dyneema && !bench && merge!(data["params"], YAML.load_file(joinpath(directory, "dyneema.yaml")))
     params = read_params(data, file)
-    prestretch = bench || something(prestretch, params.prestretch)
+    prestretch = bench || dyneema || something(prestretch, params.prestretch)
     mesh, masses = read_mesh(data, file, params, prestretch)
 
     if bench

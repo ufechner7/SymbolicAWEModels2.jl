@@ -8,7 +8,8 @@
 #
 # The default mesh file and solver are those selected in the menu, stored in data/gui.yml. The
 # setting prestretch there replaces that of the mesh file, and tolerance both tolerances of
-# settings.yaml. With bench, prestretch is always true and the tolerance 1e-6.
+# settings.yaml. With dyneema, the springs are those of dyneema.yaml, always pre-stretched.
+# With bench, prestretch is always true, the tolerance 1e-6, and dyneema is ignored.
 # The setting runs is the number of runs, including the first, which also compiles. With more than
 # one, the best time is reported too.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form.arrow, for plot_saddle.jl.
@@ -27,19 +28,20 @@ data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 file = get(() -> joinpath(data, "saddle_gridsize$(gui_setting("grid")).yaml"), ARGS, 1)
 solver = get(() -> gui_setting("solver"), ARGS, 2)
 prestretch = parse(Bool, gui_setting("prestretch"))
+dyneema = parse(Bool, gui_setting("dyneema"))
 tolerance = parse(Float64, gui_setting("tolerance"))
 runs = parse(Int, gui_setting("runs"))
 bench = get(ARGS, 3, "") == "bench"
 
 build_time = @elapsed begin
-    model = load_model(data; file, solver, prestretch, tolerance, bench)
+    model = load_model(data; file, solver, prestretch, dyneema, tolerance, bench)
     prob = build_problem(model)
 end
 first_time = @elapsed sol = simulate(model, prob)
 best_time = minimum(@elapsed(simulate(model, prob)) for _ in 2:runs; init = first_time)
 
 report(model, sol)
-println("tolerance: $(model.solver_options.abstol)")
+println("tolerance: $(model.solver_options.abstol)", dyneema && !bench ? ", dyneema" : "")
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
 runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
                   "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")

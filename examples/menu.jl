@@ -126,6 +126,9 @@ select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "ro
 """Select if the springs of sim_saddle are pre-stretched."""
 select_prestretch() = select_setting("prestretch", ["true", "false"])
 
+"""Select if the springs are those of a Dyneema tether, then always pre-stretched, for sim_saddle, sim_saw and sim_casadi."""
+select_dyneema() = select_setting("dyneema", ["true", "false"])
+
 """Select the grid size of sim_saddle, one of those with a mesh file in data/saddle_form."""
 function select_grid()
     files = readdir(joinpath(dirname(@__DIR__), "data", "saddle_form"))
@@ -156,6 +159,7 @@ function saddle_menu()
     entries = ["select_solver:      select the solver of sim_saddle" => select_solver,
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
+               "select_dyneema:     select if the springs are of Dyneema, much stiffer and always pre-stretched" => select_dyneema,
                "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
                "select_saw_tolerance: select another tolerance for sim_saw" => select_saw_tolerance,
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,

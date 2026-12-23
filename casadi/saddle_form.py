@@ -11,7 +11,7 @@ compiled again, to a temporary folder, to show the full build time.
 
 The model is that of `load_model` in src/read_yaml.jl: the same files, spring law, air drag and
 mass of the springs, first step and stops at the samples. The settings grid, prestretch,
-tolerance and runs are those of data/gui.yml, but not solver: it is always Rodas5P.
+dyneema, tolerance and runs are those of data/gui.yml, but not solver: it is always Rodas5P.
 The setting casadi_tolerance, unless it is `same`, replaces tolerance: at the same tolerance, the
 error of Rodas5P is smaller than that of FBDF.
 A log in the format of KiteUtils.jl is saved to output/saddle_form_casadi.arrow, for
@@ -73,9 +73,11 @@ class Saddle:
     """The net of a mesh file: `start` (nodes, 3) [m], `fixed` (nodes,), the `springs`
     (springs, 2) as pairs of nodes, and the parameters of the springs, nodes and simulation."""
 
-    def __init__(self, file, prestretch, tolerance):
+    def __init__(self, file, prestretch, dyneema, tolerance):
         settings = yaml.safe_load((DATA / "settings.yaml").read_text())
         data = yaml.load(file.read_text(), getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+        if dyneema:
+            data["params"].update(yaml.safe_load((DATA / "dyneema.yaml").read_text()))
         params, nodes, environment = data["params"], data["nodes"], settings["environment"]
         if params["compression_frac"] != 1 or params["v_wind"] != 0:
             raise ValueError(f"{file}: compression_frac must be 1 and v_wind 0")
@@ -172,11 +174,12 @@ def report(name, prestretch, saddle, states, evaluations):
 
 def main():
     gui = read_gui()
+    gui["prestretch"] = gui["prestretch"] or gui["dyneema"]  # as in src/read_yaml.jl
     own = gui["casadi_tolerance"]
     tolerance = float(gui["tolerance"] if own == "same" else own)  # YAML reads 1e-5 as a string
     name, runs = f"saddle_gridsize{gui['grid']}.yaml", gui["runs"]
     start = time.perf_counter()
-    saddle = Saddle(DATA / name, gui["prestretch"], tolerance)
+    saddle = Saddle(DATA / name, gui["prestretch"], gui["dyneema"], tolerance)
     simulator = saddle.simulator()
     build_time = time.perf_counter() - start
 
@@ -186,7 +189,7 @@ def main():
         states = saddle.simulate(simulator)
         times.append(time.perf_counter() - start)
     report(name, gui["prestretch"], saddle, states, simulator.evaluations)
-    print(f"tolerance: {tolerance}")
+    print(f"tolerance: {tolerance}{', dyneema' if gui['dyneema'] else ''}")
     print(f"build {build_time:.2f} s, first run {1e3 * times[0]:.2f} ms", end="")
     if runs > 1:
         print(f", best of {runs} runs {1e3 * min(times):.2f} ms, "

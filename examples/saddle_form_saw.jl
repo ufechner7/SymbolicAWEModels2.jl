@@ -8,8 +8,8 @@
 #
 # The setting saw_backend selects its backend: monolith (its default) or kernel. The kernel backend
 # is closer to SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
-# It uses the settings grid, prestretch, tolerance and runs of data/gui.yml. The setting saw_tolerance, unless
-# it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
+# It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting
+# saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl.
 
@@ -52,9 +52,10 @@ function read_saddle(data, set, prestretch)
 end
 
 """The initialised model of the mesh `file`, its points and its segments."""
-function build_saddle(file, prestretch, tolerance, backend)
+function build_saddle(file, prestretch, dyneema, tolerance, backend)
     data = YAML.load_file(file)
     params = data["params"]
+    dyneema && merge!(params, YAML.load_file(joinpath(dirname(file), "dyneema.yaml")))
     set = Settings("system.yaml")
     set.v_wind = Float64(params["v_wind"])
     set.g_earth = Float64(params["g_earth"])
@@ -105,7 +106,8 @@ function report_saddle(sam, points, n_springs, name, prestretch)
 end
 
 name = "saddle_gridsize$(gui_setting("grid")).yaml"
-prestretch = parse(Bool, gui_setting("prestretch"))
+dyneema = parse(Bool, gui_setting("dyneema"))
+prestretch = dyneema || parse(Bool, gui_setting("prestretch"))  # as in src/read_yaml.jl
 tolerance = own_tolerance("saw_tolerance")
 backend_name = gui_setting("saw_backend")
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
@@ -119,14 +121,14 @@ set_data_path(data)
 file = joinpath(data, name)
 n_steps = Int(YAML.load_file(file)["params"]["n_steps"])
 
-build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, tolerance, backend))
+build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, dyneema, tolerance, backend))
 first_time = @elapsed fly!(sam, n_steps)
 report_saddle(sam, points, length(segments), name, prestretch)
-println("tolerance: $tolerance, backend: $backend_name")
+println("tolerance: $tolerance, backend: $backend_name", dyneema ? ", dyneema" : "")
 
 best_time = first_time
 for _ in 2:runs
-    model, _, _ = build_saddle(file, prestretch, tolerance, backend)  # each run from the start, not timed
+    model, _, _ = build_saddle(file, prestretch, dyneema, tolerance, backend)  # each run from the start, not timed
     global best_time = min(best_time, @elapsed fly!(model, n_steps))
 end
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
@@ -136,7 +138,7 @@ println("\ntotal $(round(time() - start_time; digits = 2)) s")
 
 # one more simulation for the log, so that logging does not count in the times above
 include("../src/log.jl")
-model, _, _ = build_saddle(file, prestretch, tolerance, backend)
+model, _, _ = build_saddle(file, prestretch, dyneema, tolerance, backend)
 write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_saw.arrow"),
           (0:n_steps) ./ model.set.sample_freq, sample_states!(model, length(points), n_steps);
           name = "SymbolicAWEModels.jl ($backend_name), $name", solver = lowercase(model.set.solver),

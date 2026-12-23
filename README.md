@@ -72,7 +72,10 @@ benchmark the solvers, to show the newest benchmark results in the web browser a
 in 3D with GLMakie.
 The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
 by git. The script `examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver.
-`prestretch` in `data/gui.yml` replaces the value in the mesh file.
+`prestretch` in `data/gui.yml` replaces the value in the mesh file. With `dyneema: true`, selected with
+`select_dyneema`, the springs get the stiffness, damping and diameter of the Dyneema tether of
+[KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), from `data/saddle_form/dyneema.yaml`: 29 000
+times the stiffness of the mesh file. They are then always pre-stretched, whatever `prestretch` says.
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
