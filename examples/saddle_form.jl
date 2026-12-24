@@ -13,7 +13,8 @@
 # With a v_wind that is not 0, a gusty wind blows, see wind.jl, which changes every wind_interval seconds;
 # not with bench.
 # The setting runs is the number of runs, including the first, which also compiles. With more than
-# one, the best time is reported too.
+# one, the best time is reported too. These times include logging in
+# memory, the states at each sample, but not writing the file.
 # A log in the format of KiteUtils.jl is saved to output/saddle_form.arrow, for plot_saddle.jl.
 
 using Pkg
@@ -43,8 +44,11 @@ build_time = @elapsed begin
     model = load_model(data; file, solver, prestretch, dyneema, tolerance, bench)
     prob = build_problem(model)
 end
-first_time = @elapsed sol = simulate(model, prob; wind_options...)
-best_time = minimum(@elapsed(simulate(model, prob; wind_options...)) for _ in 2:runs; init = first_time)
+"""Simulate, and log the states at each sample in memory."""
+run_and_log() = simulate(model, prob; saveat = sample_times(model), wind_options...)
+
+first_time = @elapsed sol = run_and_log()
+best_time = minimum(@elapsed(run_and_log()) for _ in 2:runs; init = first_time)
 
 report(model, sol)
 println("tolerance: $(model.solver_options.abstol)", dyneema && !bench ? ", dyneema" : "",
@@ -54,9 +58,6 @@ runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, "
                   "$(round(1e6best_time / sol.stats.naccept; digits = 1)) µs per step")
 println()
 toc()
-
-# one more simulation for the log, because the timed ones save only the start and the end
-save_log(model, simulate(model, prob; saveat = sample_times(model), wind_options...), "saddle_form";
-         path = joinpath(dirname(@__DIR__), "output"))
+save_log(model, sol, "saddle_form"; path = joinpath(dirname(@__DIR__), "output"))
 println("Saved the log output/saddle_form.arrow.")
 nothing

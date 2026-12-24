@@ -175,6 +175,8 @@ The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_c
 and with the environment variable `SAW=true` also `sim_saw_clean`, with both backends, with the settings of `data/gui.yml`, all on one
 core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
+The times of the runs include logging, also in the reports of the simulations: collecting the states at each sample in
+memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
 
 Precompiling the package simulates two small models with each solver and saves a log, so that the first simulation in

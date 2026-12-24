@@ -13,7 +13,8 @@
 # as in bin/bench. macOS cannot pin a process to a core.
 #
 # The numbers are read from what the simulations print. Setup and first run include compilation, but
-# not loading the packages. The error is that of the saved logs, see saddle_errors.jl.
+# not loading the packages. The runs include logging the states at each sample in memory, but not writing
+# the file. The error is that of the saved logs, see saddle_errors.jl.
 
 include("gui_settings.jl")
 include("simulations.jl")
@@ -112,7 +113,7 @@ function compare_packages(simulations, core, directory; with_saw)
         $(join(rows, "\n"))
         """
     table *= "\nMax. error: the largest distance of any node, at any sample, from a reference solution with a " *
-             "tolerance of at most 1e-8, computed with SymbolicAWEModels2\n"
+             "tolerance of at most 1e-8, computed with SymbolicAWEModels2\n\nThe times of the runs include logging in memory, not writing the file.\n"
     isempty(failed) || (table *= "\nFailed: $(join(failed, ", "))\n")
     mkpath(directory)
     file = joinpath(directory, Libc.strftime("%Y%m%d-%H%M%S", time()) * ".md")

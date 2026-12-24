@@ -13,7 +13,8 @@
 # saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.
 # With a v_wind that is not 0, a gusty wind blows, see wind.jl, which changes every wind_interval seconds.
-# A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl.
+# A log in the format of KiteUtils.jl is saved to output/saddle_form_saw.arrow, for plot_saddle.jl. The times of the
+# runs include logging in memory, with SysState and Logger, but not writing the file.
 
 start_time = time()
 using LinearAlgebra, YAML
@@ -23,6 +24,7 @@ import SymbolicAWEModels: Point
 include("gui_settings.jl")
 include("wind.jl")
 include("step_saddle.jl")
+include("../src/log.jl")
 
 const PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
 
@@ -111,8 +113,11 @@ set_data_path(data)
 file = joinpath(data, name)
 n_steps = Int(YAML.load_file(file)["params"]["n_steps"])
 
-build_time = @elapsed((sam, points, segments) = build_saddle(file, prestretch, dyneema, tolerance, backend))
-first_time = @elapsed fly!(sam, n_steps)
+build_time = @elapsed begin
+    sam, points, segments = build_saddle(file, prestretch, dyneema, tolerance, backend)
+    log = new_log(sam, n_steps)
+end
+first_time = @elapsed fly_and_log!(sam, log, n_steps)
 report_saddle(sam, points, length(segments), name, prestretch)
 println("tolerance: $tolerance, backend: $backend_name", dyneema ? ", dyneema" : "",
         v_wind == 0 ? "" : ", wind $v_wind m/s, changing every $wind_interval s")
@@ -120,18 +125,15 @@ println("tolerance: $tolerance, backend: $backend_name", dyneema ? ", dyneema" :
 best_time = first_time
 for _ in 2:runs
     model, _, _ = build_saddle(file, prestretch, dyneema, tolerance, backend)  # each run from the start, not timed
-    global best_time = min(best_time, @elapsed fly!(model, n_steps))
+    model_log = new_log(model, n_steps)
+    global best_time = min(best_time, @elapsed fly_and_log!(model, model_log, n_steps))
 end
 print("build $(round(build_time; digits = 2)) s, first run $(round(first_time; digits = 2)) s")
 runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, ",
                   "$(round(1e6best_time / sam.integrator.stats.naccept; digits = 1)) µs per step")
 println("\ntotal $(round(time() - start_time; digits = 2)) s")
-
-# one more simulation for the log, so that logging does not count in the times above
-include("../src/log.jl")
-model, _, _ = build_saddle(file, prestretch, dyneema, tolerance, backend)
-write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_saw.arrow"),
-          (0:n_steps) ./ model.set.sample_freq, sample_states!(model, length(points), n_steps);
-          name = "SymbolicAWEModels.jl ($backend_name), $name", solver = lowercase(model.set.solver),
-          springs = saddle_springs(YAML.load_file(file)), fixed = [point.fixed for point in points])
+write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_saw.arrow"), (0:n_steps) ./ sam.set.sample_freq,
+          logged_states(first(log)); name = "SymbolicAWEModels.jl ($backend_name), $name",
+          solver = lowercase(sam.set.solver), springs = saddle_springs(YAML.load_file(file)),
+          fixed = [point.fixed for point in points])
 println("Saved the log output/saddle_form_saw.arrow.")

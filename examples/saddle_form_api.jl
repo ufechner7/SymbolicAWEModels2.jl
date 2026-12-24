@@ -9,7 +9,8 @@
 # It uses the same settings of data/gui.yml as saddle_form.jl. For the same simulation with SymbolicAWEModels.jl
 # itself, see saddle_form_saw.jl.
 # With a v_wind that is not 0, a gusty wind blows, see wind.jl, which changes every wind_interval seconds.
-# A log in the format of KiteUtils.jl is saved to output/saddle_form_api.arrow, for plot_saddle.jl.
+# A log in the format of KiteUtils.jl is saved to output/saddle_form_api.arrow, for plot_saddle.jl. The times of the
+# runs include logging in memory, with SysState and Logger, but not writing the file.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -89,12 +90,17 @@ tolerance = parse(Float64, gui_setting("tolerance"))
 runs = parse(Int, gui_setting("runs"))
 v_wind = parse(Float64, gui_setting("v_wind"))
 wind_interval = parse(Float64, gui_setting("wind_interval"))
-new_model() = first(build_saddle(file, solver, prestretch, dyneema, tolerance))
 
-build_time = @elapsed((sam, n_steps) = build_saddle(file, solver, prestretch, dyneema, tolerance))
-first_time = @elapsed fly!(sam, n_steps)
+"""A new model with its number of samples and its empty log."""
+function new_run()
+    sam, n_steps = build_saddle(file, solver, prestretch, dyneema, tolerance)
+    return sam, new_log(sam, n_steps), n_steps
+end
+
+build_time = @elapsed((sam, log, n_steps) = new_run())
+first_time = @elapsed fly_and_log!(sam, log, n_steps)
 # each run from the start, with a new model, which is not timed
-best_time = minimum((model = new_model(); @elapsed fly!(model, n_steps)) for _ in 2:runs; init = first_time)
+best_time = minimum((run = new_run(); @elapsed fly_and_log!(run...)) for _ in 2:runs; init = first_time)
 
 report_saddle(sam, prestretch)
 println("tolerance: $tolerance", dyneema ? ", dyneema" : "",
@@ -104,13 +110,9 @@ runs > 1 && print(", best of $runs runs $(round(1e3best_time; digits = 2)) ms, "
                   "$(round(1e6best_time / sam.integrator.stats.naccept; digits = 1)) µs per step")
 println()
 toc()
-
-# one more simulation for the log, so that logging does not count in the times above
-model = new_model()
-(; points, segments) = model.definition
-write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_api.arrow"),
-          (0:n_steps) ./ model.set.sample_freq, sample_states!(model, length(points), n_steps);
-          name = "$(basename(file)) with points and segments", solver, springs = [s.points for s in segments],
-          fixed = [point.fixed for point in points])
+(; points, segments) = sam.definition
+write_log(joinpath(dirname(@__DIR__), "output", "saddle_form_api.arrow"), (0:n_steps) ./ sam.set.sample_freq,
+          logged_states(first(log)); name = "$(basename(file)) with points and segments", solver,
+          springs = [segment.points for segment in segments], fixed = [point.fixed for point in points])
 println("Saved the log output/saddle_form_api.arrow.")
 nothing
