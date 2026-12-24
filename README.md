@@ -90,6 +90,8 @@ next_step!(sam; dt = 0.05)
 run_value(sam, :points, :test_point, :pos_w)
 ```
 
+What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
+
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
