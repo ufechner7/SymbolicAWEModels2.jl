@@ -103,6 +103,9 @@ The effect of the third change, for the problem of the benchmark, with resume in
 | `dnordsieckbdf_schur`, 1e-5 [ms] | 189 | 176 |
 | `fbdf_schur`, 1e-5 [ms] | 406 | 366 |
 
+With these changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi, see
+[bench_all_simd.md](bench_all_simd.md). Before, `rodas5p` took 919 ms.
+
 The Jacobian of the driver takes 39 µs. Now the factorization is the largest difference to it.
 
 ## Conditions

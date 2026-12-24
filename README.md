@@ -140,6 +140,8 @@ a session compiles less. This takes about 20 s after each change in `src/`. To s
 
 ## Reproducing the benchmark
 
+The newest results for CasADi and this package are in [docs/bench_all_simd.md](docs/bench_all_simd.md).
+
 The table in [docs/bench_all.md](docs/bench_all.md) compares CasADi, this package and both backends of
 SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Linux:
 
