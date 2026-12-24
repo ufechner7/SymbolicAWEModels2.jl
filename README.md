@@ -66,7 +66,7 @@ See `?load_model` for the file format. The solvers are:
 | `dnordsieckbdf` | DNordsieckBDF, a multistep method for implicit problems, like that of IDA |
 
 They solve the linear systems with KLU on the whole matrix. With `_schur` appended, such as
-`dnordsieckbdf_schur`, the default of the menu, they use KLU on its Schur complement. This is faster:
+`dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
 prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
 The same as a script, with timing:

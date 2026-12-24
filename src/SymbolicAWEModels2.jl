@@ -25,7 +25,7 @@ using SymbolicIndexingInterface: variable_index
 using Symbolics: @register_array_symbolic
 using Symbolics.SymbolicUtils: Unknown
 
-export SpringMesh, SpringDrag, SpringModel, SchurKLU
+export SpringMesh, SpringDrag, SpringModel, SchurKLU, SchurLU
 export load_model, build_problem, simulate, final_position, displacement, report
 export sample_times, save_log
 
@@ -35,6 +35,7 @@ include("lanes.jl")
 include("kernel.jl")
 include("jacobian.jl")
 include("schur_klu.jl")
+include("schur_lu.jl")
 include("simulate.jl")
 include("log.jl")
 include("precompile_workload.jl")

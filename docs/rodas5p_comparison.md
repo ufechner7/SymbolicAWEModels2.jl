@@ -9,8 +9,8 @@ This page compares the two implementations of Rodas5P that the benchmark in
 
 At first, at the same tolerance and with the same number of steps, this package needed 2.7 times as long as the C driver with
 `rodas5p`, and 2.0 times as long with `rodas5p_schur`. The default step size controller adds more steps, but these also
-make the result more accurate. After the [improvements](#improvements), `rodas5p_schur` takes 1.5 times as long as the
-C driver, mostly because of [the factorization](#the-remaining-difference).
+make the result more accurate. After the [improvements](#improvements), `rodas5p_schur` is faster
+than the C driver: it takes 185 ms, against 249 ms.
 
 ## Differences
 
@@ -129,10 +129,10 @@ time on other cores:
 With all four changes, `bench_all` measured 380 ms for `rodas5p_schur` at 8e-5, with an error of 0.00047 m, against
 254 ms for CasADi in the same run, see [bench_all_simd.md](bench_all_simd.md).
 
-## The remaining difference
+## The factorization
 
-With all four changes, `rodas5p_schur` does almost the same work as the driver: 1208 attempted steps, against 1202. But
-each attempt takes 302 µs, against 204 µs:
+With these four changes, `rodas5p_schur` did almost the same work as the driver: 1208 attempted steps, against 1202. But
+each attempt took 302 µs, against 204 µs:
 
 | per attempted step | `rodas5p_schur` [µs] | CasADi driver [µs] |
 |---|---:|---:|
@@ -146,21 +146,36 @@ The parts of the driver include some overhead of the timers, so their sum is mor
 the best of 2000 single calls, and its rest is the difference to the total. A rejected step needs no new Jacobian, so
 its time per attempt is less than per call.
 
-**The factorization causes most of the difference.** KLU itself takes 90 of the 102 µs, the Schur complement the rest:
+**The factorization caused most of the difference.** KLU itself took 90 of the 102 µs, the Schur complement the rest:
 
 - KLU is a solver for any sparse matrix. It handles each number separately, found through an index, without SIMD. The
   Schur complement halves the size of the matrix, but does not change this.
 - The driver uses that each node has three coordinates. It factors dense blocks of 3 × 3 numbers, in an order that is
   planned once. This needs far fewer indices, and a row of a block fits into one SIMD register.
 
-To close the gap, this package would need its own LU with 3 × 3 blocks for the Schur complement. If that were as fast as
-the factorization of the driver, a simulation would take about 290 instead of 365 ms. This is an estimate.
+So the solvers with `_schur` now use their own LU with 3 × 3 blocks for the Schur complement,
+[schur_lu.jl](../src/schur_lu.jl), instead of KLU:
 
-`dnordsieckbdf_schur` is faster than the driver although it uses KLU too, because a multistep method needs far fewer
-solves and factorizations per step.
+| | with KLU | with 3 × 3 blocks |
+|---|---:|---:|
+| Factorization, grid size 10 [µs] | 109 | 14.5 |
+| Solve, grid size 10 [µs] | 10.6 | 3.6 |
+| Factorization, grid size 20 [µs] | 1530 | 191 |
+| Solve, grid size 20 [µs] | 83 | 28 |
+
+Results of `bench_all` for the problem of the benchmark, before and after this change:
+
+| solver | tolerance | before [ms] | after [ms] | max. error after [m] |
+|---|---:|---:|---:|---:|
+| `rodas5p_schur` | 8e-5 | 380 | 185 | 0.00047 |
+| `dnordsieckbdf_schur` | 1e-5 | 180 | 104 | 0.00048 |
+| CasADi | 8e-5 | | 249 | 0.00044 |
+
+This LU does not exchange blocks for stability, like that of the driver. Its residuals were about as small as those of
+KLU, at most 5 times as large, for step sizes from 0.1 ms to 50 ms and grid sizes up to 20.
 
 ## Conditions
 
-Julia 1.14.0-rc1, SymbolicAWEModels2 2c33298 (the remaining difference: 6c38172, with mains power), AMD Ryzen 7 7840U, one thread on core 2. The problem is that of the
+Julia 1.14.0-rc1, SymbolicAWEModels2 2c33298 (the factorization: 6c38172 and later, with mains power), AMD Ryzen 7 7840U, one thread on core 2. The problem is that of the
 benchmark: grid 10 (870 states), pre-stretched springs of Dyneema, no wind, 5 s with 100 samples. The max. error is the
 largest distance of any node, at any sample, from a solution with `rodas5p_schur` and a tolerance of 1e-8.

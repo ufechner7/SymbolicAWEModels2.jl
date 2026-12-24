@@ -31,6 +31,9 @@ function SpringJacobian(kernel::SpringKernel)
     column(ends, j) = state(ends[isodd(cld(j, 3)) ? 1 : 2], mod1(j, 3), j > 6 ? 3nfree : 0)
     entries = [(row(ends, r), column(ends, j)) for r in 1:6, j in 1:12, ends in m.springs]
     used = [e for e in entries if all(>(0), e)]
+    # The diagonal blocks of all nodes, also of one without springs: SchurLU needs complete blocks
+    append!(used, [(3nfree + 3f - r, offset + 3f - c) for f in 1:nfree for offset in (0, 3nfree)
+                   for r in 0:2 for c in 0:2])
     # with the whole diagonal, so that the solvers' W = M/(γh) - J has the same pattern
     pattern = sparse([1:6nfree; positions; first.(used)],
                      [1:6nfree; velocities; last.(used)], 0.0)

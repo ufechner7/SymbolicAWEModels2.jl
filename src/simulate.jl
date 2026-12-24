@@ -60,16 +60,16 @@ set_start_rates!(_prob) = nothing  # an ODEProblem has none
     build_solver(name)
 
 The solver `name`: "fbdf", "rodas5p" or "dnordsieckbdf" with KLU on the whole matrix, or
-"fbdf_schur", "rodas5p_schur" or "dnordsieckbdf_schur" with KLU on its Schur complement
-([`SchurKLU`](@ref)). `DNordsieckBDF` is a method for implicit problems, like that of IDA.
+"fbdf_schur", "rodas5p_schur" or "dnordsieckbdf_schur" with a block LU on its Schur complement
+([`SchurLU`](@ref)). `DNordsieckBDF` is a method for implicit problems, like that of IDA.
 """
 function build_solver(name)
     name == "fbdf" && return FBDF(; linsolve = KLUFactorization())
     name == "rodas5p" && return Rodas5P(; linsolve = KLUFactorization())
-    name == "fbdf_schur" && return FBDF(; linsolve = SchurKLU())
-    name == "rodas5p_schur" && return Rodas5P(; linsolve = SchurKLU())
+    name == "fbdf_schur" && return FBDF(; linsolve = SchurLU())
+    name == "rodas5p_schur" && return Rodas5P(; linsolve = SchurLU())
     name == "dnordsieckbdf" && return DNordsieckBDF(; linsolve = KLUFactorization())
-    name == "dnordsieckbdf_schur" && return DNordsieckBDF(; linsolve = SchurKLU())
+    name == "dnordsieckbdf_schur" && return DNordsieckBDF(; linsolve = SchurLU())
     error("unknown solver $name: must be fbdf, rodas5p or dnordsieckbdf, or one of them with _schur")
 end
 

@@ -7,6 +7,7 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays, SymbolicAWEModels2, Test
+using LinearSolve: ReturnCode
 
 data = joinpath(dirname(@__DIR__), "data", "saddle_form")
 mesh_file(g) = joinpath(data, "saddle_gridsize$g.yaml")
@@ -51,8 +52,9 @@ end
         @test Set(minmax(s...) for s in mesh.springs) == Set(minmax(s...) for s in springs)
     end
 
-    # The Jacobian takes the springs in blocks of 4: also test with 34 springs, not a multiple of 4
-    @testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2)
+    # The Jacobian takes the springs in blocks of 4: also test with 34 springs, not a multiple of 4.
+    # With only 6 springs, some free nodes have none
+    @testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 30)
         model = load_model(data; bench)
         mesh = model.mesh
         for values in (mesh.springs, mesh.rest, mesh.stiffness, mesh.damping)
@@ -69,9 +71,16 @@ end
         rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind))]
         @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
         @test prob.f(u, prob.p, 0.0) ≈ rhs(u) rtol = 1e-14
-        W = 100.0I - J
+        W = copy(J)  # 100I - J, but that would drop the stored zeros
+        nonzeros(W) .*= -1
+        foreach(i -> W[i, i] += 100, 1:2n)
         b = cos.(1:2n)
-        @test solve(LinearProblem(W, b), SchurKLU()).u ≈ Matrix(W) \ b rtol = 1e-10
+        for solver in (SchurKLU(), SchurLU())
+            @test solve(LinearProblem(W, b), solver).u ≈ Matrix(W) \ b rtol = 1e-10
+        end
+        nonzeros(W)[W.colptr[n+1]:end] .= 0  # no velocities: singular
+        @test solve(LinearProblem(W, b), SchurLU()).retcode == ReturnCode.Singular
+        @test_throws "SchurLU" solve(LinearProblem(sparse(1.0I, 2n, 2n), b), SchurLU())
     end
 
     @testset "wind" begin
@@ -167,8 +176,10 @@ end
         model = load_model(data; file = mesh_file(3), solver = "rodas5p_schur")
         @test position(model, simulate(model)) ≈ [2.499820719, 2.499820719, 1.874865479] atol = 1e-4
 
-        model = load_model(data; file = mesh_file(5), solver = "fbdf_schur")
-        @test position(model, simulate(model)) ≈ [1.249814565, 1.249814565, 1.093539614] atol = 1e-4
+        # Without pre-stretch, the error at the default tolerance is 4e-4 m, and depends on rounding.
+        # So compare with the result of rodas5p for a tolerance of 1e-9
+        model = load_model(data; file = mesh_file(5), solver = "fbdf_schur", tolerance = 1e-5)
+        @test position(model, simulate(model)) ≈ [1.249960503, 1.249960503, 1.093240366] atol = 1e-4
 
         for solver in ("dnordsieckbdf", "dnordsieckbdf_schur")
             model = load_model(data; solver, prestretch = true, tolerance = 1e-7)
