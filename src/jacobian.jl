@@ -51,7 +51,7 @@ function SpringJacobian(kernel::SpringKernel)
         places[lane, e, block] = place(entry...)
         factors[lane, e, block] = inv_mass(entry[1])
     end
-    damping_rate = repeat(kernel.damping .* kernel.inv_mass; inner = 3)
+    damping_rate = collect(Iterators.flatten(kernel.damping .* kernel.inv_mass))
     # the inputs are the position of the node, then its velocity
     point_places = [place(3nfree + 3f - 3 + r, (j > 3 ? 3nfree - 3 : 0) + 3f - 3 + j)
                     for r in 1:3, j in 1:6, f in 1:nfree]

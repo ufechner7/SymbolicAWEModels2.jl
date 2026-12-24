@@ -9,7 +9,8 @@
 # struct that holds the mesh and walks its springs once; MTK does not see inside it.
 
 """The accelerations of the free nodes as a function of their positions and velocities and of the
-wind [m/s], with the mesh, the inverse masses [1/kg] and world-frame damping [Ns/m] of the free nodes, gravity [m/s²],
+wind [m/s], with the mesh, the inverse masses [1/kg] and world-frame damping [Ns/m]
+(one number per axis) of the free nodes, gravity [m/s²],
 the air drag of the springs and that of the nodes themselves (`nothing`: none). `gravity` is
 that at the start: pass another one as the last argument.
 
@@ -18,14 +19,14 @@ one of the kernels."""
 struct SpringKernel{Drag, NodeDrag <: Union{Nothing, PointDrag}}
     mesh::SpringMesh
     inv_mass::Vector{Float64}
-    damping::Vector{Float64}
+    damping::Vector{SVector{3, Float64}}
     gravity::Float64
     drag::Drag
     point_drag::NodeDrag
 end
 
 SpringKernel(model::SpringModel) =
-    SpringKernel(model.mesh, 1 ./ model.masses, model.damping, model.gravity, model.drag, nothing)
+    SpringKernel(model.mesh, 1 ./ model.masses, per_axis.(model.damping), model.gravity, model.drag, nothing)
 
 """The stiffness [N/m], damping [Ns/m] and rest length [m] of spring `s`, for `spring_forces`."""
 Base.@propagate_inbounds spring_constants(m::SpringMesh, s) = (m.stiffness[s], m.damping[s], m.rest[s])
@@ -142,7 +143,7 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, w
     # the forces, turned into accelerations at the end
     result = similar(position, promote_type(eltype(position), eltype(velocity)))
     @inbounds for f in axes(result, 2), c in 1:3
-        result[c, f] = -k.damping[f] * velocity[c, f]
+        result[c, f] = -k.damping[f][c] * velocity[c, f]
     end
     @inbounds for (s, ends) in enumerate(m.springs)
         forces = spring_forces(spring_constants(m, s), k.drag, spring_inputs(position, velocity, m, ends),

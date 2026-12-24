@@ -67,7 +67,7 @@ function point_kernel(sam::SymbolicAWEModel)
     foreach(check_free_point, moving)
     masses = [point.extra_mass for point in moving]
     # per unit mass, and the kernel needs it in Ns/m
-    damping = [first(per_axis(point.world_frame_damping)) for point in moving] .* masses
+    damping = [per_axis(point.world_frame_damping) for point in moving] .* masses
     cd_area = [something(point.drag_coeff, 0.0) * something(point.area, 0.0) for point in moving]
     drag = all(iszero, cd_area) ? nothing : PointDrag(sam.am.rho0, sam.am.height_gnd, WindProfile(sam.set), cd_area)
     mesh = SpringMesh([SVector{3, Float64}(point.pos_ENU) for point in points], free, Tuple{Int, Int}[],
@@ -78,8 +78,6 @@ end
 """An error if the free `point` has no mass, or a property that is not supported yet."""
 function check_free_point(point)
     something(point.extra_mass, 0.0) > 0 || error("point $(point.name): a free point needs a positive extra_mass")
-    allequal(per_axis(point.world_frame_damping)) ||
-        error("point $(point.name): world_frame_damping must be the same for all axes")
     something(point.fix_sphere, false) && error("point $(point.name): fix_sphere is not supported yet")
     something(point.fix_static, false) && error("point $(point.name): fix_static is not supported yet")
     iszero(something(point.apparent_mass, 0.0)) ||
