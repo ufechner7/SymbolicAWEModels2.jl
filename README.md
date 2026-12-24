@@ -77,8 +77,9 @@ The same as a script, with timing:
 ```
 
 The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points
-without segments, tethers or wings. The wind can depend on the height, with the `profile_law` 0 to 3 of the
-settings:
+without segments, tethers or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
+and `v_wind` only has to be larger than 0:
 
 ```julia
 set = Settings("system.yaml")  # in the folder given by set_data_path

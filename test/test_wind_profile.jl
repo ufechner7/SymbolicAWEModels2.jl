@@ -7,6 +7,7 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
+using LinearAlgebra: norm
 using SymbolicAWEModels2: WindProfile, wind_factor
 
 """The settings and the definition of a point at `height` [m], with drag and without gravity."""
@@ -56,6 +57,46 @@ end
     @test run_value(sam, :points, :test_point, :drag_force)[1] ≈ 4drag rtol = 1e-2
     set.profile_law = law == 0 ? 1 : 0
     @test_throws "call init! again" next_step!(sam; dt = 0.01)
+end
+
+jet = (5.0, 0.15, 4.0, 200.0, 60.0)  # the jet of 4 m/s is at 200 m
+jet_heights = [10.0, 50, 100, 150, 200, 250, 300, 400, 500]
+
+"""The wind speed [m/s] of `jet` at the height z [m], written out."""
+speed_with_jet(z) = 5 * z^0.15 + 4 * exp(-((z - 200) / 60)^2 / 2)
+
+@testset "fit of the jet" begin
+    @test collect(SymbolicAWEModels2.fit_jet(jet_heights, speed_with_jet.(jet_heights))) ≈ collect(jet) rtol = 1e-6
+    # with errors of measurement: from a single start, the fit ends in a peak of 16 m/s with a width of 5 m
+    speeds = speed_with_jet.(jet_heights) .+ 0.2 .* sin.(1:9)
+    @test collect(SymbolicAWEModels2.fit_jet(jet_heights, speeds)) ≈ collect(jet) rtol = 0.05
+    # the coefficients of AtmosphericModels.jl for the same values
+    fit = SymbolicAWEModels2.fit_jet([10.0, 20, 40, 80, 120, 160, 200], [5.0, 5.6, 6.3, 7, 7.4, 7.8, 8.1])
+    @test all(isapprox.(fit, (3.4679, 0.16038, -0.083506, 130.05, 19.804); rtol = 1e-4))
+end
+
+@testset "point in the wind of a jet" begin
+    set, sam = point_in_wind(170.0; law = 6)
+    @test_throws "at least five" init!(sam; prn = false)
+    set.heights, set.speeds = jet_heights, speed_with_jet.(jet_heights)
+    test_init!(sam)
+    rho = SymbolicAWEModels2.calc_rho(sam.am, 170.0)
+    drag = 0.5 * rho * 0.5 * speed_with_jet(170.0)^2
+    force() = run_value(sam, :points, :test_point, :drag_force)
+    @test force() ≈ [drag, 0, 0] rtol = 1e-6
+    set.v_wind = 20.0  # the speed is that of the measured values
+    next_step!(sam; dt = 1e-6)
+    @test force() ≈ [drag, 0, 0] rtol = 1e-4
+    set.upwind_dir = 0.0  # but the direction is that of the settings
+    next_step!(sam; dt = 1e-6)
+    @test force() ≈ drag .* set.wind_vec ./ 20 rtol = 1e-4
+    @test abs(force()[1]) < 1e-3 * drag
+    set.speeds[1] += 1
+    @test_throws "call init! again" next_step!(sam; dt = 0.01)
+    init!(sam; prn = false)
+    set.v_wind = 0.0
+    next_step!(sam; dt = 1e-6)
+    @test norm(force()) < 1e-6
 end
 
 @testset "wind profiles that are not supported" begin

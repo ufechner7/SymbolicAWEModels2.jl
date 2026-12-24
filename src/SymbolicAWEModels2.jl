@@ -37,6 +37,7 @@ export PointModel, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_
 include("model.jl")
 include("read_yaml.jl")
 include("lanes.jl")
+include("jet_profile.jl")
 include("kernel.jl")
 include("jacobian.jl")
 include("schur_klu.jl")

@@ -39,14 +39,16 @@ end
 How the wind speed depends on the height, see [`wind_factor`](@ref): the number of the `law`, the height
 `h_ref` [m] at which the wind is that of the settings, the exponent `alpha` and the surface roughness
 `z0` [m]. The laws are those of AtmosphericModels.jl: 0 constant, 1 exponential, 2 logarithmic,
-3 a combination of both.
+3 a combination of both, 6 a power law with a jet, with the coefficients `jet` of [`jet_speed`](@ref).
 """
 struct WindProfile
     law::Int
     h_ref::Float64
     alpha::Float64
     z0::Float64
+    jet::NTuple{5, Float64}
 end
+WindProfile(law, h_ref, alpha, z0) = WindProfile(law, h_ref, alpha, z0, ntuple(_ -> NaN, 5))  # without a jet
 
 """
     PointDrag

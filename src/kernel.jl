@@ -75,20 +75,22 @@ The air density [kg/m³] at `height` [m] above the ground, from the density at t
 """
     wind_factor(profile::WindProfile, height)
 
-The wind speed at `height` [m] above the ground, divided by that at the height `profile.h_ref`. Below 1 m,
-the factor is that at 1 m, as in SymbolicAWEModels.jl.
+The number to multiply the wind by at `height` [m] above the ground. For the laws 0 to 3, it is the wind
+speed divided by that at the height `profile.h_ref`. For the law 6 it is the speed itself [m/s], and the wind
+has the length 1, see [`reference_wind`](@ref). Below 1 m, it is that at 1 m, as in SymbolicAWEModels.jl.
 """
 @inline function wind_factor(profile::WindProfile, height)
     z = max(height, 1.0)
     profile.law == 0 && return one(z)
+    profile.law == 6 && return jet_speed(profile.jet, z)
     exponential = exp(profile.alpha * log(z / profile.h_ref))
     profile.law == 1 && return exponential
     logarithmic = log(z / profile.z0) / log(profile.h_ref / profile.z0)
     return profile.law == 2 ? logarithmic : 2logarithmic - exponential
 end
 
-"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in a `wind` [m/s] at the
-reference height of the wind profile. Below the ground, the air density is that at the ground."""
+"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in the `wind` of
+[`reference_wind`](@ref). Below the ground, the air density is that at the ground."""
 @inline function point_drag_force(drag::PointDrag, f, pos, vel, wind)
     rho = calc_rho(drag, positive_part(pos[3]))
     # without wind, the values of the profile need not be set, and the factor can be NaN

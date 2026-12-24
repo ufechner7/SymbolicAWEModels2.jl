@@ -16,7 +16,17 @@ end
 AtmosphericModel(set::Settings) =
     AtmosphericModel((15.0 + 273.15) / (set.temp_ref + 273.15) * set.rho_0, set.height_gnd)
 
-WindProfile(set::Settings) = WindProfile(set.profile_law, set.h_ref, set.alpha, set.z0)
+"""The wind profile of the settings. For the law 6, it fits the jet to the measured `speeds` at `heights`;
+if these are not valid, the coefficients are NaN, and [`reference_wind`](@ref) is an error if there is wind."""
+function WindProfile(set::Settings)
+    profile = WindProfile(set.profile_law, set.h_ref, set.alpha, set.z0)
+    set.profile_law == 6 && jet_data_problem(set.heights, set.speeds) === nothing || return profile
+    return WindProfile(profile.law, profile.h_ref, profile.alpha, profile.z0, fit_jet(set.heights, set.speeds))
+end
+
+"""All settings that the wind profile depends on. The measured values count only for the law 6."""
+profile_settings(set) = (set.profile_law, set.h_ref, set.alpha, set.z0,
+                         set.profile_law == 6 ? (set.heights, set.speeds) : nothing)
 
 """
     SymbolicAWEModel(set, definition::SystemDefinition; transforms = [])
@@ -36,6 +46,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     integrator::Any  # nothing before `init!`
     wind_profile::Union{Nothing, WindProfile}  # that of the integrator
+    profile_settings::Any  # a copy of the settings that it was made from
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -44,7 +55,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                              SVector{3, Float64}[], SMatrix{3, 3, Float64, 9}[])
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
-                            velocities, nothing, nothing)
+                            velocities, nothing, nothing, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet."""
@@ -85,12 +96,18 @@ function check_free_point(point)
     return nothing
 end
 
-"""The wind [m/s] of the settings, at the height `h_ref`. An error if its profile is not supported, or lacks
-a value. Without wind, the profile does not matter."""
+"""The wind of the settings, to be multiplied by [`wind_factor`](@ref): the wind [m/s] at the height `h_ref`,
+or for the law 6, whose speed comes from the measured values and not from `v_wind`, its direction as a vector of
+the length 1. An error if the profile is not supported, or lacks a value. Without wind, it does not matter."""
 function reference_wind(set)
-    (; law, h_ref, z0) = WindProfile(set)
+    law, h_ref, z0 = set.profile_law, set.h_ref, set.z0
     (law == 0 || iszero(set.wind_vec)) && return set.wind_vec
-    law in 1:3 || error("profile_law is $law: only 0 to 3 are supported yet")
+    if law == 6
+        problem = jet_data_problem(set.heights, set.speeds)
+        problem === nothing || error("profile_law 6 needs $problem")
+        return normalize(set.wind_vec)
+    end
+    law in 1:3 || error("profile_law is $law: only 0 to 3 and 6 are supported yet")
     h_ref > 0 || error("profile_law $law needs a positive h_ref, not $h_ref")
     law == 1 || 0 < z0 < h_ref || error("profile_law $law needs a z0 between 0 and h_ref = $h_ref, not $z0")
     return set.wind_vec
@@ -119,6 +136,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
                           save_everystep = false)
     keep_stored_zeros!(sam.integrator.cache)
     sam.wind_profile = WindProfile(set)
+    sam.profile_settings = deepcopy(profile_settings(set))
     return sam.integrator
 end
 
@@ -126,13 +144,15 @@ end
     next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
 Simulate the next `dt` seconds. A change of the wind or of `g_earth` in `sam.set` acts from this step on. A
-change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`) is an error: it needs a new `init!`.
+change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and `speeds`) is
+an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
 """
 function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
-    WindProfile(sam.set) == sam.wind_profile || error("next_step!: the wind profile has changed, call init! again")
+    profile_settings(sam.set) == sam.profile_settings ||
+        error("next_step!: the wind profile has changed, call init! again")
     wind = reference_wind(sam.set)
     if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth
         set_wind!(integrator.p, wind)
@@ -162,7 +182,7 @@ end
 function point_drag(sam, i)
     sam.set === nothing && error("drag_force: the model has no settings")
     point = sam.definition.points[i]
-    profile = something(sam.wind_profile, WindProfile(sam.set))
+    profile = sam.wind_profile === nothing ? WindProfile(sam.set) : sam.wind_profile
     drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile,
                      [something(point.drag_coeff, 0.0) * something(point.area, 0.0)])
     wind = sam.integrator === nothing ? reference_wind(sam.set) : SVector{3}(wind_values(sam.integrator.p))
