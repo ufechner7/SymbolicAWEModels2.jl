@@ -15,11 +15,12 @@ end
 
 using KiteUtils: load_log
 
-"""The path of the log in output/ that was written last, or `nothing` if there is none."""
+"""The path of the log of the saddle form in output/ that was written last, or `nothing` if there is none."""
 function newest_log()
     directory = joinpath(dirname(@__DIR__), "output")
     isdir(directory) || return nothing
-    logs = filter(endswith(".arrow"), readdir(directory; join = true))
+    logs = filter(file -> startswith(basename(file), "saddle_form") && endswith(file, ".arrow"),
+                  readdir(directory; join = true))
     return isempty(logs) ? nothing : argmax(mtime, logs)
 end
 

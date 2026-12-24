@@ -49,6 +49,7 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 ## Examples and menu
 
 - `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, tolerance, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
+- `examples/hanging_line.jl` shows the API of SymbolicAWEModels.jl with points and segments, from `data/hanging_line`. It does not use `data/gui.yml`. `plot_hanging_line.jl` plots its log; the length of its phases must stay equal, or change both.
 - `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
 - Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).
 - `casadi/saddle_form.py` is the same model in Python. A change of the spring law in `kernel.jl` or of `load_model` must be made there too. `casadi/symawe_casadi` is copied code: do not edit it.

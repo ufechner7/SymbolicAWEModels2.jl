@@ -90,6 +90,15 @@ next_step!(sam; dt = 0.05)
 run_value(sam, :points, :test_point, :pos_w)
 ```
 
+The script `examples/hanging_line.jl` is a complete example with points and segments: a lamp on a line between two
+poles, first at rest, then in the wind, then with the line tightened. Its files are in `data/hanging_line`.
+
+```bash
+./bin/run_julia examples/hanging_line.jl
+```
+
+The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,

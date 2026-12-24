@@ -1,0 +1,32 @@
+# A line between two poles, 10 m apart, with a lamp in the middle. The line is 11 m long, so it hangs down.
+# The points start on a straight line, and the segments between them slack. All free points but the lamp have
+# only the mass of their segments.
+points:
+  headers: [name, pos_cad, type, wing_idx, transform_idx, extra_mass, body_frame_damping, world_frame_damping, area, drag_coeff]
+  data:
+    - [pole_left,  [ 0.0, 0.0, 10.0], STATIC,  nothing, nothing, 0.0, 0.0, 0.0, 0.0, 0.0]
+    - [point_1,    [ 1.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_2,    [ 2.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_3,    [ 3.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_4,    [ 4.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [lamp,       [ 5.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 2.0, 0.0, 0.5, 0.1, 1.0]
+    - [point_6,    [ 6.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_7,    [ 7.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_8,    [ 8.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [point_9,    [ 9.0, 0.0, 10.0], DYNAMIC, nothing, nothing, 0.0, 0.0, 0.5, 0.0, 0.0]
+    - [pole_right, [10.0, 0.0, 10.0], STATIC,  nothing, nothing, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+# l0: the rest length [m]; unit_stiffness [N] and unit_damping [Ns]: the force per unit strain and strain rate
+segments:
+  headers: [name, point_i, point_j, l0, diameter_mm, unit_stiffness, unit_damping, compression_frac]
+  data:
+    - [segment_1,  pole_left, point_1,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_2,  point_1,   point_2,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_3,  point_2,   point_3,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_4,  point_3,   point_4,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_5,  point_4,   lamp,       1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_6,  lamp,      point_6,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_7,  point_6,   point_7,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_8,  point_7,   point_8,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_9,  point_8,   point_9,    1.1, 8.0, 20000.0, 100.0, 0.01]
+    - [segment_10, point_9,   pole_right, 1.1, 8.0, 20000.0, 100.0, 0.01]
