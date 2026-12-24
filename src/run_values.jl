@@ -35,7 +35,7 @@ end
 function own_drag(sam, i, (wind, profile))
     cd_area = point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area)
     drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile, [cd_area])
-    return point_drag_force(drag, 1, point_state(sam, i), point_state(sam, i; velocity = true), wind)
+    return point_drag_force(drag, cd_area, point_state(sam, i), point_state(sam, i; velocity = true), wind)
 end
 
 """The numbers of the two points of segment `k`."""

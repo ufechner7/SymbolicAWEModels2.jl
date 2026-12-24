@@ -120,21 +120,24 @@ end
     return scaled(wind, factor)
 end
 
-"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in the `wind` of
-[`reference_wind`](@ref). Below the ground, the air density is that at the ground."""
-@inline function point_drag_force(drag::PointDrag, f, pos, vel, wind)
+"""The air drag [N] of a free node itself, with the drag coefficient times the area `cd_area` [m²], at `pos` with
+the velocity `vel`, in the `wind` of [`reference_wind`](@ref). Below the ground, the air density is that at the
+ground."""
+@inline function point_drag_force(drag::PointDrag, cd_area, pos, vel, wind)
     rho = calc_rho(drag, positive_part(pos[3]))
     apparent = map3(-, wind_at(drag.profile, pos[3], wind), vel)
     speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
-    return scaled(apparent, 0.5 * drag.cd_area[f] * rho * speed)
+    return scaled(apparent, 0.5 * cd_area * rho * speed)
 end
 
 """Add the air drag of the free nodes themselves to the `forces` [N] (3 × nfree)."""
-add_point_drag!(_forces, ::Nothing, _position, _velocity, _wind) = nothing
-function add_point_drag!(forces, drag::PointDrag, position, velocity, wind)
+add_point_drag!(_forces, ::Nothing, _nodes, _position, _velocity, _wind) = nothing
+function add_point_drag!(forces, drag::PointDrag, nodes, position, velocity, wind)
     @inbounds for f in axes(forces, 2)
+        cd_area = node_values(nodes, f).cd_area
+        iszero(cd_area) && continue
         pos, vel = map(x -> SVector(x[1, f], x[2, f], x[3, f]), (position, velocity))
-        force = point_drag_force(drag, f, pos, vel, wind)
+        force = point_drag_force(drag, cd_area, pos, vel, wind)
         for c in 1:3
             forces[c, f] += force[c]
         end
@@ -167,15 +170,21 @@ end
 (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector) =
     k(position, velocity, wind, k.gravity)
 
-function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector,
-                           gravity::Real)
+(k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real) =
+    accelerations(k, position, velocity, wind, gravity, k, constant_columns(k))
+
+"""The accelerations [m/s²] of the free nodes. The values of the nodes are read from `nodes` with
+[`node_values`](@ref), and those of the springs from `columns`, see [`constant_columns`](@ref)."""
+function accelerations(k::SpringKernel, position, velocity, wind, gravity, nodes, columns)
     m = k.mesh
     wind = SVector{3}(wind)
-    columns = constant_columns(k)
     # the forces, turned into accelerations at the end
     result = similar(position, promote_type(eltype(position), eltype(velocity)))
-    @inbounds for f in axes(result, 2), c in 1:3
-        result[c, f] = -k.damping[f][c] * velocity[c, f]
+    @inbounds for f in axes(result, 2)
+        damping = node_values(nodes, f).damping
+        for c in 1:3
+            result[c, f] = -damping[c] * velocity[c, f]
+        end
     end
     @inbounds for (s, ends) in enumerate(m.springs)
         constants = map(column -> @inbounds(column[s]), columns)
@@ -188,10 +197,11 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, w
             end
         end
     end
-    add_point_drag!(result, k.point_drag, position, velocity, wind)
+    add_point_drag!(result, k.point_drag, nodes, position, velocity, wind)
     @inbounds for f in axes(result, 2)
+        inv_mass = node_values(nodes, f).inv_mass
         for c in 1:3
-            result[c, f] *= k.inv_mass[f]
+            result[c, f] *= inv_mass
         end
         result[3, f] -= gravity
     end
@@ -229,7 +239,28 @@ function split_parameters(values, nfree)
            reshape(view(values, count+1:length(values)), SEGMENT_ROWS, :)
 end
 
-"""The kernel `k` with other parameter `values`, see [`parameter_values`](@ref)."""
+"""The values of the free node `f`: one over its mass [1/kg], its world-frame damping [Ns/m] and its drag
+coefficient times the area [m²]. `nodes` is a kernel, or the first matrix of [`split_parameters`](@ref)."""
+Base.@propagate_inbounds node_values(k::SpringKernel, f) =
+    (; inv_mass = k.inv_mass[f], damping = k.damping[f],
+     cd_area = k.point_drag === nothing ? 0.0 : k.point_drag.cd_area[f])
+Base.@propagate_inbounds node_values(nodes::AbstractMatrix, f) =
+    (; inv_mass = 1 / nodes[1, f], damping = SVector(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f],
+     cd_area = nodes[5, f])
+
+"""The nodes and the columns for [`accelerations`](@ref) from the parameter `values`. They are views and not copies,
+because this is called for each evaluation of the right-hand side."""
+function current_values(k::SpringKernel, values)
+    nodes, segments = split_parameters(values, length(k.inv_mass))
+    return nodes, segment_columns(k.mesh, k.drag, segments)
+end
+
+"""The [`constant_columns`](@ref) in the matrix `segments` of the parameters."""
+segment_columns(mesh, ::Nothing, _segments) = constant_columns(mesh, nothing)  # without segments
+segment_columns(_mesh, ::SegmentLaw, segments) = ntuple(r -> view(segments, r, :), Val(SEGMENT_ROWS))
+
+"""The kernel `k` with a copy of other parameter `values`, see [`parameter_values`](@ref). It is slow: the tests use
+it to compare."""
 function with_parameter_values(k::SpringKernel, values)
     nodes, segments = split_parameters(values, length(k.inv_mass))
     damping = [SVector{3, Float64}(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f] for f in axes(nodes, 2)]
@@ -246,7 +277,8 @@ function with_segment_values(mesh, law::SegmentLaw, segments)
 end
 
 (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real,
-                  values::AbstractVector) = with_parameter_values(k, values)(position, velocity, wind, gravity)
+                  values::AbstractVector) =
+    accelerations(k, position, velocity, wind, gravity, current_values(k, values)...)
 
 """The size of a matrix, symbolic or not; an error if its shape is not known, which the code made
 by @register_array_symbolic allows for."""
@@ -308,7 +340,12 @@ matrices that can be changed, see [`split_parameters`](@ref). Only for a kernel 
 kernel_parameters(p::ModelingToolkit.MTKParameters, nfree) =
     split_parameters(view(p.tunable, 5:length(p.tunable)), nfree)
 
-"""The `kernel` with the values of the parameters `p`, if it has them there."""
+"""The nodes and the columns for [`accelerations`](@ref), from the parameters `p` if the `kernel` has them there."""
+current_values(kernel::SpringKernel, p::ModelingToolkit.MTKParameters) =
+    kernel.point_drag === nothing ? (kernel, constant_columns(kernel)) :
+    current_values(kernel, view(p.tunable, 5:length(p.tunable)))
+
+"""The `kernel` with a copy of the values of the parameters `p`, if it has them there."""
 current_kernel(kernel::SpringKernel, p) =
     kernel.point_drag === nothing ? kernel : with_parameter_values(kernel, view(p.tunable, 5:length(p.tunable)))
 

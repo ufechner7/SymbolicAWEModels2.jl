@@ -60,7 +60,8 @@ function SpringJacobian(kernel::SpringKernel)
 end
 
 function (jac::SpringJacobian)(J, u, p, _t)
-    k = current_kernel(jac.kernel, p)
+    k = jac.kernel
+    nodes, columns = current_values(k, p)
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
@@ -69,9 +70,8 @@ function (jac::SpringJacobian)(J, u, p, _t)
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
-    columns = constant_columns(k)
     fixed_masses = k.point_drag === nothing
-    fixed_masses && add_node_damping!(values, jac, k)
+    fixed_masses && add_node_damping!(values, jac, nodes)
     @inbounds for (b, springs) in enumerate(jac.blocks)
         constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), columns)
         ends = map(s -> (@inline spring_inputs(position, velocity, m, m.springs[s])), springs)
@@ -89,44 +89,51 @@ function (jac::SpringJacobian)(J, u, p, _t)
         end
     end
     if !fixed_masses
-        scale_to_masses!(values, jac, k)
-        add_node_damping!(values, jac, k)
+        scale_to_masses!(values, jac, nodes)
+        add_node_damping!(values, jac, nodes)
     end
-    add_point_drag_derivatives!(values, jac, k, k.point_drag, position, velocity, wind)
+    add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
     return nothing
 end
 
 """Add the derivatives of the world-frame damping to the stored entries `values`."""
-function add_node_damping!(values, jac, kernel)
-    @inbounds for f in eachindex(kernel.damping), c in 1:3
-        values[jac.diagonal[3 * (f - 1) + c]] -= kernel.damping[f][c] * kernel.inv_mass[f]
+function add_node_damping!(values, jac, nodes)
+    @inbounds for f in eachindex(jac.kernel.inv_mass)
+        (; damping, inv_mass) = node_values(nodes, f)
+        for c in 1:3
+            values[jac.diagonal[3 * (f - 1) + c]] -= damping[c] * inv_mass
+        end
     end
     return nothing
 end
 
 """Correct the derivatives of the forces of the springs in `values`, which have the masses of the start, to the
-masses of `kernel`."""
-function scale_to_masses!(values, jac, kernel)
-    kernel.inv_mass == jac.kernel.inv_mass && return nothing
-    first_row = 3length(kernel.inv_mass)  # the velocities follow the positions
+masses of `nodes`."""
+function scale_to_masses!(values, jac, nodes)
+    start = jac.kernel.inv_mass
+    # not ==: the parameters are the masses, so that one over them is rounded
+    all(f -> isapprox(node_values(nodes, f).inv_mass, start[f]; rtol = 4eps()), eachindex(start)) && return nothing
+    first_row = 3length(start)  # the velocities follow the positions
     @inbounds for (i, row) in enumerate(rowvals(jac.pattern))
         row > first_row || continue
         f = cld(row - first_row, 3)
-        values[i] *= kernel.inv_mass[f] / jac.kernel.inv_mass[f]
+        values[i] *= node_values(nodes, f).inv_mass / start[f]
     end
     return nothing
 end
 
 """Add the derivatives of the air drag of the free nodes themselves to the stored entries `values`."""
-add_point_drag_derivatives!(_values, _jac, _kernel, ::Nothing, _position, _velocity, _wind) = nothing
-function add_point_drag_derivatives!(values, jac, kernel, drag::PointDrag, position, velocity, wind)
+add_point_drag_derivatives!(_values, _jac, _nodes, ::Nothing, _position, _velocity, _wind) = nothing
+function add_point_drag_derivatives!(values, jac, nodes, drag::PointDrag, position, velocity, wind)
     @inbounds for f in axes(position, 2)
+        (; inv_mass, cd_area) = node_values(nodes, f)
+        iszero(cd_area) && continue
         inputs = SVector(position[1, f], position[2, f], position[3, f],
                          velocity[1, f], velocity[2, f], velocity[3, f])
-        force(x) = point_drag_force(drag, f, SVector(x[1], x[2], x[3]), SVector(x[4], x[5], x[6]), wind)
+        force(x) = point_drag_force(drag, cd_area, SVector(x[1], x[2], x[3]), SVector(x[4], x[5], x[6]), wind)
         rates = ForwardDiff.jacobian(force, inputs)
         for j in 1:6, r in 1:3
-            values[jac.point_places[r, j, f]] += kernel.inv_mass[f] * rates[r, j]
+            values[jac.point_places[r, j, f]] += inv_mass * rates[r, j]
         end
     end
     return nothing
