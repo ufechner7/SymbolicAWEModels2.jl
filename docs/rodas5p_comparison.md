@@ -127,7 +127,7 @@ time on other cores:
 - With the soft springs it has no advantage: at a similar error, it takes about as long.
 
 With all four changes, `bench_all` measured 380 ms for `rodas5p_schur` at 8e-5, with an error of 0.00047 m, against
-254 ms for CasADi in the same run, see [bench_all_simd.md](bench_all_simd.md).
+254 ms for CasADi in the same run.
 
 ## The factorization
 
@@ -163,7 +163,8 @@ So the solvers with `_schur` now use their own LU with 3 × 3 blocks for the Sch
 | Factorization, grid size 20 [µs] | 1530 | 191 |
 | Solve, grid size 20 [µs] | 83 | 28 |
 
-Results of `bench_all` for the problem of the benchmark, before and after this change:
+Results of `bench_all` for the problem of the benchmark, before and after this change, see also
+[bench_all_simd.md](bench_all_simd.md):
 
 | solver | tolerance | before [ms] | after [ms] | max. error after [m] |
 |---|---:|---:|---:|---:|
