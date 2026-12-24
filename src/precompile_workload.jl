@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Simulate the smallest net and, with the API of SymbolicAWEModels.jl, the hanging line, once with each solver
-# while the package is precompiled, so that Julia saves the compiled code with it. This helps other nets too:
-# only the code that depends on the function that ModelingToolkit generates for each model is compiled again.
+# Simulate the hanging line with the API of SymbolicAWEModels.jl and the solver dnordsieckbdf_schur, the default of the
+# menu, while the package is precompiled, so that Julia saves the compiled code with it. This helps other nets too:
+# only the code that depends on the function that ModelingToolkit generates for each model is compiled again. The other
+# solvers, and load_model with simulate, are left out for a shorter precompilation: their first run compiles more.
 # To switch it off while working on the package, write to LocalPreferences.toml in the root folder:
 #
 #     [SymbolicAWEModels2]
@@ -33,22 +34,12 @@ function run_hanging_line(data, solver)
 end
 
 @setup_workload begin
-    data = joinpath(dirname(@__DIR__), "data", "saddle_form")
-    file = joinpath(data, "saddle_gridsize3.yaml")
     hanging_line = joinpath(dirname(@__DIR__), "data", "hanging_line")
-    solvers = ("fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur")
     data_path = get_data_path()
     register_definition_models()  # __init__ has not run yet
     @compile_workload begin
-        for solver in solvers
-            model = load_model(data; file, solver)
-            sol = simulate(model, build_problem(model))
-            report(devnull, model, sol)
-            samples = simulate(model, build_problem(model); saveat = sample_times(model))
-            mktempdir(path -> save_log(model, samples; path))
-        end
         set_data_path(hanging_line)
-        foreach(solver -> run_hanging_line(hanging_line, solver), solvers)
+        run_hanging_line(hanging_line, "dnordsieckbdf_schur")
     end
     set_data_path(data_path)
 end

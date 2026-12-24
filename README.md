@@ -180,8 +180,9 @@ The times of the runs include logging, also in the reports of the simulations: c
 memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
 
-Precompiling the package simulates two small models with each solver and saves a log, so that the first simulation in
-a session compiles less. This takes about 40 s after each change in `src/`. To switch it off, see
+Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
+in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or
+with `load_model` and `simulate`, compiles a bit longer. To switch it off, see
 `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
