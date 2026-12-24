@@ -94,6 +94,19 @@ end
         @test_throws "wind_interval" simulate(model, prob; wind = gust, wind_interval = 0)
     end
 
+    @testset "step size after a stop" begin
+        gust(t) = [10 + 3sin(2π * t), 2sin(5t), 0.0]
+        for wind in (nothing, gust)
+            # stiff springs: with the soft ones, the steps are as long as the time between the stops
+            model = load_model(data; dyneema = true, solver = "rodas5p_schur", tolerance = 1e-4)
+            prob = build_problem(model)
+            resumed = simulate(model, prob; wind)
+            continued = simulate(model, prob; wind, resume_dt_after_tstop = false)
+            @test resumed.stats.naccept < continued.stats.naccept
+            @test resumed.u[end] ≈ continued.u[end] atol = 1e-3
+        end
+    end
+
     @testset "log" begin
         model = load_model(data; prestretch = true)
         sol = simulate(model; saveat = sample_times(model))

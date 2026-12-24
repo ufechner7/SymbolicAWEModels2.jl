@@ -19,7 +19,7 @@ The method is the same: the coefficients `A` and `C` are identical, and so are g
 |---|---|---|
 | Step size controller | I: `0.9 * err^(-1/5)`, growth of at most 6 | PI: exponents 7/50 and 2/25, growth of at most 10 |
 | Before a sample time | splits the rest in two if the step would pass its middle | shortens the last step |
-| After a shortened step | keeps the earlier, larger step size | continues from the short step |
+| After a shortened step | keeps the earlier, larger step size | the same since this comparison, see [Improvements](#improvements); before, it continued from the short step |
 | After a rejected step | reuses the Jacobian and the first rate | reuses only the Jacobian |
 | Jacobian | generated C code, several springs at once (SIMD) | ForwardDiff, spring by spring |
 | Linear solver | LU with 3 × 3 blocks in a fixed order, pivoting only inside larger blocks | KLU with pivoting, on the whole matrix or on its Schur complement (`_schur`) |
@@ -42,7 +42,7 @@ and include some overhead of the timers. Those of this package are the best of 3
 
 "I controller" is that of the driver: `PIController` with `beta1 = 1/5`, `beta2 = 0` and `qmax = 6`. "Resume" is the
 option `resume_dt_after_tstop = true` of `simulate`: after a step that was shortened to end at a sample, the solver goes
-on with the earlier step size. By default it is off.
+on with the earlier step size. It was off by default when these results were measured; now it is on for Rodas5P.
 
 | solver | tolerance | options | steps | rejected | best of 3 runs [ms] | max. error [m] |
 |---|---:|---|---:|---:|---:|---:|
@@ -67,11 +67,30 @@ An empty error was not measured. That of CasADi is from [bench_all_rodas5p.md](b
 - **Resume saves steps without a larger error:** 13 % fewer with `rodas5p` at 1.2e-4, and 11 % fewer with
   `rodas5p_schur`.
 
-## Possible improvements
+## Improvements
 
-1. Set `resume_dt_after_tstop = true` for Rodas5P. It was not tested with the other solvers or with wind.
-2. Prefer `rodas5p_schur` to `rodas5p`. With both changes, the time at 1.2e-4 falls from 980 ms to 619 ms.
-3. Make the Jacobian faster, for example by evaluating several springs at once, as the driver does. This is not tested.
+Done since these measurements:
+
+1. `simulate` sets `resume_dt_after_tstop = true` for Rodas5P. Pass `resume_dt_after_tstop = false` for the old
+   behavior. The other solvers are unchanged, and were not tested with it.
+2. The README recommends `rodas5p_schur` instead of `rodas5p`. With both changes, the time at 1.2e-4 falls from 980 ms
+   to 619 ms.
+
+The effect of resume on other problems with grid size 10. The results of `rodas5p` and `rodas5p_schur` agree, except
+that `rodas5p` needs 2249 steps with Dyneema and wind without resume. "Soft" are the springs of the mesh file, without
+pre-stretch; the wind is that of the examples, with `v_wind = 10`:
+
+| springs | wind | tolerance | steps without / with resume | max. error without / with resume [m] |
+|---|---|---:|---:|---:|
+| soft | no | 0.015 | 399 / 386 | 0.00077 / 0.00077 |
+| soft | yes | 0.015 | 670 / 590 | 0.00084 / 0.00077 |
+| Dyneema | yes | 1.2e-4 | 2300 / 1892 | 0.00022 / 0.00045 |
+
+With Dyneema and wind, the error at the same tolerance is twice as large, about that without wind.
+
+Still possible:
+
+- Make the Jacobian faster, for example by evaluating several springs at once, as the driver does. This is not tested.
 
 ## Conditions
 

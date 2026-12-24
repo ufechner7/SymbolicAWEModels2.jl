@@ -85,18 +85,22 @@ same at all heights, and acts on the springs with air drag. It is evaluated ever
 and held constant until the next time. The solver stops at each change, and goes on
 with the same step size. FBDF and DNordsieckBDF do not restart there: with FBDF this makes the error larger, because
 its first step after a restart has order 1.
+
+Rodas5P shortens a step to end at a stop, and by default goes on with the step size from before that. With
+`resume_dt_after_tstop = false` it continues from the short step, which takes more steps.
 """
 function simulate(model::SpringModel, prob = build_problem(model); wind = nothing, wind_interval = 0.02,
                   options...)
     changes = wind === nothing ? Float64[] : wind_times(model.duration, wind_interval)
-    options = (; model.solver_options..., options...)
+    solver = build_solver(model.solver)
+    options = (; resume_dt_after_tstop = solver isa Rodas5P, model.solver_options..., options...)
     if !isempty(changes)
         model.drag === nothing && error("$(model.name): wind needs springs with air drag")
         options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))
     end
     set_wind!(prob.p, wind === nothing ? zeros(3) : wind(0.0))  # also resets that of an earlier run
     set_start_rates!(prob)  # they depend on the wind
-    integrator = init(prob, build_solver(model.solver); save_everystep = false,
+    integrator = init(prob, solver; save_everystep = false,
                       saveat = Float64[],  # the same type as sample_times: no new compile
                       options...)
     keep_stored_zeros!(integrator.cache)
