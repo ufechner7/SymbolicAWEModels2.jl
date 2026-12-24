@@ -196,7 +196,14 @@ In the Julia session:
 include("test/runtests.jl")
 ```
 
-The script activates the test environment itself.
+The script activates the test environment itself. It runs each file `test/test_*.jl` in a process of its
+own, several at the same time. The number of processes depends on the number of cores and the free memory.
+To set it, or to select test files, start the tests in a terminal:
+
+```bash
+julia --project test/runtests.jl --jobs=4
+julia --project test/runtests.jl test_wind test_log
+```
 
 ## Scripts
 

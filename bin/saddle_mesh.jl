@@ -5,7 +5,7 @@
 #
 #     julia bin/saddle_mesh.jl 10 20
 #
-# The files for g = 3, 4 and 5 were written by hand, and test/test_saddle_form.jl checks that
+# The files for g = 3, 4 and 5 were written by hand, and test/test_mesh.jl checks that
 # `saddle_mesh` gives the same meshes. It is that of saddle/mesh.jl in mtk-casadi-bench.
 
 const SIDE = 10.0  # side of the square [m]

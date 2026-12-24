@@ -28,6 +28,7 @@ Make this checkout ready to use with the tested package versions:
   - copy each other *.default file, e.g. .JETLSConfig.toml.default, to its name
     without .default if that file does not exist yet
   - resolve, instantiate and precompile the package and the examples
+  - instantiate the test environment
 
 Without parameters the active Julia is used, nothing is asked and nothing outside
 the repository is changed, except that packages and precompiled files are added
@@ -344,6 +345,8 @@ if $install_revise; then
     run_julia -e 'using Pkg; Pkg.UPDATED_REGISTRY_THIS_SESSION[] = true
         Pkg.activate(); Pkg.add("Revise")'
 fi
+# bin/install -i asks whether to precompile the tests too, but they always need their packages
+run_julia --project=test -e 'using Pkg; Pkg.instantiate(; update_registry=false)'
 if $precompile_tests; then
     install_env test
 fi

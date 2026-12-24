@@ -9,15 +9,16 @@ SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of poi
 ```bash
 bin/install                                  # install the versions of Manifest-vX.Y.toml.default
 bin/run_julia                                # interactive session with Revise; menu() opens the examples menu
-julia --project test/runtests.jl             # all tests
-julia --project test/test_gui_settings.jl    # one test file; there is no filter for single testsets
+julia --project test/runtests.jl             # all tests, in parallel; --jobs=N sets the number of processes
+julia --project test/runtests.jl test_wind   # only the test files whose names start with test_wind
+julia --project test/test_gui_settings.jl    # one test file in this process; there is no filter for single testsets
 bin/jetls                                    # static check of src/, needs bin/install_jetls
 bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
 julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
 bin/run_julia examples/saddle_form.jl [file.yaml] [solver] [bench]
 ```
 
-In a session, use `include("test/runtests.jl")`. The scripts in `test/` and `examples/` activate their own environment.
+In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.jl` in a process of its own (ParallelTestRunner.jl), so the files must not depend on each other. A long file limits the speed: put new slow tests into a new file. `test/saddle_setup.jl` has what the tests of the saddle form share. The scripts in `test/` and `examples/` activate their own environment.
 
 ## Dependencies
 
