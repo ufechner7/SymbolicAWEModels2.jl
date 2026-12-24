@@ -15,7 +15,7 @@ function run_hanging_line(data, solver)
     set = Settings("system.yaml")
     set.solver = solver
     definition, transforms = load_authoring(joinpath(data, "hanging_line.yaml"); name = "hanging_line", set)
-    # also from rows made in code, as in examples/saddle_form_api.jl
+    # also from rows made in code, as in examples/saddle_model.jl
     segments = map(definition.segments) do segment
         KiteGeometry.line_segment(segment.name, segment.points, set; segment.rest_length, segment.diameter,
                                   unit_stiffness = 1000.0, model = SegmentSpring(; unit_damping = 1.0))

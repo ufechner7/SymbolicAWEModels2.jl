@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Plot the net of the saddle form at the end of the last simulation in 3D. Reads the newest log in
-# output/, of saddle_form.jl, saddle_form_api.jl, saddle_form_saw.jl or casadi/saddle_form.py, or runs
+# output/, of saddle_form.jl, saddle_form_saw.jl or casadi/saddle_form.py, or runs
 # saddle_form.jl if there is none.
 # The menu runs this script in a new Julia process: GLMakie invalidates compiled code of
 # ModelingToolkit, so in the same session the next simulation would compile for half a minute.

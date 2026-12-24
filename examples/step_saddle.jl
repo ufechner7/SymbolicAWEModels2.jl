@@ -1,9 +1,9 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Step the saddle form with the API of SymbolicAWEModels.jl, for saddle_form_saw.jl and saddle_form_api.jl. The
-# functions work with both packages. They use gust_wind of wind.jl and the global variables `v_wind` and
-# `wind_interval` of the script.
+# Step the saddle form with the API of SymbolicAWEModels.jl, for saddle_form.jl, saddle_form_saw.jl
+# and saddle_errors.jl. The functions work with both packages. They use gust_wind of wind.jl and the
+# global variables `v_wind` and `wind_interval` of the script.
 
 using KiteUtils: Logger, SysState, log!, update_sys_state!
 

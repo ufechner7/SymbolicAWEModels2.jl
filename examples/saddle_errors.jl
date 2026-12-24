@@ -12,6 +12,8 @@
 using SymbolicAWEModels2
 using KiteUtils: Arrow
 include("wind.jl")
+include("saddle_model.jl")
+include("step_saddle.jl")
 
 """The positions of all nodes in a log, a matrix (nodes, 3) for each sample."""
 function log_positions(file, times)
@@ -22,26 +24,23 @@ function log_positions(file, times)
 end
 
 """The positions of all nodes in the reference solution, as those of `log_positions`, and the times."""
-function reference_positions(grid, prestretch, dyneema, tolerance, v_wind, wind_interval)
-    data = joinpath(dirname(@__DIR__), "data", "saddle_form")
-    model = load_model(data; file = joinpath(data, "saddle_gridsize$grid.yaml"), prestretch, dyneema,
-                       solver = "rodas5p_schur", tolerance = min(1e-8, tolerance / 100))
-    times = sample_times(model)
-    wind = v_wind == 0 ? nothing : t -> gust_wind(v_wind, t)
-    sol = simulate(model; saveat = times, wind, wind_interval)
-    string(sol.retcode) == "Success" || error("the reference solution failed: $(sol.retcode)")
-    mesh = model.mesh
-    positions = map(sol.u) do u
-        Float64[f == 0 ? start[c] : u[3 * (f - 1) + c] for (f, start) in zip(mesh.free, mesh.start), c in 1:3]
-    end
-    return positions, times
+function reference_positions(grid, prestretch, dyneema, tolerance)
+    file = joinpath(get_data_path(), "saddle_gridsize$grid.yaml")
+    sam, n_steps = build_saddle(file; prestretch, dyneema, solver = "rodas5p_schur",
+                                tolerance = min(1e-8, tolerance / 100))
+    nodes = eachindex(sam.definition.points)
+    positions() = stack(i -> run_value(sam, :points, i, :pos_w), nodes; dims = 1)
+    samples = [positions()]
+    fly!(sam, n_steps, () -> push!(samples, positions()))  # an error if the solver fails
+    return samples, (0:n_steps) ./ sam.set.sample_freq
 end
 
 """The largest distance [m] of a node between two lists of positions."""
 largest_error(a, b) = maximum(maximum(sqrt.(sum(abs2, x - y; dims = 2))) for (x, y) in zip(a, b))
 
-reference, times = reference_positions(ARGS[1], parse(Bool, ARGS[2]), parse(Bool, ARGS[3]),
-                                       parse.(Float64, ARGS[4:6])...)
+set_data_path(joinpath(dirname(@__DIR__), "data", "saddle_form"))
+v_wind, wind_interval = parse.(Float64, ARGS[5:6])
+reference, times = reference_positions(ARGS[1], parse(Bool, ARGS[2]), parse(Bool, ARGS[3]), parse(Float64, ARGS[4]))
 for file in ARGS[7:end]
     println(round(largest_error(log_positions(file, times), reference); sigdigits = 2))
 end

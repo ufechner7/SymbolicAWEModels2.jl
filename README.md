@@ -69,7 +69,8 @@ They solve the linear systems with KLU on the whole matrix. With `_schur` append
 `dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
 prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
-The same as a script, with timing:
+The same simulation as a script, with timing. It uses the API of SymbolicAWEModels.jl, described below, instead of
+`load_model` and `simulate`:
 
 ```bash
 ./bin/run_julia examples/saddle_form.jl
@@ -134,14 +135,14 @@ solvers stop at each change and at each sample, every 0.05 s. In your own code, 
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
-`output/saddle_form.arrow`, `output/saddle_form_api.arrow` for `sim_saddle_api_clean`,
+`output/saddle_form.arrow`,
 `output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
 `output/saddle_form_casadi.arrow` for `sim_casadi` and
 `sim_casadi_clean`. Read it with `load_log` of KiteUtils.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
-The entry `sim_saddle_api_clean` does the same with the API of SymbolicAWEModels.jl: it builds the net from points
-and segments, and simulates it with `init!` and `next_step!`, see `examples/saddle_form_api.jl`.
+`sim_saddle` and `sim_saddle_clean` build the net from points and segments, and simulate it with `init!` and `next_step!`, see
+`examples/saddle_form.jl` and `examples/saddle_model.jl`.
 The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
 SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
 `SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
