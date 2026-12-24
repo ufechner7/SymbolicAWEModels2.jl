@@ -4,23 +4,28 @@
 # The right-hand side of the model, and its System in ModelingToolkit (MTK).
 #
 # MTK gets two array equations, D(position) ~ velocity and D(velocity) ~ kernel(position,
-# velocity, wind), with position and velocity 3 × nfree matrices of the free nodes, and the wind
-# velocity a parameter, which `simulate` can change between the steps. `kernel` is a callable
+# velocity, wind, gravity), with position and velocity 3 × nfree matrices of the free nodes. The wind
+# velocity and gravity are parameters, which can be changed between the steps. `kernel` is a callable
 # struct that holds the mesh and walks its springs once; MTK does not see inside it.
 
 """The accelerations of the free nodes as a function of their positions and velocities and of the
-wind [m/s], with the mesh, the inverse masses [1/kg] and world-frame damping [Ns/m] of the free nodes, gravity [m/s²]
-and the air drag of the springs."""
-struct SpringKernel{Drag}
+wind [m/s], with the mesh, the inverse masses [1/kg] and world-frame damping [Ns/m] of the free nodes, gravity [m/s²],
+the air drag of the springs and that of the nodes themselves (`nothing`: none). `gravity` is
+that at the start: pass another one as the last argument.
+
+Do not change a kernel after `build_problem`: models with equal kernels can share the generated function, and so
+one of the kernels."""
+struct SpringKernel{Drag, NodeDrag <: Union{Nothing, PointDrag}}
     mesh::SpringMesh
     inv_mass::Vector{Float64}
     damping::Vector{Float64}
     gravity::Float64
     drag::Drag
+    point_drag::NodeDrag
 end
 
 SpringKernel(model::SpringModel) =
-    SpringKernel(model.mesh, 1 ./ model.masses, model.damping, model.gravity, model.drag)
+    SpringKernel(model.mesh, 1 ./ model.masses, model.damping, model.gravity, model.drag, nothing)
 
 """The stiffness [N/m], damping [Ns/m] and rest length [m] of spring `s`, for `spring_forces`."""
 Base.@propagate_inbounds spring_constants(m::SpringMesh, s) = (m.stiffness[s], m.damping[s], m.rest[s])
@@ -50,12 +55,42 @@ end
 same at all heights."""
 @inline function drag_force(drag::SpringDrag, pos_a, pos_b, vel_a, vel_b, wind, len, unit)
     height = positive_part((pos_a[3] + pos_b[3]) * 0.5)
-    rho = drag.rho0 * exp((height + drag.height_gnd) * (-1 / 8550.0))
+    rho = calc_rho(drag, height)
     apparent = map3((w, a, b) -> w - (a + b) * 0.5, wind, vel_a, vel_b)
     along = dot3(apparent, unit)
     normal = map3((a, e) -> a - along * e, apparent, unit)
     speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
     return scaled(normal, 0.5 * drag.cd * drag.diameter * rho * speed * len)
+end
+
+"""
+    calc_rho(air, height)
+
+The air density [kg/m³] at `height` [m] above the ground, from the density at the ground `air.rho0`
+[kg/m³] and the height of the ground `air.height_gnd` [m].
+"""
+@inline calc_rho(air, height) = air.rho0 * exp((height + air.height_gnd) * (-1 / 8550.0))
+
+"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in the `wind` [m/s]. Below
+the ground, the air density is that at the ground."""
+@inline function point_drag_force(drag::PointDrag, f, pos, vel, wind)
+    rho = calc_rho(drag, positive_part(pos[3]))
+    apparent = map3(-, wind, vel)
+    speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
+    return scaled(apparent, 0.5 * drag.cd_area[f] * rho * speed)
+end
+
+"""Add the air drag of the free nodes themselves to the `forces` [N] (3 × nfree)."""
+add_point_drag!(_forces, ::Nothing, _position, _velocity, _wind) = nothing
+function add_point_drag!(forces, drag::PointDrag, position, velocity, wind)
+    @inbounds for f in axes(forces, 2)
+        pos, vel = map(x -> SVector(x[1, f], x[2, f], x[3, f]), (position, velocity))
+        force = point_drag_force(drag, f, pos, vel, wind)
+        for c in 1:3
+            forces[c, f] += force[c]
+        end
+    end
+    return nothing
 end
 
 # operations on vectors of three numbers that are always inlined
@@ -80,7 +115,11 @@ Base.@propagate_inbounds function spring_inputs(position, velocity, m, (a, b))
             node_value(velocity, m, a, zero3); node_value(velocity, m, b, zero3)]
 end
 
-function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector)
+(k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector) =
+    k(position, velocity, wind, k.gravity)
+
+function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector,
+                           gravity::Real)
     m = k.mesh
     wind = SVector{3}(wind)
     # the forces, turned into accelerations at the end
@@ -99,11 +138,12 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, w
             end
         end
     end
+    add_point_drag!(result, k.point_drag, position, velocity, wind)
     @inbounds for f in axes(result, 2)
         for c in 1:3
             result[c, f] *= k.inv_mass[f]
         end
-        result[3, f] -= k.gravity
+        result[3, f] -= gravity
     end
     return result
 end
@@ -114,26 +154,34 @@ matrix_size(x) = size(x)::NTuple{2, Int}
 matrix_size(::Unknown) = throw(ArgumentError("the size of the matrix must be known"))
 
 @register_array_symbolic (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix,
-                                           wind::AbstractVector) begin
+                                           wind::AbstractVector, gravity::Real) begin
     size = matrix_size(position)
     eltype = promote_type(eltype(position), eltype(velocity))
     ndims = 2
 end
 
 """The System of two array equations of `kernel`. Its unknowns must be the positions of the free
-nodes, three each, then their velocities: the Jacobian and `final_position` rely on it. Its only
-parameter is the `wind`, see [`wind_values`](@ref)."""
+nodes, three each, then their velocities: the Jacobian and `final_position` rely on it. Its
+parameters are the `wind` and `gravity`, see [`wind_values`](@ref) and [`set_gravity!`](@ref)."""
 function spring_system(kernel, nfree)
     @variables position(t)[1:3, 1:nfree] velocity(t)[1:3, 1:nfree]
-    @parameters wind[1:3] = zeros(3)
-    eqs = [D(position) ~ velocity, D(velocity) ~ kernel(position, velocity, wind)]
-    @named spring_model = System(eqs, t, [position, velocity], [wind])
+    @parameters wind[1:3] = zeros(3) gravity = kernel.gravity
+    eqs = [D(position) ~ velocity, D(velocity) ~ kernel(position, velocity, wind, gravity)]
+    @named spring_model = System(eqs, t, [position, velocity], [wind, gravity])
     sys = complete(spring_model)
     expected = [vec(collect(position)); vec(collect(velocity))]
     all(variable_index(sys, v) == i for (i, v) in enumerate(expected)) ||
         error("the unknowns of MTK are not the positions, then the velocities, in order")
+    p = ModelingToolkit.MTKParameters(sys, [wind => [1.0, 2.0, 3.0], gravity => 4.0])
+    p.tunable == 1:4 || error("the parameters of MTK are not the wind, then gravity")
     return sys
 end
 
 """The wind [m/s] in the parameters `p` of the problem, three numbers that can be changed."""
-wind_values(p::ModelingToolkit.MTKParameters) = p.tunable
+wind_values(p::ModelingToolkit.MTKParameters) = view(p.tunable, 1:3)
+
+"""Gravity [m/s²] in the parameters `p` of a problem or an integrator."""
+gravity_value(p::ModelingToolkit.MTKParameters) = p.tunable[4]
+
+"""Set gravity [m/s²] in the parameters `p` of a problem or an integrator."""
+set_gravity!(p::ModelingToolkit.MTKParameters, gravity) = (p.tunable[4] = gravity; nothing)

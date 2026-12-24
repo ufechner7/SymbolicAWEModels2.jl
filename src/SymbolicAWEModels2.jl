@@ -14,7 +14,8 @@ module SymbolicAWEModels2
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays, YAML
 using SIMD: SIMD
-using KiteUtils: KiteUtils, save_log
+using KiteGeometry: KiteGeometry, SystemDefinition, load_authoring
+using KiteUtils: KiteUtils, Settings, get_data_path, init!, next_step!, save_log, set_data_path
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqBDF: DNordsieckBDF, FBDF
 using OrdinaryDiffEqCore: PIController
@@ -28,6 +29,10 @@ using Symbolics.SymbolicUtils: Unknown
 export SpringMesh, SpringDrag, SpringModel, SchurKLU, SchurLU
 export load_model, build_problem, simulate, final_position, displacement, report
 export sample_times, save_log
+# the API of SymbolicAWEModels.jl
+export SymbolicAWEModel, SystemDefinition, KiteGeometry, load_authoring, init!, next_step!, run_value
+export Settings, get_data_path, set_data_path
+export PointModel, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
 include("read_yaml.jl")
@@ -38,6 +43,10 @@ include("schur_klu.jl")
 include("schur_lu.jl")
 include("simulate.jl")
 include("log.jl")
+include("point_model.jl")
+include("awe_model.jl")
 include("precompile_workload.jl")
+
+__init__() = register_definition_models()
 
 end # module SymbolicAWEModels2

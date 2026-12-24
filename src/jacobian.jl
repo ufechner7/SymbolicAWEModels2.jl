@@ -19,6 +19,7 @@ struct SpringJacobian{K <: SpringKernel}
     blocks::Vector{NTuple{LANES, Int}}
     places::Array{Int, 3}
     factors::Array{Float64, 3}
+    point_places::Array{Int, 3}   # of the drag of each free node itself: [force, input, node]
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -50,9 +51,12 @@ function SpringJacobian(kernel::SpringKernel)
         factors[lane, e, block] = inv_mass(entry[1])
     end
     damping_rate = repeat(kernel.damping .* kernel.inv_mass; inner = 3)
+    # the inputs are the position of the node, then its velocity
+    point_places = [place(3nfree + 3f - 3 + r, (j > 3 ? 3nfree - 3 : 0) + 3f - 3 + j)
+                    for r in 1:3, j in 1:6, f in 1:nfree]
     return SpringJacobian(kernel, pattern, place.(positions, velocities),
                           place.(velocities, velocities), damping_rate, blocks,
-                          places, factors)
+                          places, factors, point_places)
 end
 
 function (jac::SpringJacobian)(J, u, p, _t)
@@ -78,6 +82,22 @@ function (jac::SpringJacobian)(J, u, p, _t)
             for l in 1:LANES
                 values[jac.places[l, e, b]] += rates[l]
             end
+        end
+    end
+    add_point_drag_derivatives!(values, jac, k.point_drag, position, velocity, wind)
+    return nothing
+end
+
+"""Add the derivatives of the air drag of the free nodes themselves to the stored entries `values`."""
+add_point_drag_derivatives!(_values, _jac, ::Nothing, _position, _velocity, _wind) = nothing
+function add_point_drag_derivatives!(values, jac, drag::PointDrag, position, velocity, wind)
+    @inbounds for f in axes(position, 2)
+        inputs = SVector(position[1, f], position[2, f], position[3, f],
+                         velocity[1, f], velocity[2, f], velocity[3, f])
+        force(x) = point_drag_force(drag, f, SVector(x[1], x[2], x[3]), SVector(x[4], x[5], x[6]), wind)
+        rates = ForwardDiff.jacobian(force, inputs)
+        for j in 1:6, r in 1:3
+            values[jac.point_places[r, j, f]] += jac.kernel.inv_mass[f] * rates[r, j]
         end
     end
     return nothing

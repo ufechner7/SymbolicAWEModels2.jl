@@ -34,6 +34,19 @@ struct SpringDrag
 end
 
 """
+    PointDrag
+
+What the air drag of the free nodes themselves depends on: the air density at the ground `rho0`
+[kg/m³], the height of the ground `height_gnd` [m], and for each free node its drag coefficient times
+its area, `cd_area` [m²].
+"""
+struct PointDrag
+    rho0::Float64
+    height_gnd::Float64
+    cd_area::Vector{Float64}
+end
+
+"""
     SpringModel
 
 A mesh with all that is needed to simulate it: the mass [kg] and the world-frame damping [Ns/m]

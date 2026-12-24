@@ -76,6 +76,18 @@ The same as a script, with timing:
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
+The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points
+without segments, tethers or wings, and for a wind that is the same at all heights:
+
+```julia
+set = Settings("system.yaml")  # in the folder given by set_data_path
+definition, transforms = load_authoring("points.yaml"; set)
+sam = SymbolicAWEModel(set, definition; transforms)
+init!(sam)
+next_step!(sam; dt = 0.05)
+run_value(sam, :points, :test_point, :pos_w)
+```
+
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
 its grid size, whether the springs are pre-stretched, the tolerance and the number of runs, to
 benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net

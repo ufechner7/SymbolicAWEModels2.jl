@@ -8,19 +8,22 @@ The `ODEProblem` of `model`: the right-hand side from ModelingToolkit, the spars
 ForwardDiff, and the free nodes at rest at their start positions, without wind. For the solver
 DNordsieckBDF, which needs an implicit problem, the `DAEProblem` of the same equations.
 """
-function build_problem(model::SpringModel)
-    m = model.mesh
+build_problem(model::SpringModel) = build_problem(SpringKernel(model), model.duration, model.solver)
+
+"""The problem of `kernel` for the solver named `solver`, from 0 to `duration` [s]. The free nodes start
+with the `velocities` [m/s], three numbers for each, by default at rest."""
+function build_problem(kernel::SpringKernel, duration, solver; velocities = nothing)
+    m = kernel.mesh
     nfree = free_count(m)
-    kernel = SpringKernel(model)
     sys = spring_system(kernel, nfree)
     jac = SpringJacobian(kernel)
     generated = ODEFunction{true}(sys)
     tgrad(dT, _u, _p, _t) = (fill!(dT, 0.0); nothing)  # the system is autonomous
     f = ODEFunction{true}(generated.f; jac, tgrad, jac_prototype = jac.pattern,
                           sys = generated.sys, observed = generated.observed)
-    u0 = [reduce(vcat, m.start[m.free .> 0]); zeros(3nfree)]
-    prob = ODEProblem(f, u0, (0.0, model.duration), ModelingToolkit.MTKParameters(sys, []))
-    return startswith(model.solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
+    u0 = [reduce(vcat, m.start[m.free .> 0]); something(velocities, zeros(3nfree))]
+    prob = ODEProblem(f, u0, (0.0, duration), ModelingToolkit.MTKParameters(sys, []))
+    return startswith(solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
 end
 
 """The `DAEProblem` 0 = du - f(u, p, t) of the `ODEProblem` du = f(u, p, t)."""
@@ -84,6 +87,9 @@ step_controller(_solver) = nothing
 step_controller(solver::Rodas5P) =
     PIController(Float64, solver; beta1 = 1 / 5, beta2 = 0.0, qmax = 6)  # beta2 = 0: no PI, but I
 
+"""The options of `init` for the step size that `solver` needs by default."""
+step_options(solver) = (; resume_dt_after_tstop = solver isa Rodas5P, controller = step_controller(solver))
+
 """
     simulate(model, prob = build_problem(model); wind = nothing, wind_interval = 0.02, options...)
 
@@ -106,8 +112,7 @@ function simulate(model::SpringModel, prob = build_problem(model); wind = nothin
                   options...)
     changes = wind === nothing ? Float64[] : wind_times(model.duration, wind_interval)
     solver = build_solver(model.solver)
-    options = (; resume_dt_after_tstop = solver isa Rodas5P, controller = step_controller(solver),
-               model.solver_options..., options...)
+    options = (; step_options(solver)..., model.solver_options..., options...)
     if !isempty(changes)
         model.drag === nothing && error("$(model.name): wind needs springs with air drag")
         options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))
