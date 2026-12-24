@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Bart van de Lint, Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# What a row of the `points` block of a structure file holds beyond the columns of KiteGeometry.jl.
+# What a row of the `points` or `segments` block of a structure file holds beyond the columns of KiteGeometry.jl.
 # The same as in SymbolicAWEModels.jl, so that both read the same files.
 
 const KVec3 = MVector{3, Float64}
@@ -35,10 +35,26 @@ end
 KiteGeometry.model_columns(::Type{PointModel}) = fieldnames(PointModel)
 KiteGeometry.model_references(::Type{PointModel}) = (; wing_idx = :wings)
 
+"""
+    SegmentSpring
+
+The columns of a `segments` row that KiteGeometry.jl does not read itself, each `nothing` where the row leaves it
+unset: the damping force per unit strain rate `unit_damping` [Ns], or this over the `unit_stiffness`,
+`damping_per_stiffness` [s], and the stiffness and the damping of a slack segment divided by those of a taut one,
+`compression_frac` and `compression_damping_frac`.
+"""
+@kwdef mutable struct SegmentSpring <: KiteGeometry.AbstractModel
+    unit_damping::Union{Nothing, Float64} = nothing
+    damping_per_stiffness::Union{Nothing, Float64} = nothing
+    compression_frac::Union{Nothing, Float64} = nothing
+    compression_damping_frac::Union{Nothing, Float64} = nothing
+end
+
 """Register the models of this package, so that `load_authoring` reads their columns. Called by `__init__`."""
 function register_definition_models()
     KiteGeometry.register_model!(:points, "sam_point", PointModel,
                                  ("1/s", "1/s", "m^2", "-", "-", "-", "m", "kg", "-"); default = true)
+    KiteGeometry.register_model!(:segments, "spring", SegmentSpring, ("N*s", "s", "-", "-"); default = true)
     return nothing
 end
 

@@ -166,3 +166,4 @@ end
     init!(resumed; prn = false)
     @test resumed.integrator.u == u
 end
+nothing

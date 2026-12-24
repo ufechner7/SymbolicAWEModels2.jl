@@ -18,3 +18,4 @@ using ParallelTestRunner, SymbolicAWEModels2
 # find_tests also finds helper files, such as saddle_setup.jl
 testsuite = filter(test -> startswith(test.first, "test_"), find_tests(@__DIR__))
 runtests(SymbolicAWEModels2, ARGS; testsuite)
+nothing

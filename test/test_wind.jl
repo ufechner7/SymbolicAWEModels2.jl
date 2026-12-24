@@ -27,3 +27,4 @@ include("saddle_setup.jl")
     @test_throws "three components" simulate(model, prob; wind = _ -> [1.0, 2.0])
     @test_throws "wind_interval" simulate(model, prob; wind = gust, wind_interval = 0)
 end
+nothing

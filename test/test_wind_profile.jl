@@ -113,3 +113,4 @@ end
     set.z0 = 0.0
     @test_throws "needs a z0" init!(sam; prn = false)
 end
+nothing

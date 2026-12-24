@@ -65,6 +65,23 @@ struct PointDrag
 end
 
 """
+    SegmentLaw
+
+What the forces of the segments of a [`SymbolicAWEModel`](@ref) depend on besides the numbers in the mesh. For all
+of them: the air density at the ground `rho0` [kg/m³], the height of the ground `height_gnd` [m] and the wind
+`profile`. For each: the stiffness and the damping of a slack segment divided by those of a taut one,
+`compression` and `compression_damping`, and the drag coefficient times the diameter, `drag_width` [m].
+"""
+struct SegmentLaw
+    rho0::Float64
+    height_gnd::Float64
+    profile::WindProfile
+    compression::Vector{Float64}
+    compression_damping::Vector{Float64}
+    drag_width::Vector{Float64}
+end
+
+"""
     SpringModel
 
 A mesh with all that is needed to simulate it: the mass [kg] and the world-frame damping [Ns/m]

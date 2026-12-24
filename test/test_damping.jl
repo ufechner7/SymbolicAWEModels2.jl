@@ -36,3 +36,4 @@ end
     foreach(_ -> next_step!(sam; dt = 0.1), 1:10)
     @test run_value(sam, :points, :test_point, :vel_w) ≈ [1, 2, 3] .* exp.(-rates) rtol = 1e-6
 end
+nothing

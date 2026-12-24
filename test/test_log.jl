@@ -20,3 +20,4 @@ include("saddle_setup.jl")
     @test log.metadata["fixed"] == join(findall(==(0), model.mesh.free), " ")
     @test length(split(log.metadata["springs"], ";")) == length(model.mesh.springs)
 end
+nothing

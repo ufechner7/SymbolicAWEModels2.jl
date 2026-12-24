@@ -34,7 +34,7 @@ export sample_times, save_log
 export SymbolicAWEModel, SystemDefinition, KiteGeometry, load_authoring, init!, next_step!, run_value
 export set_run_value!, SysState, Logger, log!, update_sys_state!, load_log
 export Settings, get_data_path, set_data_path
-export PointModel, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
+export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
 include("read_yaml.jl")

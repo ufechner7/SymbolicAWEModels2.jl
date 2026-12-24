@@ -6,7 +6,10 @@
 
 """The wind speed [m/s] at the height `z` [m], for the coefficients (c, a, u, zc, s): the power law c zᵃ,
 plus a jet of the speed u [m/s] at the height zc [m] with the width s [m]."""
-@inline jet_speed((c, a, u, zc, s), z) = c * z^a + u * exp(-(z - zc)^2 / (2 * s^2))
+@inline function jet_speed((c, a, u, zc, s), z)
+    offset = (z - zc) / s
+    return c * exp(a * log(z)) + u * exp(-0.5 * offset * offset)  # without powers, for `Lanes`
+end
 
 """What is wrong with measured `speeds` [m/s] at `heights` [m] for `fit_jet`, or `nothing`."""
 function jet_data_problem(heights, speeds)

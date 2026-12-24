@@ -16,7 +16,7 @@ struct SpringJacobian{K <: SpringKernel}
     # over the mass of its row: [lane, entry, block]. An entry of a fixed node has the factor 0 and
     # the place 1, to need no branch. So have the springs that fill up the last block. Where the
     # factor is 0, the derivative is not used: it is NaN for a spring of length zero. The factors have the
-    # masses of the start: a node with springs must not change its mass during a run.
+    # masses of the start, see `scale_to_masses!`.
     blocks::Vector{NTuple{LANES, Int}}
     places::Array{Int, 3}
     factors::Array{Float64, 3}
@@ -69,11 +69,11 @@ function (jac::SpringJacobian)(J, u, p, _t)
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
-    @inbounds for f in 1:nfree, c in 1:3
-        values[jac.diagonal[3 * (f - 1) + c]] = -k.damping[f][c] * k.inv_mass[f]
-    end
+    columns = constant_columns(k)
+    fixed_masses = k.point_drag === nothing
+    fixed_masses && add_node_damping!(values, jac, k)
     @inbounds for (b, springs) in enumerate(jac.blocks)
-        constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), (m.stiffness, m.damping, m.rest))
+        constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), columns)
         ends = map(s -> (@inline spring_inputs(position, velocity, m, m.springs[s])), springs)
         inputs = SVector(ntuple(i -> Lanes(l -> @inbounds ends[l][i]), Val(12)))
         rows = force_derivatives(constants, k.drag, inputs, wind)
@@ -88,7 +88,32 @@ function (jac::SpringJacobian)(J, u, p, _t)
             end
         end
     end
+    if !fixed_masses
+        scale_to_masses!(values, jac, k)
+        add_node_damping!(values, jac, k)
+    end
     add_point_drag_derivatives!(values, jac, k, k.point_drag, position, velocity, wind)
+    return nothing
+end
+
+"""Add the derivatives of the world-frame damping to the stored entries `values`."""
+function add_node_damping!(values, jac, kernel)
+    @inbounds for f in eachindex(kernel.damping), c in 1:3
+        values[jac.diagonal[3 * (f - 1) + c]] -= kernel.damping[f][c] * kernel.inv_mass[f]
+    end
+    return nothing
+end
+
+"""Correct the derivatives of the forces of the springs in `values`, which have the masses of the start, to the
+masses of `kernel`."""
+function scale_to_masses!(values, jac, kernel)
+    kernel.inv_mass == jac.kernel.inv_mass && return nothing
+    first_row = 3length(kernel.inv_mass)  # the velocities follow the positions
+    @inbounds for (i, row) in enumerate(rowvals(jac.pattern))
+        row > first_row || continue
+        f = cld(row - first_row, 3)
+        values[i] *= kernel.inv_mass[f] / jac.kernel.inv_mass[f]
+    end
     return nothing
 end
 

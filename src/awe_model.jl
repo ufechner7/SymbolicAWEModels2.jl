@@ -3,7 +3,7 @@
 
 # The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
 # `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
-# and fixed points. What is not supported is an error, and never ignored silently.
+# and fixed points and the segments between them. What is not supported is an error, and never ignored silently.
 
 """The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
 [`calc_rho`](@ref)."""
@@ -36,8 +36,8 @@ model that is only read. The rates of the `transforms`, which `load_authoring` r
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-So far only points are supported: a `definition` with segments, tethers, winches, wings or bodies is an
-error.
+So far only points and segments are supported: a `definition` with tethers, pulleys, winches, wings or bodies is
+an error.
 """
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
@@ -46,11 +46,14 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
-    const parameters::Dict{Tuple{Int, Symbol}, Any}  # what `set_run_value!` changed since `init!`
+    # what `set_run_value!` changed since `init!`, by collection, index and quantity
+    const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
+    free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
     integrator::Any  # nothing before `init!`
     state_changed::Bool  # by `set_run_value!`: the solver must restart
     wind_profile::Union{Nothing, WindProfile}  # that of the integrator
     profile_settings::Any  # a copy of the settings that it was made from
+    cd_tether::Float64  # the drag coefficient of the segments in the integrator
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -60,49 +63,75 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Tuple{Int, Symbol}, Any}(), nothing, false, nothing, nothing)
+                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), free_indices(definition), nothing, false, nothing,
+                            nothing, NaN)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet."""
 function check_supported(definition)
-    blocks = (:segments, :spanwise_stations, :pulleys, :tethers, :winches, :wings, :canopy_faces, :bodies,
+    blocks = (:spanwise_stations, :pulleys, :tethers, :winches, :wings, :canopy_faces, :bodies,
               :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
-    isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, only points")
+    isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
+                             "only points and segments")
     return nothing
+end
+
+"""The index of each point of `definition` among its free points, 0 for a fixed one."""
+function free_indices(definition)
+    moving = [point_type(point) != STATIC for point in definition.points]
+    return cumsum(moving) .* moving
 end
 
 """The position of point `i` [m] at which [`init!`](@ref) starts it."""
 start_position(sam, i) =
     something(sam.start_positions[i], SVector{3, Float64}(sam.definition.points[i].pos_ENU))
 
-"""The kernel of the points of `sam`, with the values of the definition."""
+"""The kernel of the points and segments of `sam`, with their present parameters."""
 function point_kernel(sam::SymbolicAWEModel)
-    points = sam.definition.points
-    fixed = [point_type(point) == STATIC for point in points]
-    all(fixed) && error("$(sam.definition.metadata.name): there is no free point")
-    free = zeros(Int, length(points))
-    free[.!fixed] .= 1:count(.!fixed)
-    moving = points[.!fixed]
-    foreach(check_free_point, moving)
-    masses = [point.extra_mass for point in moving]
+    (; points, segments) = sam.definition
+    free = free_indices(sam.definition)
+    moving = findall(>(0), free)
+    isempty(moving) && error("$(sam.definition.metadata.name): there is no free point")
+    foreach(k -> check_segment(sam, k), eachindex(segments))
+    masses = total_masses(sam)[moving]
+    foreach((i, mass) -> check_free_point(points[i], mass), moving, masses)
     # per unit mass, and the kernel needs it in Ns/m
-    damping = [per_axis(point.world_frame_damping) for point in moving] .* masses
-    cd_area = [something(point.drag_coeff, 0.0) * something(point.area, 0.0) for point in moving]
+    damping = [point_parameter(sam, i, :world_frame_damping) for i in moving] .* masses
+    cd_area = [point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in moving]
+    profile = WindProfile(sam.set)
     # also without drag, because it can be set during the run
-    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, WindProfile(sam.set), cd_area)
-    mesh = SpringMesh([start_position(sam, i) for i in eachindex(points)], free, Tuple{Int, Int}[],
-                      Float64[], Float64[], Float64[])
-    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, nothing, drag)
+    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile, cd_area)
+    constants = [segment_constants(sam, k) for k in eachindex(segments)]
+    column(n) = Float64[values[n] for values in constants]
+    mesh = SpringMesh([start_position(sam, i) for i in eachindex(points)], free,
+                      Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
+                      column(3), column(1), column(2))
+    law = isempty(segments) ? nothing :
+          SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
+    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
 end
 
-"""An error if the free `point` has no mass, or a property that is not supported yet."""
-function check_free_point(point)
-    something(point.extra_mass, 0.0) > 0 || error("point $(point.name): a free point needs a positive extra_mass")
+"""An error if the free `point` with the total `mass` [kg] has none, or has a property that is not supported yet."""
+function check_free_point(point, mass)
+    mass > 0 || error("point $(point.name): a free point needs a positive extra_mass, or a segment with a density")
     something(point.fix_sphere, false) && error("point $(point.name): fix_sphere is not supported yet")
     something(point.fix_static, false) && error("point $(point.name): fix_static is not supported yet")
     iszero(something(point.apparent_mass, 0.0)) ||
         error("point $(point.name): apparent_mass is not supported yet")
+    return nothing
+end
+
+"""An error if a value of segment `k` is missing or not possible."""
+function check_segment(sam, k)
+    name = sam.definition.segments[k].name
+    for quantity in SEGMENT_PARAMETERS
+        problem = segment_problem(quantity, segment_parameter(sam, k, quantity))
+        problem === nothing || error("segment $name: $quantity must be $problem")
+    end
+    allunique(segment_points(sam, k)) || error("segment $name: its ends are the same point")
+    iszero(segment_parameter(sam, k, :unit_damping)) &&
+        @warn "segment $name: there is no damping" maxlog = 1 _id = Symbol(name)
     return nothing
 end
 
@@ -129,7 +158,7 @@ const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer
     init!(sam::SymbolicAWEModel; prn = true)
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
-anew, also after changing a point in `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
+anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
 positions and velocities, as the start of these points, and drops the others. The solver is `sam.set.solver`,
 in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
 """
@@ -137,28 +166,32 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
     prn && @info "Initializing $name model..."
-    kernel, solver_name = point_kernel(sam), lowercase(set.solver)
+    solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
+    # from here on, the values are those of the definition again
+    sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
+    empty!(sam.parameters)
+    kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)
-    sam.integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
-                          save_everystep = false)
-    keep_stored_zeros!(sam.integrator.cache)
-    empty!(sam.parameters)
-    sam.state_changed = false
+    integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
+                      save_everystep = false)
+    keep_stored_zeros!(integrator.cache)
     sam.wind_profile = WindProfile(set)
     sam.profile_settings = deepcopy(profile_settings(set))
-    return sam.integrator
+    sam.cd_tether = set.cd_tether
+    sam.integrator = integrator
+    return integrator
 end
 
 """
     next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
-Simulate the next `dt` seconds. A change of the wind or of `g_earth` in `sam.set` acts from this step on. A
-change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and `speeds`) is
-an error: it needs a new `init!`.
+Simulate the next `dt` seconds. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
+step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
+`speeds`) is an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
 """
 function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
@@ -167,9 +200,14 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_fre
     profile_settings(sam.set) == sam.profile_settings ||
         error("next_step!: the wind profile has changed, call init! again")
     wind = reference_wind(sam.set)
-    if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth
+    if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
+       sam.cd_tether != sam.set.cd_tether
         set_wind!(integrator.p, wind)
         set_gravity!(integrator.p, sam.set.g_earth)
+        if sam.cd_tether != sam.set.cd_tether
+            sam.cd_tether = sam.set.cd_tether
+            foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments))
+        end
         # as in `simulate`: the multistep methods must not restart
         derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     end
