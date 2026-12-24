@@ -35,3 +35,22 @@ using LinearSolve: ReturnCode
     @test solve(LinearProblem(W, b), SchurLU()).retcode == ReturnCode.Singular
     @test_throws "SchurLU" solve(LinearProblem(sparse(1.0I, 2n, 2n), b), SchurLU())
 end
+
+# Its force is not defined, but acts on no free node
+@testset "Jacobian, spring between fixed nodes at the same place, bench = $bench" for bench in (false, true)
+    model = load_model(data; bench)
+    mesh = model.mesh
+    a, b = findall(==(0), mesh.free)[1:2]
+    mesh.start[b] = mesh.start[a]
+    prob = build_problem(model)
+    J = similar(prob.f.jac_prototype)
+    prob.f.jac(J, prob.u0, prob.p, 0.0)
+    expected = copy(J)
+    push!(mesh.springs, (a, b))
+    foreach(values -> push!(values, values[1]), (mesh.rest, mesh.stiffness, mesh.damping))
+    prob = build_problem(model)
+    prob.f.jac(J, prob.u0, prob.p, 0.0)
+    @test all(isfinite, prob.f(prob.u0, prob.p, 0.0))
+    @test all(isfinite, nonzeros(J))
+    @test J == expected
+end
