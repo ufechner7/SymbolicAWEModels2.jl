@@ -28,6 +28,28 @@ end
 profile_settings(set) = (set.profile_law, set.h_ref, set.alpha, set.z0,
                          set.profile_law == 6 ? (set.heights, set.speeds) : nothing)
 
+"""The loads on the points of a [`SymbolicAWEModel`](@ref), and what they depend on. [`point_loads!`](@ref) writes
+the state and the loads into the same vectors each time, so that [`update_sys_state!`](@ref) allocates nothing."""
+mutable struct PointLoads
+    # what stays the same until a parameter changes
+    const ends::Vector{Tuple{Int, Int}}            # the points of each segment
+    const constants::Vector{NTuple{6, Float64}}    # of each segment, see `constant_columns`
+    const masses::Vector{Float64}                  # of all points [kg], with those of the segments
+    const starts::Vector{SVector{3, Float64}}      # of all points [m]: the fixed ones stay there
+    const own_drag::PointDrag                      # of all points, also the fixed ones
+    const law::SegmentLaw                          # without the values of the segments, which are in `constants`
+    # the state
+    time::Float64                                  # [s]
+    gravity::Float64                               # [m/s²]
+    wind::SVector{3, Float64}                      # see `reference_wind`
+    const positions::Vector{SVector{3, Float64}}   # [m]
+    const velocities::Vector{SVector{3, Float64}}  # [m/s]
+    # the results [N]
+    const drags::Vector{SVector{3, Float64}}
+    const forces::Vector{SVector{3, Float64}}
+    const tensions::Vector{Float64}
+end
+
 """
     SymbolicAWEModel(set, definition::SystemDefinition; transforms = [])
 
@@ -54,6 +76,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     wind_profile::Union{Nothing, WindProfile}  # that of the integrator
     profile_settings::Any  # a copy of the settings that it was made from
     cd_tether::Float64  # the drag coefficient of the segments in the integrator
+    loads::Union{Nothing, PointLoads}  # of the integrator; nothing: to be collected again
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -64,7 +87,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
                             Dict{Tuple{Symbol, Int, Symbol}, Any}(), free_indices(definition), nothing, false, nothing,
-                            nothing, NaN)
+                            nothing, NaN, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet."""
@@ -171,6 +194,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     # from here on, the values are those of the definition again
     sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
     empty!(sam.parameters)
+    sam.loads = nothing
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
@@ -206,6 +230,7 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_fre
         set_gravity!(integrator.p, sam.set.g_earth)
         if sam.cd_tether != sam.set.cd_tether
             sam.cd_tether = sam.set.cd_tether
+            sam.loads = nothing
             foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments))
         end
         # as in `simulate`: the multistep methods must not restart

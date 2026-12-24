@@ -39,26 +39,25 @@ end
 Write the present state of `sam` into `state`: the time, the wind of the settings, and of each point, also of the
 fixed ones, the position, multiplied by `zoom`, the velocity, the air drag, the net force without the damping,
 and the wind, and the tension of each segment. The air drag of a point has half of that of each of its segments.
+During a run, it allocates nothing, but for the first call and the first one after a change of a parameter.
 """
 function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
-    n = length(sam.definition.points)
-    length(state.X) == n || error("the SysState has $(length(state.X)) positions, but the model $n points")
     sam.set === nothing && error("update_sys_state!: $(sam.definition.metadata.name) has no settings")
-    segments = eachindex(sam.definition.segments)
-    length(state.spring_force) == length(segments) ||
-        error("the SysState has $(length(state.spring_force)) segments, but the model $(length(segments))")
-    state.time = sam.integrator === nothing ? 0.0 : sam.integrator.t
-    state.v_wind_gnd .= sam.set.wind_vec
-    drags, forces = point_loads(sam)
-    for i in 1:n
-        state.X[i], state.Y[i], state.Z[i] = point_state(sam, i) .* zoom
-        state.VX[i], state.VY[i], state.VZ[i] = point_state(sam, i; velocity = true)
+    loads = point_loads!(sam)
+    (; positions, velocities, drags, forces, tensions, wind) = loads
+    length(state.X) == length(positions) ||
+        error("the SysState has $(length(state.X)) positions, but the model $(length(positions)) points")
+    length(state.spring_force) == length(tensions) ||
+        error("the SysState has $(length(state.spring_force)) segments, but the model $(length(tensions))")
+    copyto!(state.v_wind_gnd, sam.set.wind_vec)  # not .=, which allocates here
+    state.time = loads.time
+    for i in eachindex(positions)
+        state.X[i], state.Y[i], state.Z[i] = positions[i] .* zoom
+        state.VX[i], state.VY[i], state.VZ[i] = velocities[i]
         state.drag_force_x[i], state.drag_force_y[i], state.drag_force_z[i] = drags[i]
         state.force_x[i], state.force_y[i], state.force_z[i] = forces[i]
-        state.wind_x[i], state.wind_y[i], state.wind_z[i] = point_wind(sam, i)
+        state.wind_x[i], state.wind_y[i], state.wind_z[i] = wind_at(loads.own_drag.profile, positions[i][3], wind)
     end
-    for k in segments
-        state.spring_force[k] = segment_tension(sam, k)
-    end
+    copyto!(state.spring_force, tensions)
     return nothing
 end

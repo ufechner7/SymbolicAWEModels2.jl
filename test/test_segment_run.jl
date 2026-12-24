@@ -95,6 +95,31 @@ end
     @test [state.force_x[1], state.force_y[1], state.force_z[1]] == value(:left, :force)
 end
 
+@testset "the SysState follows the run without allocations, $solver" for solver in ("fbdf", "rodas5p", "dnordsieckbdf")
+    allocated(state, sam) = @allocated update_sys_state!(state, sam)
+    sam = small_net(; solver, law = 3)
+    init!(sam; prn = false)
+    state = SysState(sam; precision = Float64)
+    changes = (() -> nothing, () -> set_run_value!(sam, :segments, :b_c, :unit_stiffness, 5000.0),
+               () -> set_run_value!(sam, :points, :b, :drag_coeff, 2.0), () -> sam.set.cd_tether = 2.0)
+    for change! in changes
+        change!()
+        next_step!(sam; dt = 0.02)
+        update_sys_state!(state, sam)  # it collects the changed parameters
+        next_step!(sam; dt = 0.02)
+        bytes = allocated(state, sam)
+        bytes = allocated(state, sam)  # the first call can compile
+        Base.JLOptions().code_coverage == 0 && @test bytes == 0
+        @test state.time ≈ sam.integrator.t
+        @test state.spring_force ≈ [run_value(sam, :segments, k, :force) for k in 1:6]
+        # without damping of point b, its force is its mass times its acceleration
+        mass, rates = run_value(sam, :points, :b, :total_mass), similar(sam.integrator.u)
+        sam.integrator.sol.prob isa SymbolicAWEModels2.SciMLBase.ODEProblem || continue
+        sam.integrator.f(rates, sam.integrator.u, sam.integrator.p, 0.0)
+        @test [state.force_x[3], state.force_y[3], state.force_z[3]] ≈ mass .* rates[end÷2+4:end÷2+6]
+    end
+end
+
 @testset "a mass on a segment, $solver" for solver in
         ("fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur")
     # `c` hangs on `b`; at rest, the forces must be in balance

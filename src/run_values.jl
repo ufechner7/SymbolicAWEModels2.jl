@@ -31,13 +31,6 @@ function point_wind(sam, i)
     return wind_at(profile, point_state(sam, i)[3], wind)
 end
 
-"""The air drag [N] of point `i` itself, without that of its segments."""
-function own_drag(sam, i, (wind, profile))
-    cd_area = point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area)
-    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile, [cd_area])
-    return point_drag_force(drag, cd_area, point_state(sam, i), point_state(sam, i; velocity = true), wind)
-end
-
 """The numbers of the two points of segment `k`."""
 segment_points(sam, k) = Int.(sam.definition.segments[k].points)
 
@@ -52,36 +45,85 @@ end
 function segment_tension(sam, k)
     delta, speed = segment_state(sam, k)
     len = norm(delta)
-    return spring_tension(segment_constants(sam, k), len, dot(speed, delta) / len)
+    # in the same order as in `sum_loads!`, so that both round the same
+    return spring_tension(segment_constants(sam, k), len, dot(speed, delta / len))
+end
+
+"""The [`PointLoads`](@ref) of `sam`, for [`point_loads!`](@ref) to fill in. During a run, they are kept until a
+parameter changes, because it takes much longer to collect the parameters than to calculate the loads."""
+function collect_loads(sam)
+    sam.loads === nothing || return sam.loads
+    points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
+    wind, profile = run_wind(sam)
+    (; rho0, height_gnd) = sam.am
+    cd_areas = Float64[point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in points]
+    vectors() = zeros(SVector{3, Float64}, length(points))
+    loads = PointLoads([segment_points(sam, k) for k in segments], [segment_constants(sam, k) for k in segments],
+                       total_masses(sam), [start_position(sam, i) for i in points],
+                       PointDrag(rho0, height_gnd, profile, cd_areas),
+                       SegmentLaw(rho0, height_gnd, profile, Float64[], Float64[], Float64[]),
+                       0.0, sam.set.g_earth, wind, vectors(), vectors(), vectors(), vectors(), zeros(length(segments)))
+    # before `init!`, the definition and the settings can still change
+    sam.integrator === nothing || (sam.loads = loads)
+    return loads
+end
+
+"""Write the present state of `sam` into `loads`."""
+function read_state!(loads, sam)
+    sam.integrator === nothing || return read_integrator!(loads, sam.free, sam.integrator)
+    loads.positions .= loads.starts
+    loads.velocities .= (point_state(sam, i; velocity = true) for i in eachindex(loads.starts))
+    return nothing
+end
+
+# A function of its own, because the type of the integrator is not known before: here it is, so that nothing is
+# allocated. It must not return a number, which would be.
+function read_integrator!(loads, free, integrator)
+    state, half = integrator.u, length(integrator.u) ÷ 2
+    loads.time = integrator.t
+    loads.gravity = gravity_value(integrator.p)
+    loads.wind = SVector{3, Float64}(wind_values(integrator.p))
+    node(f, offset) = SVector(state[offset + 3 * f - 2], state[offset + 3 * f - 1], state[offset + 3 * f])
+    for (i, f) in enumerate(free)
+        loads.positions[i] = f == 0 ? loads.starts[i] : node(f, 0)
+        loads.velocities[i] = f == 0 ? zero(SVector{3, Float64}) : node(f, half)
+    end
+    return nothing
 end
 
 """The forces on all points [N], also on the fixed ones: the air drag, with half of that of each segment, and the
 net force of it, the segments and the weight. The damping of the points is not a force here, as in
-SymbolicAWEModels.jl."""
-function point_loads(sam)
-    wind, profile = run_wind(sam)
-    points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
-    drags = [own_drag(sam, i, (wind, profile)) for i in points]
-    pulls = zeros(SVector{3, Float64}, length(points))
-    law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, Float64[], Float64[], Float64[])
-    for k in segments
-        a, b = segment_points(sam, k)
-        constants = segment_constants(sam, k)
-        positions = point_state(sam, a), point_state(sam, b)
-        velocities = point_state(sam, a; velocity = true), point_state(sam, b; velocity = true)
-        delta = positions[2] - positions[1]
+SymbolicAWEModels.jl. Also the tension of all segments [N]. During a run, the next call overwrites the result."""
+function point_loads!(sam)
+    loads = collect_loads(sam)
+    read_state!(loads, sam)
+    sum_loads!(loads)
+    return loads
+end
+
+"""Calculate the forces and tensions in `loads` from the state there."""
+function sum_loads!(loads)
+    (; own_drag, law, wind, gravity, positions, velocities, drags, forces, tensions) = loads
+    for i in eachindex(positions)
+        drags[i] = point_drag_force(own_drag, own_drag.cd_area[i], positions[i], velocities[i], wind)
+        forces[i] = SVector(0.0, 0.0, -gravity * loads.masses[i])
+    end
+    for (k, (a, b)) in enumerate(loads.ends)
+        constants = loads.constants[k]
+        delta = positions[b] - positions[a]
         len = norm(delta)
         unit = delta / len
-        half_drag = drag_force(law, constants, positions..., velocities..., wind, len, unit) / 2
-        pull = spring_tension(constants, len, dot(velocities[2] - velocities[1], unit)) * unit
+        half_drag = drag_force(law, constants, positions[a], positions[b], velocities[a], velocities[b], wind, len,
+                               unit) / 2
+        tensions[k] = spring_tension(constants, len, dot(velocities[b] - velocities[a], unit))
+        pull = tensions[k] * unit
         drags[a] += half_drag
         drags[b] += half_drag
-        pulls[a] += pull
-        pulls[b] -= pull
+        forces[a] += pull
+        forces[b] -= pull
     end
-    gravity = sam.integrator === nothing ? sam.set.g_earth : gravity_value(sam.integrator.p)
-    weights = [SVector(0.0, 0.0, -gravity * mass) for mass in total_masses(sam)]
-    return (; drag = drags, force = drags .+ pulls .+ weights)
+    forces .+= drags
+    return nothing
 end
 
 """The mass of half of segment `k` [kg], which each of its points carries."""
@@ -174,8 +216,8 @@ const QUANTITIES = (
     points = (;
         pos_w = (sam, i) -> point_state(sam, i),
         vel_w = (sam, i) -> point_state(sam, i; velocity = true),
-        drag_force = (sam, i) -> point_loads(sam).drag[i],
-        force = (sam, i) -> point_loads(sam).force[i],
+        drag_force = (sam, i) -> point_loads!(sam).drags[i],
+        force = (sam, i) -> point_loads!(sam).forces[i],
         wind_vec = point_wind,
         total_mass = point_mass,
         body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
@@ -273,6 +315,7 @@ function set_parameter!(sam, collection, i, quantity, value)
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)
     sam.parameters[key] = number
+    sam.loads = nothing
     points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) : segment_points(sam, i))
     if !all(p -> point_mass(sam, p) > 0, points)
         previous === nothing ? delete!(sam.parameters, key) : (sam.parameters[key] = previous)
