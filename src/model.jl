@@ -34,15 +34,31 @@ struct SpringDrag
 end
 
 """
+    WindProfile
+
+How the wind speed depends on the height, see [`wind_factor`](@ref): the number of the `law`, the height
+`h_ref` [m] at which the wind is that of the settings, the exponent `alpha` and the surface roughness
+`z0` [m]. The laws are those of AtmosphericModels.jl: 0 constant, 1 exponential, 2 logarithmic,
+3 a combination of both.
+"""
+struct WindProfile
+    law::Int
+    h_ref::Float64
+    alpha::Float64
+    z0::Float64
+end
+
+"""
     PointDrag
 
 What the air drag of the free nodes themselves depends on: the air density at the ground `rho0`
-[kg/m³], the height of the ground `height_gnd` [m], and for each free node its drag coefficient times
-its area, `cd_area` [m²].
+[kg/m³], the height of the ground `height_gnd` [m], the wind `profile`, and for each free node its drag
+coefficient times its area, `cd_area` [m²].
 """
 struct PointDrag
     rho0::Float64
     height_gnd::Float64
+    profile::WindProfile
     cd_area::Vector{Float64}
 end
 

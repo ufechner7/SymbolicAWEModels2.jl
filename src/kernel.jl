@@ -71,11 +71,28 @@ The air density [kg/m³] at `height` [m] above the ground, from the density at t
 """
 @inline calc_rho(air, height) = air.rho0 * exp((height + air.height_gnd) * (-1 / 8550.0))
 
-"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in the `wind` [m/s]. Below
-the ground, the air density is that at the ground."""
+"""
+    wind_factor(profile::WindProfile, height)
+
+The wind speed at `height` [m] above the ground, divided by that at the height `profile.h_ref`. Below 1 m,
+the factor is that at 1 m, as in SymbolicAWEModels.jl.
+"""
+@inline function wind_factor(profile::WindProfile, height)
+    z = max(height, 1.0)
+    profile.law == 0 && return one(z)
+    exponential = exp(profile.alpha * log(z / profile.h_ref))
+    profile.law == 1 && return exponential
+    logarithmic = log(z / profile.z0) / log(profile.h_ref / profile.z0)
+    return profile.law == 2 ? logarithmic : 2logarithmic - exponential
+end
+
+"""The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in a `wind` [m/s] at the
+reference height of the wind profile. Below the ground, the air density is that at the ground."""
 @inline function point_drag_force(drag::PointDrag, f, pos, vel, wind)
     rho = calc_rho(drag, positive_part(pos[3]))
-    apparent = map3(-, wind, vel)
+    # without wind, the values of the profile need not be set, and the factor can be NaN
+    factor = iszero(wind) ? one(pos[3]) : wind_factor(drag.profile, pos[3])
+    apparent = map3(-, scaled(wind, factor), vel)
     speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
     return scaled(apparent, 0.5 * drag.cd_area[f] * rho * speed)
 end

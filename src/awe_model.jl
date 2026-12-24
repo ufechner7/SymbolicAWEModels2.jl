@@ -16,6 +16,8 @@ end
 AtmosphericModel(set::Settings) =
     AtmosphericModel((15.0 + 273.15) / (set.temp_ref + 273.15) * set.rho_0, set.height_gnd)
 
+WindProfile(set::Settings) = WindProfile(set.profile_law, set.h_ref, set.alpha, set.z0)
+
 """
     SymbolicAWEModel(set, definition::SystemDefinition; transforms = [])
 
@@ -33,6 +35,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const am::Union{Nothing, AtmosphericModel}
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     integrator::Any  # nothing before `init!`
+    wind_profile::Union{Nothing, WindProfile}  # that of the integrator
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -41,7 +44,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                              SVector{3, Float64}[], SMatrix{3, 3, Float64, 9}[])
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
-                            velocities, nothing)
+                            velocities, nothing, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet."""
@@ -66,7 +69,7 @@ function point_kernel(sam::SymbolicAWEModel)
     # per unit mass, and the kernel needs it in Ns/m
     damping = [first(per_axis(point.world_frame_damping)) for point in moving] .* masses
     cd_area = [something(point.drag_coeff, 0.0) * something(point.area, 0.0) for point in moving]
-    drag = all(iszero, cd_area) ? nothing : PointDrag(sam.am.rho0, sam.am.height_gnd, cd_area)
+    drag = all(iszero, cd_area) ? nothing : PointDrag(sam.am.rho0, sam.am.height_gnd, WindProfile(sam.set), cd_area)
     mesh = SpringMesh([SVector{3, Float64}(point.pos_ENU) for point in points], free, Tuple{Int, Int}[],
                       Float64[], Float64[], Float64[])
     return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, nothing, drag)
@@ -84,10 +87,14 @@ function check_free_point(point)
     return nothing
 end
 
-"""The wind [m/s] of the settings, which must be the same at all heights."""
-function uniform_wind(set)
-    set.profile_law == 0 || iszero(set.wind_vec) ||
-        error("profile_law is $(set.profile_law): only 0, a wind that is the same at all heights, is supported yet")
+"""The wind [m/s] of the settings, at the height `h_ref`. An error if its profile is not supported, or lacks
+a value. Without wind, the profile does not matter."""
+function reference_wind(set)
+    (; law, h_ref, z0) = WindProfile(set)
+    (law == 0 || iszero(set.wind_vec)) && return set.wind_vec
+    law in 1:3 || error("profile_law is $law: only 0 to 3 are supported yet")
+    h_ref > 0 || error("profile_law $law needs a positive h_ref, not $h_ref")
+    law == 1 || 0 < z0 < h_ref || error("profile_law $law needs a z0 between 0 and h_ref = $h_ref, not $z0")
     return set.wind_vec
 end
 
@@ -108,24 +115,27 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     solver = build_solver(solver_name)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
-    set_wind!(prob.p, uniform_wind(set))
+    set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)
     sam.integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
                           save_everystep = false)
     keep_stored_zeros!(sam.integrator.cache)
+    sam.wind_profile = WindProfile(set)
     return sam.integrator
 end
 
 """
     next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
-Simulate the next `dt` seconds. A change of the wind or of `g_earth` in `sam.set` acts from this step on.
+Simulate the next `dt` seconds. A change of the wind or of `g_earth` in `sam.set` acts from this step on. A
+change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`) is an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
 """
 function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
-    wind = uniform_wind(sam.set)
+    WindProfile(sam.set) == sam.wind_profile || error("next_step!: the wind profile has changed, call init! again")
+    wind = reference_wind(sam.set)
     if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth
         set_wind!(integrator.p, wind)
         set_gravity!(integrator.p, sam.set.g_earth)
@@ -154,9 +164,10 @@ end
 function point_drag(sam, i)
     sam.set === nothing && error("drag_force: the model has no settings")
     point = sam.definition.points[i]
-    drag = PointDrag(sam.am.rho0, sam.am.height_gnd,
+    profile = something(sam.wind_profile, WindProfile(sam.set))
+    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile,
                      [something(point.drag_coeff, 0.0) * something(point.area, 0.0)])
-    wind = sam.integrator === nothing ? uniform_wind(sam.set) : SVector{3}(wind_values(sam.integrator.p))
+    wind = sam.integrator === nothing ? reference_wind(sam.set) : SVector{3}(wind_values(sam.integrator.p))
     return point_drag_force(drag, 1, point_state(sam, i), point_state(sam, i; velocity = true), wind)
 end
 
