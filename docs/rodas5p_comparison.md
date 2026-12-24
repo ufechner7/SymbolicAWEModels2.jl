@@ -172,6 +172,34 @@ Results of `bench_all` for the problem of the benchmark, before and after this c
 | `dnordsieckbdf_schur` | 1e-5 | 180 | 104 | 0.00048 |
 | CasADi | 8e-5 | | 249 | 0.00044 |
 
+### Why `rodas5p_schur` is now faster than the driver
+
+The number of attempted steps is still about the same, but each takes 148 µs, against 204 µs:
+
+| per attempted step | `rodas5p_schur`, KLU [µs] | `rodas5p_schur`, 3 × 3 blocks [µs] | CasADi driver [µs] |
+|---|---:|---:|---:|
+| 8 solves | 82 | 29 | 94 |
+| Factorization | 102 | 15 | 42 |
+| Jacobian | 40 | 39 | 25 |
+| 8 evaluations of the right-hand side | 41 | 42 | 48 |
+| Rest | 37 | 24 | 17 |
+
+As above, the parts of the driver include some overhead of the timers. The solves save the most time, because each step
+needs eight of them. The driver is still faster at the Jacobian. Both use blocks of 3 × 3 numbers, but there are two
+differences:
+
+- **Half the nodes.** The Schur complement uses that a position changes only with its own velocity: the positions are
+  eliminated with simple divisions, and 145 nodes remain. The driver treats positions and velocities alike, as 290 nodes
+  with full blocks. So a solve goes through 2594 blocks in the driver, and through about 2300 here.
+- **Code for one block size.** The number of blocks alone does not explain the difference: a factorization needs 5515
+  products of blocks here and 6172 in the driver, but takes a third of the time. The likely reason is that `SchurLU` is
+  compiled for blocks of 3 × 3 numbers only, while the driver checks the size of each block at run time. This was not
+  measured separately.
+
+`rodas5p` of this package still uses KLU on the whole matrix, which is twice the size. It took 547 ms at 8e-5.
+
+### Stability
+
 This LU does not exchange blocks for stability, like that of the driver. Its residuals were about as small as those of
 KLU, at most 5 times as large, for step sizes from 0.1 ms to 50 ms and grid sizes up to 20.
 
