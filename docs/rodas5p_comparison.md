@@ -1,0 +1,80 @@
+# Rodas5P: the CasADi driver and this package
+
+This page compares the two implementations of Rodas5P that the benchmark in
+[bench_all_rodas5p.md](bench_all_rodas5p.md) uses, and explains the difference in speed.
+
+- **CasADi:** a C driver written by hand, [driver.c](../casadi/symawe_casadi/driver.c). CasADi generates only the
+  kernels for the forces of a spring and their derivatives.
+- **This package:** `Rodas5P` of OrdinaryDiffEqRosenbrock 2.9.3, chosen in [simulate.jl](../src/simulate.jl).
+
+At the same tolerance and with the same number of steps, this package needs 2.7 times as long as the C driver with
+`rodas5p`, and 2.0 times as long with `rodas5p_schur`. The default step size controller adds more steps, but these also
+make the result more accurate.
+
+## Differences
+
+The method is the same: the coefficients `A` and `C` are identical, and so are gamma and the error estimate.
+
+| | CasADi driver | this package |
+|---|---|---|
+| Step size controller | I: `0.9 * err^(-1/5)`, growth of at most 6 | PI: exponents 7/50 and 2/25, growth of at most 10 |
+| Before a sample time | splits the rest in two if the step would pass its middle | shortens the last step |
+| After a shortened step | keeps the earlier, larger step size | continues from the short step |
+| After a rejected step | reuses the Jacobian and the first rate | reuses only the Jacobian |
+| Jacobian | generated C code, several springs at once (SIMD) | ForwardDiff, spring by spring |
+| Linear solver | LU with 3 × 3 blocks in a fixed order, pivoting only inside larger blocks | KLU with pivoting, on the whole matrix or on its Schur complement (`_schur`) |
+
+## Time per call
+
+An accepted step needs one Jacobian, one factorization, eight solves and eight evaluations of the right-hand side.
+
+| | calls per step | CasADi driver [µs] | KLU [µs] | Schur complement [µs] |
+|---|---:|---:|---:|---:|
+| Right-hand side | 8 | 6.9 | 7.4 | 7.4 |
+| Jacobian | 1 | 39 | 143 | 143 |
+| Factorization | 1 | 48 | 185 | 113 |
+| Solve | 8 | 13 | 15 | 11 |
+
+The Jacobian and the factorization cause most of the difference. The times of the driver are averages over a simulation
+and include some overhead of the timers. Those of this package are the best of 300 single calls.
+
+## Steps, time and error
+
+"I controller" is that of the driver: `PIController` with `beta1 = 1/5`, `beta2 = 0` and `qmax = 6`. "Resume" is the
+option `resume_dt_after_tstop = true` of `simulate`: after a step that was shortened to end at a sample, the solver goes
+on with the earlier step size. By default it is off.
+
+| solver | tolerance | options | steps | rejected | best of 3 runs [ms] | max. error [m] |
+|---|---:|---|---:|---:|---:|---:|
+| CasADi | 8e-5 | | 1148 | 54 | 259 | 0.00044 |
+| `rodas5p` | 8e-5 | | 1815 | 6 | 1063 | 0.00027 |
+| `rodas5p` | 8e-5 | I controller | 1149 | 71 | 690 | |
+| `rodas5p` | 8e-5 | resume | 1582 | 7 | 921 | 0.00028 |
+| `rodas5p` | 8e-5 | I controller, resume | 1111 | 97 | 703 | 0.00047 |
+| `rodas5p_schur` | 8e-5 | | 1846 | 6 | 790 | 0.00027 |
+| `rodas5p_schur` | 8e-5 | I controller | 1145 | 70 | 507 | 0.00047 |
+| `rodas5p` | 1.2e-4 | | 1655 | 6 | 980 | 0.00040 |
+| `rodas5p` | 1.2e-4 | resume | 1438 | 6 | 832 | 0.00040 |
+| `rodas5p_schur` | 1.2e-4 | | 1608 | 6 | 687 | 0.00040 |
+| `rodas5p_schur` | 1.2e-4 | resume | 1438 | 6 | 619 | 0.00040 |
+
+An empty error was not measured. That of CasADi is from [bench_all_rodas5p.md](bench_all_rodas5p.md).
+
+- **The controller explains the number of steps.** With the I controller, this package needs as many steps as the driver,
+  and its error is about the same.
+- **The PI controller is not worse.** It needs more steps at the same tolerance, but its error is smaller. So the
+  benchmark compares the two at a similar error, with a tolerance of 1.2e-4 for this package and 8e-5 for CasADi.
+- **Resume saves steps without a larger error:** 13 % fewer with `rodas5p` at 1.2e-4, and 11 % fewer with
+  `rodas5p_schur`.
+
+## Possible improvements
+
+1. Set `resume_dt_after_tstop = true` for Rodas5P. It was not tested with the other solvers or with wind.
+2. Prefer `rodas5p_schur` to `rodas5p`. With both changes, the time at 1.2e-4 falls from 980 ms to 619 ms.
+3. Make the Jacobian faster, for example by evaluating several springs at once, as the driver does. This is not tested.
+
+## Conditions
+
+Julia 1.14.0-rc1, SymbolicAWEModels2 2c33298, AMD Ryzen 7 7840U, one thread on core 2. The problem is that of the
+benchmark: grid 10 (870 states), pre-stretched springs of Dyneema, no wind, 5 s with 100 samples. The max. error is the
+largest distance of any node, at any sample, from a solution with `rodas5p_schur` and a tolerance of 1e-8.
