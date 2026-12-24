@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # The sparse Jacobian of the model: the 6 × 12 Jacobian of the forces of each spring comes from
-# ForwardDiff, and is added into a sparse pattern that is planned once.
+# ForwardDiff, for several springs at once (see lanes.jl), and is added into a sparse pattern that is
+# planned once.
 
 """The Jacobian as a function `jac(J, u, p, t)`, where `J` has the pattern `jac.pattern`. The
 places are indices into the stored entries of the pattern."""
@@ -12,8 +13,12 @@ struct SpringJacobian{K <: SpringKernel}
     kinematic::Vector{Int}        # the places of d(position rate)/d(velocity) = I
     diagonal::Vector{Int}         # the places of the diagonal of the velocity block
     damping_rate::Vector{Float64} # the world-frame damping over the mass, of each velocity row
-    places::Matrix{Int}           # the place of each entry of each spring's Jacobian (0: none)
-    factors::Matrix{Float64}      # and one over the mass of its row
+    # The springs in blocks of LANES, and the place of each entry of the Jacobian of each, with one
+    # over the mass of its row: [lane, entry, block]. An entry of a fixed node has the factor 0 and
+    # the place 1, to need no branch. So have the springs that fill up the last block.
+    blocks::Vector{NTuple{LANES, Int}}
+    places::Array{Int, 3}
+    factors::Array{Float64, 3}
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -32,12 +37,19 @@ function SpringJacobian(kernel::SpringKernel)
     place(row, col) = pattern.colptr[col] - 1 +
                       searchsortedfirst(view(rowvals(pattern), nzrange(pattern, col)), row)
     inv_mass(row) = kernel.inv_mass[cld(row - 3nfree, 3)]  # of the node of a velocity row
-    places = [all(>(0), e) ? place(e...) : 0 for e in entries]
-    factors = [all(>(0), e) ? inv_mass(e[1]) : 0.0 for e in entries]
+    n = length(m.springs)
+    blocks = [ntuple(l -> min(first + l - 1, n), Val(LANES)) for first in 1:LANES:n]
+    places, factors = ones(Int, LANES, 72, length(blocks)), zeros(LANES, 72, length(blocks))
+    for s in 1:n, (e, entry) in enumerate(view(entries, :, :, s))
+        all(>(0), entry) || continue
+        block, lane = fldmod1(s, LANES)
+        places[lane, e, block] = place(entry...)
+        factors[lane, e, block] = inv_mass(entry[1])
+    end
     damping_rate = repeat(kernel.damping .* kernel.inv_mass; inner = 3)
     return SpringJacobian(kernel, pattern, place.(positions, velocities),
-                          place.(velocities, velocities), damping_rate,
-                          reshape(places, 72, :), reshape(factors, 72, :))
+                          place.(velocities, velocities), damping_rate, blocks,
+                          places, factors)
 end
 
 function (jac::SpringJacobian)(J, u, p, _t)
@@ -51,13 +63,29 @@ function (jac::SpringJacobian)(J, u, p, _t)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
     values[jac.diagonal] .= .-jac.damping_rate
-    @inbounds for (s, ends) in enumerate(m.springs)
-        block = ForwardDiff.jacobian(x -> spring_forces(k, s, x, wind),
-                                     spring_inputs(position, velocity, m, ends))
-        for e in 1:72
-            place = jac.places[e, s]
-            place > 0 && (values[place] += jac.factors[e, s] * block[e])
+    @inbounds for (b, springs) in enumerate(jac.blocks)
+        constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), (m.stiffness, m.damping, m.rest))
+        ends = map(s -> (@inline spring_inputs(position, velocity, m, m.springs[s])), springs)
+        inputs = SVector(ntuple(i -> Lanes(l -> @inbounds ends[l][i]), Val(12)))
+        rows = force_derivatives(constants, k.drag, inputs, wind)
+        for j in 1:12, r in 1:6
+            e = r + 6 * (j - 1)
+            start = 1 + LANES * (e - 1 + 72 * (b - 1))
+            rates = rows[r][j].values * SIMD.vload(SIMD.Vec{LANES, Float64}, jac.factors, start)
+            for l in 1:LANES
+                values[jac.places[l, e, b]] += rates[l]
+            end
         end
     end
     return nothing
+end
+
+struct SpringTag end  # marks the dual numbers of `force_derivatives`
+
+"""The derivatives of the six forces of `spring_forces` by its twelve `inputs`: for each force a tuple of
+twelve numbers. The same as `ForwardDiff.jacobian`, but that is not inlined, and slower."""
+@inline function force_derivatives(constants, drag, inputs::SVector{12, V}, wind) where {V}
+    seed(i) = ForwardDiff.Partials(ntuple(j -> i == j ? one(V) : zero(V), Val(12)))
+    duals = SVector(ntuple(i -> ForwardDiff.Dual{SpringTag}(inputs[i], seed(i)), Val(12)))
+    return map(force -> ForwardDiff.partials(force).values, Tuple(spring_forces(constants, drag, duals, wind)))
 end

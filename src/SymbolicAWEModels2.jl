@@ -13,6 +13,7 @@ module SymbolicAWEModels2
 
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays, YAML
+using SIMD: SIMD
 using KiteUtils: KiteUtils, save_log
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqBDF: DNordsieckBDF, FBDF
@@ -29,6 +30,7 @@ export sample_times, save_log
 
 include("model.jl")
 include("read_yaml.jl")
+include("lanes.jl")
 include("kernel.jl")
 include("jacobian.jl")
 include("schur_klu.jl")

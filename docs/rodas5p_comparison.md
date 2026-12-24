@@ -21,7 +21,7 @@ The method is the same: the coefficients `A` and `C` are identical, and so are g
 | Before a sample time | splits the rest in two if the step would pass its middle | shortens the last step |
 | After a shortened step | keeps the earlier, larger step size | the same since this comparison, see [Improvements](#improvements); before, it continued from the short step |
 | After a rejected step | reuses the Jacobian and the first rate | reuses only the Jacobian |
-| Jacobian | generated C code, several springs at once (SIMD) | ForwardDiff, spring by spring |
+| Jacobian | generated C code, several springs at once (SIMD) | ForwardDiff; spring by spring when measured, now also several springs at once |
 | Linear solver | LU with 3 × 3 blocks in a fixed order, pivoting only inside larger blocks | KLU with pivoting, on the whole matrix or on its Schur complement (`_schur`) |
 
 ## Time per call
@@ -88,9 +88,22 @@ pre-stretch; the wind is that of the examples, with `v_wind = 10`:
 
 With Dyneema and wind, the error at the same tolerance is twice as large, about that without wind.
 
-Still possible:
+3. The Jacobian is calculated for four springs at once (SIMD), still with ForwardDiff, see
+   [lanes.jl](../src/lanes.jl). In a prototype, the derivatives of all springs, without the assembly, took 113 µs
+   before, 61 µs with all vector operations inlined, and 25 µs with SIMD as well. Eight springs at once were not faster.
 
-- Make the Jacobian faster, for example by evaluating several springs at once, as the driver does. This is not tested.
+The effect of the third change, for the problem of the benchmark, with resume in both cases:
+
+| | before | after |
+|---|---:|---:|
+| Jacobian [µs] | 132 | 46 |
+| Right-hand side [µs] | 7.4 | 5.6 |
+| `rodas5p`, 1.2e-4 [ms] | 831 | 688 |
+| `rodas5p_schur`, 1.2e-4 [ms] | 614 | 467 |
+| `dnordsieckbdf_schur`, 1e-5 [ms] | 189 | 176 |
+| `fbdf_schur`, 1e-5 [ms] | 406 | 366 |
+
+The Jacobian of the driver takes 39 µs. Now the factorization is the largest difference to it.
 
 ## Conditions
 

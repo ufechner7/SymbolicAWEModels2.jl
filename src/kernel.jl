@@ -22,31 +22,48 @@ end
 SpringKernel(model::SpringModel) =
     SpringKernel(model.mesh, 1 ./ model.masses, model.damping, model.gravity, model.drag)
 
-"""The forces [N] of spring s on its two ends, six numbers, from the positions and velocities of
-the ends, twelve numbers: pos_a, pos_b, vel_a, vel_b, and the velocity of the `wind` [m/s]."""
-Base.@propagate_inbounds function spring_forces(k::SpringKernel, s, inputs, wind)
-    m = k.mesh
-    pos_a, pos_b, vel_a, vel_b = (inputs[SVector(3j + 1, 3j + 2, 3j + 3)] for j in 0:3)
-    delta = pos_b - pos_a
-    len = norm(delta)
-    unit = delta / len
-    tension = m.stiffness[s] * (len - m.rest[s]) + m.damping[s] * dot(vel_b - vel_a, unit)
-    pull = tension * unit
-    k.drag === nothing && return [pull; -pull]
-    half_drag = drag_force(k.drag, pos_a, pos_b, vel_a, vel_b, wind, len, unit) / 2
-    return [pull + half_drag; -pull + half_drag]
+"""The stiffness [N/m], damping [Ns/m] and rest length [m] of spring `s`, for `spring_forces`."""
+Base.@propagate_inbounds spring_constants(m::SpringMesh, s) = (m.stiffness[s], m.damping[s], m.rest[s])
+
+"""The forces [N] of a spring on its two ends, six numbers, from its `constants`, its air `drag`, the
+positions and velocities of the ends, twelve numbers: pos_a, pos_b, vel_a, vel_b, and the velocity of
+the `wind` [m/s].
+
+The numbers can also be [`Lanes`](@ref), one for several springs, and dual numbers of them. So there
+must be no branch on a value here. For dual numbers, Julia does not inline the vector operations of
+StaticArrays, which makes the Jacobian twice as slow: use `dot3`, `scaled` and `map3`."""
+@inline function spring_forces(constants, drag, inputs, wind)
+    stiffness, damping, rest = constants
+    pos_a, pos_b, vel_a, vel_b = map(j -> SVector(inputs[j+1], inputs[j+2], inputs[j+3]), (0, 3, 6, 9))
+    delta = map3(-, pos_b, pos_a)
+    len = sqrt(dot3(delta, delta))
+    unit = map3(d -> d / len, delta)
+    tension = stiffness * (len - rest) + damping * dot3(map3(-, vel_b, vel_a), unit)
+    pull = scaled(unit, tension)
+    drag === nothing && return SVector(pull[1], pull[2], pull[3], -pull[1], -pull[2], -pull[3])
+    half_drag = scaled(drag_force(drag, pos_a, pos_b, vel_a, vel_b, wind, len, unit), 0.5)
+    force_a, force_b = map3(+, half_drag, pull), map3(-, half_drag, pull)
+    return SVector(force_a[1], force_a[2], force_a[3], force_b[1], force_b[2], force_b[3])
 end
 
 """The air drag [N] of a spring of length `len` and direction `unit`, in a `wind` [m/s] that is the
 same at all heights."""
-function drag_force(drag::SpringDrag, pos_a, pos_b, vel_a, vel_b, wind, len, unit)
-    height = max((pos_a[3] + pos_b[3]) / 2, 0.0)
-    rho = drag.rho0 * exp(-(height + drag.height_gnd) / 8550.0)
-    apparent = wind - (vel_a + vel_b) / 2
-    normal = apparent - dot(apparent, unit) * unit
-    speed = sqrt(dot(apparent, apparent) + 1e-24)  # smooth at zero speed
-    return 0.5 * rho * drag.cd * speed * len * drag.diameter * normal
+@inline function drag_force(drag::SpringDrag, pos_a, pos_b, vel_a, vel_b, wind, len, unit)
+    height = positive_part((pos_a[3] + pos_b[3]) * 0.5)
+    rho = drag.rho0 * exp((height + drag.height_gnd) * (-1 / 8550.0))
+    apparent = map3((w, a, b) -> w - (a + b) * 0.5, wind, vel_a, vel_b)
+    along = dot3(apparent, unit)
+    normal = map3((a, e) -> a - along * e, apparent, unit)
+    speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
+    return scaled(normal, 0.5 * drag.cd * drag.diameter * rho * speed * len)
 end
+
+# operations on vectors of three numbers that are always inlined
+@inline map3(f, a) = SVector(f(a[1]), f(a[2]), f(a[3]))
+@inline map3(f, a, b) = SVector(f(a[1], b[1]), f(a[2], b[2]), f(a[3], b[3]))
+@inline map3(f, a, b, c) = SVector(f(a[1], b[1], c[1]), f(a[2], b[2], c[2]), f(a[3], b[3], c[3]))
+@inline dot3(a, b) = a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+@inline scaled(a, factor) = SVector(a[1] * factor, a[2] * factor, a[3] * factor)
 
 """Position (or velocity) of node i: a column of `free_values` (3 × nfree) for a free node,
 `fixed` for a fixed one."""
@@ -72,7 +89,8 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, w
         result[c, f] = -k.damping[f] * velocity[c, f]
     end
     @inbounds for (s, ends) in enumerate(m.springs)
-        forces = spring_forces(k, s, spring_inputs(position, velocity, m, ends), wind)
+        forces = spring_forces(spring_constants(m, s), k.drag, spring_inputs(position, velocity, m, ends),
+                               wind)
         for (side, i) in enumerate(ends)
             f = m.free[i]
             f == 0 && continue

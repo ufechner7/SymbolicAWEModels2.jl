@@ -51,8 +51,13 @@ end
         @test Set(minmax(s...) for s in mesh.springs) == Set(minmax(s...) for s in springs)
     end
 
-    @testset "Jacobian, bench = $bench" for bench in (false, true)
+    # The Jacobian takes the springs in blocks of 4: also test with 34 springs, not a multiple of 4
+    @testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2)
         model = load_model(data; bench)
+        mesh = model.mesh
+        for values in (mesh.springs, mesh.rest, mesh.stiffness, mesh.damping)
+            resize!(values, 36 - removed)
+        end
         prob = build_problem(model)
         # a moving, deformed net, so that drag and damping count
         u = prob.u0 .+ 0.3 .* sin.(1:length(prob.u0))
