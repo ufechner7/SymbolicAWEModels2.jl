@@ -143,7 +143,8 @@ function select_grid()
 end
 
 """Select the absolute and relative tolerance of the solver, for sim_saddle, sim_saw and sim_casadi."""
-select_tolerance() = select_setting("tolerance", ["0.015", "0.01", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+select_tolerance() =
+    select_setting("tolerance", ["0.015", "0.01", "0.0016", "0.001", "1.2e-4", "0.0001", "1e-5", "1e-6"])
 
 """Select the tolerance of sim_saw, if it shall differ from that of sim_saddle, for example for a similar error
 when sim_saddle uses Rodas5P: the solver of sim_saw is always FBDF."""
