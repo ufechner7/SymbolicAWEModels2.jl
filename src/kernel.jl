@@ -89,13 +89,18 @@ has the length 1, see [`reference_wind`](@ref). Below 1 m, it is that at 1 m, as
     return profile.law == 2 ? logarithmic : 2logarithmic - exponential
 end
 
+"""The wind [m/s] at `height` [m], from the `wind` of [`reference_wind`](@ref)."""
+@inline function wind_at(profile::WindProfile, height, wind)
+    # without wind, the values of the profile need not be set, and the factor can be NaN
+    factor = iszero(wind) ? one(height) : wind_factor(profile, height)
+    return scaled(wind, factor)
+end
+
 """The air drag [N] of free node `f` itself, at `pos` with the velocity `vel`, in the `wind` of
 [`reference_wind`](@ref). Below the ground, the air density is that at the ground."""
 @inline function point_drag_force(drag::PointDrag, f, pos, vel, wind)
     rho = calc_rho(drag, positive_part(pos[3]))
-    # without wind, the values of the profile need not be set, and the factor can be NaN
-    factor = iszero(wind) ? one(pos[3]) : wind_factor(drag.profile, pos[3])
-    apparent = map3(-, scaled(wind, factor), vel)
+    apparent = map3(-, wind_at(drag.profile, pos[3], wind), vel)
     speed = sqrt(dot3(apparent, apparent) + 1e-24)  # smooth at zero speed
     return scaled(apparent, 0.5 * drag.cd_area[f] * rho * speed)
 end
@@ -168,6 +173,35 @@ function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, w
     return result
 end
 
+# A kernel with drag of the nodes themselves gets the properties of its free nodes as a parameter, so that they
+# can change during a run. For nets of springs they are constants, which is faster.
+
+"""The rows of the node values: the mass [kg], the world-frame damping of each axis over the mass [1/s], and the
+drag coefficient times the area [m²]."""
+const NODE_ROWS = 5
+
+"""The node values of `kernel`, with a column for each free node, see [`NODE_ROWS`](@ref)."""
+function node_values(kernel::SpringKernel)
+    values = zeros(NODE_ROWS, length(kernel.inv_mass))
+    values[1, :] .= 1 ./ kernel.inv_mass
+    for (f, damping) in enumerate(kernel.damping)
+        values[2:4, f] .= damping .* kernel.inv_mass[f]
+    end
+    values[5, :] .= kernel.point_drag.cd_area
+    return values
+end
+
+"""The kernel `k` with other node `values`, see [`node_values`](@ref)."""
+function with_node_values(k::SpringKernel, values)
+    damping = [SVector{3, Float64}(values[2, f], values[3, f], values[4, f]) * values[1, f] for f in axes(values, 2)]
+    drag = k.point_drag
+    return SpringKernel(k.mesh, 1 ./ values[1, :], damping, k.gravity, k.drag,
+                        PointDrag(drag.rho0, drag.height_gnd, drag.profile, values[5, :]))
+end
+
+(k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real,
+                  values::AbstractMatrix) = with_node_values(k, values)(position, velocity, wind, gravity)
+
 """The size of a matrix, symbolic or not; an error if its shape is not known, which the code made
 by @register_array_symbolic allows for."""
 matrix_size(x) = size(x)::NTuple{2, Int}
@@ -180,20 +214,38 @@ matrix_size(::Unknown) = throw(ArgumentError("the size of the matrix must be kno
     ndims = 2
 end
 
+@register_array_symbolic (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix,
+                                           wind::AbstractVector, gravity::Real, values::AbstractMatrix) begin
+    size = matrix_size(position)
+    eltype = promote_type(eltype(position), eltype(velocity))
+    ndims = 2
+end
+
 """The System of two array equations of `kernel`. Its unknowns must be the positions of the free
 nodes, three each, then their velocities: the Jacobian and `final_position` rely on it. Its
-parameters are the `wind` and `gravity`, see [`wind_values`](@ref) and [`set_gravity!`](@ref)."""
+parameters are the `wind` and `gravity`, see [`wind_values`](@ref) and [`set_gravity!`](@ref), and for a
+kernel with drag of the nodes themselves the node values, see [`node_parameters`](@ref)."""
 function spring_system(kernel, nfree)
     @variables position(t)[1:3, 1:nfree] velocity(t)[1:3, 1:nfree]
     @parameters wind[1:3] = zeros(3) gravity = kernel.gravity
-    eqs = [D(position) ~ velocity, D(velocity) ~ kernel(position, velocity, wind, gravity)]
-    @named spring_model = System(eqs, t, [position, velocity], [wind, gravity])
+    parameters, numbers = Any[wind, gravity], Pair[wind => [1.0, 2.0, 3.0], gravity => 4.0]
+    if kernel.point_drag === nothing
+        acceleration = kernel(position, velocity, wind, gravity)
+    else
+        @parameters values[1:NODE_ROWS, 1:nfree] = node_values(kernel)
+        push!(parameters, values)
+        push!(numbers, values => reshape(5.0:4.0+NODE_ROWS*nfree, NODE_ROWS, nfree))
+        acceleration = kernel(position, velocity, wind, gravity, values)
+    end
+    eqs = [D(position) ~ velocity, D(velocity) ~ acceleration]
+    @named spring_model = System(eqs, t, [position, velocity], parameters)
     sys = complete(spring_model)
     expected = [vec(collect(position)); vec(collect(velocity))]
     all(variable_index(sys, v) == i for (i, v) in enumerate(expected)) ||
         error("the unknowns of MTK are not the positions, then the velocities, in order")
-    p = ModelingToolkit.MTKParameters(sys, [wind => [1.0, 2.0, 3.0], gravity => 4.0])
-    p.tunable == 1:4 || error("the parameters of MTK are not the wind, then gravity")
+    p = ModelingToolkit.MTKParameters(sys, numbers)
+    count = kernel.point_drag === nothing ? 4 : 4 + NODE_ROWS * nfree
+    p.tunable == 1:count || error("the parameters of MTK are not the wind, gravity, then the node values")
     return sys
 end
 
@@ -202,6 +254,14 @@ wind_values(p::ModelingToolkit.MTKParameters) = view(p.tunable, 1:3)
 
 """Gravity [m/s²] in the parameters `p` of a problem or an integrator."""
 gravity_value(p::ModelingToolkit.MTKParameters) = p.tunable[4]
+
+"""The node values in the parameters `p` of a problem or an integrator, a matrix that can be changed, see
+[`node_values`](@ref). Only for a kernel with drag of the nodes themselves."""
+node_parameters(p::ModelingToolkit.MTKParameters) = reshape(view(p.tunable, 5:length(p.tunable)), NODE_ROWS, :)
+
+"""The `kernel` with the node values of the parameters `p`, if it has them there."""
+current_kernel(kernel::SpringKernel, p) =
+    kernel.point_drag === nothing ? kernel : with_node_values(kernel, node_parameters(p))
 
 """Set gravity [m/s²] in the parameters `p` of a problem or an integrator."""
 set_gravity!(p::ModelingToolkit.MTKParameters, gravity) = (p.tunable[4] = gravity; nothing)

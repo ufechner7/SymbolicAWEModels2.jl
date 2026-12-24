@@ -10,7 +10,7 @@ using ForwardDiff, SymbolicAWEModels2, Test
 
 `init!`, and a test that the Jacobian is that of ForwardDiff on the whole right-hand side. The function of
 this name in SymbolicAWEModels.jl tests instead that the right-hand side does not allocate, which it does
-here, and that the state survives a round trip through a log, which this package cannot do yet.
+here, and that the state survives a round trip through a log, which test_run_values.jl does here.
 """
 function test_init!(sam)
     integrator = init!(sam; prn = false)

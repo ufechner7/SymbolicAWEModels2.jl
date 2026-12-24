@@ -90,6 +90,20 @@ next_step!(sam; dt = 0.05)
 run_value(sam, :points, :test_point, :pos_w)
 ```
 
+`set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping. With a
+`Logger`, the states are saved in the format of KiteUtils.jl:
+
+```julia
+logger, state = Logger(sam, 100), SysState(sam)
+set_run_value!(sam, :points, :test_point, :vel_w, [0, 0, 5])
+for _ in 1:100
+    next_step!(sam; dt = 0.05)
+    update_sys_state!(state, sam)
+    log!(logger, state)
+end
+save_log(logger, "points")
+```
+
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
 its grid size, whether the springs are pre-stretched, the tolerance and the number of runs, to
 benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
