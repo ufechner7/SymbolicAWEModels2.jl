@@ -36,7 +36,8 @@ damper, also in compression, its air drag with the wind at its middle, and half 
 
 These are errors, and never ignored silently:
 
-- a definition with tethers, pulleys, winches, wings, bodies or tubes
+- a definition with tethers, pulleys, winches, wings, bodies or tubes, or with a block of an unknown name
+- points with a negative `area` or `drag_coeff`
 - points with `fix_sphere`, `fix_static` or an `apparent_mass`
 - free points without any mass, neither an `extra_mass` nor a segment with a density
 - segments with a force law, that is a function as `unit_stiffness`

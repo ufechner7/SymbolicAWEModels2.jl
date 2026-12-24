@@ -64,7 +64,7 @@ an error.
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
     const set::Union{Nothing, Settings}
-    const am::Union{Nothing, AtmosphericModel}
+    am::Union{Nothing, AtmosphericModel}  # `init!` takes it from the settings again
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
@@ -90,13 +90,15 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             nothing, NaN, nothing)
 end
 
-"""An error if `definition` has a component that this package cannot simulate yet."""
+"""An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
 function check_supported(definition)
     blocks = (:spanwise_stations, :pulleys, :tethers, :winches, :wings, :canopy_faces, :bodies,
               :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
     isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
                              "only points and segments")
+    isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
+                                        "$(join(keys(definition.extras), ", ")). Only points and segments are supported")
     return nothing
 end
 
@@ -117,6 +119,7 @@ function point_kernel(sam::SymbolicAWEModel)
     moving = findall(>(0), free)
     isempty(moving) && error("$(sam.definition.metadata.name): there is no free point")
     foreach(k -> check_segment(sam, k), eachindex(segments))
+    foreach(i -> check_point(sam, i), eachindex(points))
     masses = total_masses(sam)[moving]
     foreach((i, mass) -> check_free_point(points[i], mass), moving, masses)
     # per unit mass, and the kernel needs it in Ns/m
@@ -133,6 +136,15 @@ function point_kernel(sam::SymbolicAWEModel)
     law = isempty(segments) ? nothing :
           SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
     return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
+end
+
+"""An error if a value of point `i`, free or fixed, is not possible."""
+function check_point(sam, i)
+    for quantity in (:area, :drag_coeff)
+        problem = point_problem(quantity, point_parameter(sam, i, quantity))
+        problem === nothing || error("point $(sam.definition.points[i].name): $quantity must be $problem")
+    end
+    return nothing
 end
 
 """An error if the free `point` with the total `mass` [kg] has none, or has a property that is not supported yet."""
@@ -188,6 +200,7 @@ in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name o
 function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
+    check_supported(sam.definition)  # it can have changed
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
@@ -195,6 +208,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
     empty!(sam.parameters)
     sam.loads = nothing
+    sam.am = AtmosphericModel(set)
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))

@@ -204,6 +204,11 @@ const POINT_PARAMETERS = (:extra_mass, :area, :drag_coeff, :world_frame_damping)
 const SEGMENT_PARAMETERS = (:unit_stiffness, :unit_damping, :rest_length, :diameter, :density, :compression_frac,
                             :compression_damping_frac)
 
+"""What the `value` of the `quantity` of a point must be, or `nothing` if it is right. With a negative drag, the air
+would accelerate the point."""
+point_problem(quantity, value) =
+    quantity in (:extra_mass, :area, :drag_coeff) && value < 0 ? "zero or positive, not $value" : nothing
+
 """What the `value` of the `quantity` of a segment must be, or `nothing` if it is right."""
 function segment_problem(quantity, value)
     isfinite(value) || return "a finite number, not $value"
@@ -310,7 +315,7 @@ function set_parameter!(sam, collection, i, quantity, value)
     number = quantity === :world_frame_damping ? per_axis(value) : Float64(value)
     all(isfinite, number) || error("$collection $i: $quantity must be finite, not $value")
     problem = collection === :segments ? segment_problem(quantity, number) :
-              quantity === :extra_mass && number < 0 ? "zero or positive, not $value" : nothing
+              point_problem(quantity, number)
     problem === nothing || error("$collection $i: $quantity must be $problem")
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)

@@ -84,7 +84,7 @@ and `v_wind` only has to be larger than 0:
 
 ```julia
 set = Settings("system.yaml")  # in the folder given by set_data_path
-definition, transforms = load_authoring("points.yaml"; set)
+definition, transforms = load_authoring(joinpath(get_data_path(), "points.yaml"); set)
 sam = SymbolicAWEModel(set, definition; transforms)
 init!(sam)
 next_step!(sam; dt = 0.05)

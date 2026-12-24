@@ -127,6 +127,43 @@ end
     @test_throws "finite" set!(:a, :pos_w, [1.0, 2.0, NaN])
     @test_throws "positive" set!(:a, :extra_mass, 0.0)
     @test_throws "not supported" set_run_value!(sam, :winches, 1, :vel, 1.0)
+    for quantity in (:area, :drag_coeff)
+        before = run_value(sam, :points, :b, quantity)
+        @test_throws "$quantity must be zero or positive" set!(:b, quantity, -1.0)
+        @test run_value(sam, :points, :b, quantity) == before
+        set!(:b, quantity, 0.0)
+    end
+end
+
+@testset "init! checks the definition and the settings again" begin
+    sam = three_points()
+    init!(sam; prn = false)
+    drag, rho0 = run_value(sam, :points, :b, :drag_force), sam.am.rho0
+    sam.set.rho_0 *= 2
+    init!(sam; prn = false)
+    @test sam.am.rho0 ≈ 2rho0
+    @test run_value(sam, :points, :b, :drag_force) ≈ 2drag
+    next_step!(sam; dt = 0.05)
+    denser = run_value(sam, :points, :b, :vel_w)[1]
+    sam.set.rho_0 /= 2
+    init!(sam; prn = false)
+    next_step!(sam; dt = 0.05)
+    @test denser ≈ 2run_value(sam, :points, :b, :vel_w)[1] rtol = 0.1  # the solver uses it too
+
+    (; points, extras, tethers) = sam.definition
+    extras["my_table"] = [Dict("name" => "x")]
+    @test_throws "unknown blocks: my_table" init!(sam; prn = false)
+    @test_throws "unknown blocks: my_table" SymbolicAWEModel(sam.set, sam.definition)
+    empty!(extras)
+    push!(tethers, KiteGeometry.Tether(; name = :line, segments = Int[]))
+    @test_throws "tethers are not supported" init!(sam; prn = false)
+    empty!(tethers)
+    start = points[3]
+    points[3] = KiteGeometry.Point(; start.name, start.pos_ENU, start.extra_mass,
+                                   model = PointModel(; area = -0.5, drag_coeff = 1.0))
+    @test_throws "area must be zero or positive" init!(sam; prn = false)
+    points[3] = start
+    @test init!(sam; prn = false) === sam.integrator
 end
 
 @testset "SysState and Logger" begin
