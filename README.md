@@ -77,8 +77,8 @@ The same simulation as a script, with timing. It uses the API of SymbolicAWEMode
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points
-and segments, without tethers, pulleys, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
+segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0:
 
@@ -100,10 +100,14 @@ poles, first at rest, then in the wind, then with the line tightened. Its files 
 
 The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
 
+The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a pulley, which rolls on a rope between two
+anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
+menu are `sim_pulley` and `plot_pulley`.
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
-and the values of a segment, such as its rest length. With a
+the values of a segment, such as its rest length, and those of a pulley, such as its brake. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
 ```julia

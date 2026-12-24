@@ -82,6 +82,18 @@ struct SegmentLaw
 end
 
 """
+    RopePulleys
+
+The pulleys of a [`SymbolicAWEModel`](@ref). Each trades rope between its two `segments`. `is_leg` tells for each
+segment of the model if it is one of them. `values` has a column for each pulley, see [`PULLEY_ROWS`](@ref).
+"""
+struct RopePulleys
+    segments::Vector{NTuple{2, Int}}
+    is_leg::Vector{Bool}
+    values::Matrix{Float64}
+end
+
+"""
     SpringModel
 
 A mesh with all that is needed to simulate it: the mass [kg] and the world-frame damping [Ns/m]

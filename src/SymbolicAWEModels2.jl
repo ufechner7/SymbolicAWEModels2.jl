@@ -14,7 +14,7 @@ module SymbolicAWEModels2
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays, YAML
 using SIMD: SIMD
-using KiteGeometry: KiteGeometry, SystemDefinition, load_authoring
+using KiteGeometry: KiteGeometry, Point, Pulley, SystemDefinition, load_authoring
 using KiteUtils: KiteUtils, Logger, Settings, SysState, get_data_path, init!, load_log, log!, next_step!, save_log
 using KiteUtils: set_data_path, update_sys_state!
 using ModelingToolkit: t_nounits as t, D_nounits as D
@@ -34,6 +34,7 @@ export sample_times, save_log
 export SymbolicAWEModel, SystemDefinition, KiteGeometry, load_authoring, init!, next_step!, run_value
 export set_run_value!, SysState, Logger, log!, update_sys_state!, load_log
 export Settings, get_data_path, set_data_path
+export system_definition, Point, Pulley, PulleyModel, pulley_type
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
@@ -41,6 +42,7 @@ include("read_yaml.jl")
 include("lanes.jl")
 include("jet_profile.jl")
 include("kernel.jl")
+include("pulley.jl")
 include("jacobian.jl")
 include("schur_klu.jl")
 include("schur_lu.jl")

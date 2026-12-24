@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# A menu to simulate, benchmark and plot the saddle form, and to run the example of the hanging line.
+# A menu to simulate, benchmark and plot the saddle form, and to run the examples of the
+# hanging line and of the pulley.
 # In a session of bin/run_julia, type `menu()`.
 
 using Pkg
@@ -22,6 +23,10 @@ sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
 """Simulate a lamp on a line between two poles, with the API of SymbolicAWEModels.jl. It does not use the selected
 settings, but those in data/hanging_line. Leaves `sam` and `logger` in the session."""
 sim_hanging_line() = include(joinpath(@__DIR__, "hanging_line.jl"))
+
+"""Simulate a pulley on a rope between two anchors, as the example of SymbolicAWEModels.jl, with the settings in
+data/pulley. Leaves `sam` and `logger` in the session."""
+sim_pulley() = include(joinpath(@__DIR__, "pulley.jl"))
 
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
@@ -110,6 +115,12 @@ end
 function plot_hanging_line()
     isfile(joinpath(dirname(@__DIR__), "output", "hanging_line.arrow")) || sim_hanging_line()
     return open_plot("plot_hanging_line.jl")
+end
+
+"""Plot the last simulation of sim_pulley, also in a new Julia process."""
+function plot_pulley()
+    isfile(joinpath(dirname(@__DIR__), "output", "pulley.arrow")) || sim_pulley()
+    return open_plot("plot_pulley.jl")
 end
 
 """Run the script `name` of this folder, which opens a window, in a new Julia process."""
@@ -211,11 +222,13 @@ function saddle_menu()
                "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
                "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
+               "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
-               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line]
+               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line,
+               "plot_pulley:        plot the last simulation of sim_pulley" => plot_pulley]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

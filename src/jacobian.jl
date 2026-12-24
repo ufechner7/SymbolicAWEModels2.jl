@@ -21,11 +21,12 @@ struct SpringJacobian{K <: SpringKernel}
     places::Array{Int, 3}
     factors::Array{Float64, 3}
     point_places::Array{Int, 3}   # of the drag of each free node itself: [force, input, node]
+    pulley_places::Array{Int, 3}  # see `pulley_places`
 end
 
 function SpringJacobian(kernel::SpringKernel)
     m = kernel.mesh
-    nfree = free_count(m)
+    nfree = moving_count(kernel)  # with the pulleys, which are like nodes here
     positions, velocities = 1:3nfree, 3nfree+1:6nfree
     # state index of component c of node i's position (offset 0) or velocity (3nfree); 0: fixed
     state(i, c, offset) = m.free[i] == 0 ? 0 : offset + 3m.free[i] - 3 + c
@@ -36,6 +37,7 @@ function SpringJacobian(kernel::SpringKernel)
     # The diagonal blocks of all nodes, also of one without springs: SchurLU needs complete blocks
     append!(used, [(3nfree + 3f - r, offset + 3f - c) for f in 1:nfree for offset in (0, 3nfree)
                    for r in 0:2 for c in 0:2])
+    append!(used, pulley_entries(kernel, kernel.pulleys))
     # with the whole diagonal, so that the solvers' W = M/(γh) - J has the same pattern
     pattern = sparse([1:6nfree; positions; first.(used)],
                      [1:6nfree; velocities; last.(used)], 0.0)
@@ -46,27 +48,29 @@ function SpringJacobian(kernel::SpringKernel)
     blocks = [ntuple(l -> min(first + l - 1, n), Val(LANES)) for first in 1:LANES:n]
     places, factors = ones(Int, LANES, 72, length(blocks)), zeros(LANES, 72, length(blocks))
     for s in 1:n, (e, entry) in enumerate(view(entries, :, :, s))
-        all(>(0), entry) || continue
+        all(>(0), entry) && !is_leg(kernel.pulleys, s) || continue
         block, lane = fldmod1(s, LANES)
         places[lane, e, block] = place(entry...)
         factors[lane, e, block] = inv_mass(entry[1])
     end
     # the inputs are the position of the node, then its velocity
     point_places = [place(3nfree + 3f - 3 + r, (j > 3 ? 3nfree - 3 : 0) + 3f - 3 + j)
-                    for r in 1:3, j in 1:6, f in 1:nfree]
+                    for r in 1:3, j in 1:6, f in eachindex(kernel.inv_mass)]
+    rope_places = kernel.pulleys === nothing ? zeros(Int, 0, 0, 0) : pulley_places(kernel, kernel.pulleys, place)
     return SpringJacobian(kernel, pattern, place.(positions, velocities),
                           place.(velocities, velocities), blocks, places, factors,
-                          point_places)
+                          point_places, rope_places)
 end
 
 function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
-    nodes, columns = current_values(k, p)
+    nodes, columns, ropes = current_values(k, p)
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
     velocity = reshape(view(u, 3nfree+1:6nfree), 3, nfree)
     wind = SVector{3}(wind_values(p))
+    nodes = live_nodes(k, k.pulleys, nodes, columns, ropes, position)
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
@@ -92,6 +96,7 @@ function (jac::SpringJacobian)(J, u, p, _t)
         scale_to_masses!(values, jac, nodes)
         add_node_damping!(values, jac, nodes)
     end
+    add_pulley_derivatives!(values, jac, k.pulleys, nodes, columns, ropes, position, velocity, wind, gravity_value(p))
     add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
     return nothing
 end
@@ -113,10 +118,11 @@ function scale_to_masses!(values, jac, nodes)
     start = jac.kernel.inv_mass
     # not ==: the parameters are the masses, so that one over them is rounded
     all(f -> isapprox(node_values(nodes, f).inv_mass, start[f]; rtol = 4eps()), eachindex(start)) && return nothing
-    first_row = 3length(start)  # the velocities follow the positions
+    first_row = size(jac.pattern, 1) ÷ 2  # the velocities follow the positions
     @inbounds for (i, row) in enumerate(rowvals(jac.pattern))
         row > first_row || continue
         f = cld(row - first_row, 3)
+        f <= length(start) || continue  # a pulley
         values[i] *= node_values(nodes, f).inv_mass / start[f]
     end
     return nothing
@@ -125,7 +131,7 @@ end
 """Add the derivatives of the air drag of the free nodes themselves to the stored entries `values`."""
 add_point_drag_derivatives!(_values, _jac, _nodes, ::Nothing, _position, _velocity, _wind) = nothing
 function add_point_drag_derivatives!(values, jac, nodes, drag::PointDrag, position, velocity, wind)
-    @inbounds for f in axes(position, 2)
+    @inbounds for f in eachindex(drag.cd_area)
         (; inv_mass, cd_area) = node_values(nodes, f)
         iszero(cd_area) && continue
         inputs = SVector(position[1, f], position[2, f], position[3, f],
