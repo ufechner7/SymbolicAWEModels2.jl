@@ -103,8 +103,8 @@ The effect of the third change, for the problem of the benchmark, with resume in
 | `dnordsieckbdf_schur`, 1e-5 [ms] | 189 | 176 |
 | `fbdf_schur`, 1e-5 [ms] | 406 | 366 |
 
-With these three changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi, see
-[bench_all_simd.md](bench_all_simd.md). Before, `rodas5p` took 919 ms.
+With these three changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi.
+Before, `rodas5p` took 919 ms.
 
 4. `simulate` uses the I controller of the driver for Rodas5P. Pass `controller = nothing` for the PI controller.
 
@@ -126,7 +126,7 @@ time on other cores:
 - With the soft springs it has no advantage: at a similar error, it takes about as long.
 
 With all four changes, `bench_all` measured 380 ms for `rodas5p_schur` at 8e-5, with an error of 0.00047 m, against
-254 ms for CasADi in the same run.
+254 ms for CasADi in the same run, see [bench_all_simd.md](bench_all_simd.md).
 
 The Jacobian of the driver takes 39 µs. Now the factorization is the largest difference to it.
 
