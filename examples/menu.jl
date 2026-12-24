@@ -97,7 +97,7 @@ function show_bench_table()
 end
 
 """Plot the net at the end of the last simulation in 3D, from the newest log in output/, that of
-sim_saddle, sim_saw or sim_casadi. It uses a new Julia process, because GLMakie
+sim_saddle, sim_saddle_api_clean, sim_saw or sim_casadi. It uses a new Julia process, because GLMakie
 invalidates compiled code: the next simulation in this session would have to compile it again."""
 function plot_saddle()
     output = joinpath(dirname(@__DIR__), "output")
@@ -206,6 +206,7 @@ function saddle_menu()
                "reset_defaults:     set all settings to those of data/gui.yml.default" => reset_defaults,
                "sim_saddle:         run a single simulation" => sim_saddle,
                "sim_saddle_clean:   delete the native code cache, then simulate in a new process" => sim_saddle_clean,
+               "sim_saddle_api_clean: the same as sim_saddle_clean, but with points, segments and init!/next_step!" => sim_saddle_api_clean,
                "sim_saw:            the same as sim_saddle, but with SymbolicAWEModels.jl in a new process" => sim_saw,
                "sim_saw_clean:      the same as sim_saddle_clean, but with SymbolicAWEModels.jl" => sim_saw_clean,
                "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,

@@ -22,6 +22,7 @@ using SymbolicAWEModels
 import SymbolicAWEModels: Point
 include("gui_settings.jl")
 include("wind.jl")
+include("step_saddle.jl")
 
 const PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
 
@@ -73,40 +74,6 @@ function build_saddle(file, prestretch, dyneema, tolerance, backend)
     sam = SymbolicAWEModel(set, system_definition("saddle_form", set; points, segments); backend)
     init!(sam; remake = false, prn = false)
     return sam, points, segments
-end
-
-"""The times [s] at which the simulation of `n_steps` samples stops, after the start: the samples and the
-changes of the wind. For each, the time to it from the one before, and if it is a sample."""
-function stops(sam, n_steps)
-    samples = (1:n_steps) ./ sam.set.sample_freq
-    changes = v_wind == 0 ? Float64[] : wind_interval:wind_interval:last(samples)
-    # rounded, so that a change at a sample is not a time just next to it
-    times = sort!(unique(round.([samples; changes]; digits = 9)))
-    is_sample = in(Set(round.(samples; digits = 9)))
-    return collect(zip(times, round.(diff([0.0; times]); digits = 9), is_sample.(times)))
-end
-
-"""Simulate `n_steps` samples, and call `at_sample` at each."""
-function fly!(sam, n_steps, at_sample = () -> nothing)
-    for (time, dt, is_sample) in stops(sam, n_steps)
-        if v_wind != 0  # the wind since the last change
-            changed = floor((time - dt) / wind_interval + 1e-6) * wind_interval
-            sam.set.wind_vec = gust_wind(v_wind, changed)
-        end
-        next_step!(sam; dt)
-        is_sample && at_sample()
-    end
-    return nothing
-end
-
-"""Simulate `n_steps` samples, and return the positions and velocities of all points at the start and
-at each sample, for the log."""
-function sample_states!(sam, n_points, n_steps)
-    state() = ([collect(run_value(sam, :points, i, :pos_w)) for i in 1:n_points],
-               [collect(run_value(sam, :points, i, :vel_w)) for i in 1:n_points])
-    states = [state()]
-    fly!(sam, n_steps, () -> push!(states, state()))
-    return states
 end
 
 """Print the results in the format of `report` of SymbolicAWEModels2."""

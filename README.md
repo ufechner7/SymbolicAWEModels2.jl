@@ -134,11 +134,14 @@ solvers stop at each change and at each sample, every 0.05 s. In your own code, 
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
-`output/saddle_form.arrow`, `output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
+`output/saddle_form.arrow`, `output/saddle_form_api.arrow` for `sim_saddle_api_clean`,
+`output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
 `output/saddle_form_casadi.arrow` for `sim_casadi` and
 `sim_casadi_clean`. Read it with `load_log` of KiteUtils.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
+The entry `sim_saddle_api_clean` does the same with the API of SymbolicAWEModels.jl: it builds the net from points
+and segments, and simulates it with `init!` and `next_step!`, see `examples/saddle_form_api.jl`.
 The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
 SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
 `SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
@@ -174,8 +177,8 @@ core (2, or that of the environment variable `CORE`), and saves a table of their
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
 
-Precompiling the package simulates a small net with each solver and saves a log, so that the first simulation in
-a session compiles less. This takes about 20 s after each change in `src/`. To switch it off, see
+Precompiling the package simulates two small models with each solver and saves a log, so that the first simulation in
+a session compiles less. This takes about 40 s after each change in `src/`. To switch it off, see
 `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
