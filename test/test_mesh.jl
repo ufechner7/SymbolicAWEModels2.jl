@@ -39,3 +39,4 @@ end
     @test load_model(data; dyneema = true, prestretch = false).mesh.rest == soft.mesh.rest
     @test load_model(data; dyneema = true, bench = true).mesh.stiffness == soft.mesh.stiffness
 end
+nothing

@@ -16,7 +16,8 @@ The setting casadi_tolerance, unless it is `same`, replaces tolerance: at the sa
 error of Rodas5P is smaller than that of FBDF. With a v_wind that is not 0, a gusty wind blows, which
 changes every wind_interval seconds.
 A log in the format of KiteUtils.jl is saved to output/saddle_form_casadi.arrow, for
-examples/plot_saddle.jl.
+examples/plot_saddle.jl. The times of the runs include collecting the states at each sample, but not
+writing the file.
 """
 
 import time
@@ -34,6 +35,7 @@ import numpy as np
 import scipy.sparse as sp
 import yaml
 
+from saddle_log import save_log
 from symawe_casadi.kernels import kernel
 from symawe_casadi.network import Network
 from symawe_casadi.simulate import Simulator
@@ -221,6 +223,7 @@ def main():
     for _ in range(runs):
         start = time.perf_counter()
         states = saddle.simulate(simulator)
+        positions, velocities = saddle.nodes(states)
         times.append(time.perf_counter() - start)
     report(name, gui["prestretch"], saddle, states, simulator.evaluations)
     wind = f", wind {saddle.v_wind} m/s, changing every {saddle.wind_interval} s" if saddle.v_wind else ""
@@ -230,9 +233,6 @@ def main():
         print(f", best of {runs} runs {1e3 * min(times):.2f} ms, "
               f"{1e6 * min(times) / simulator.evaluations['steps']:.1f} µs per step", end="")
     print(f"\ntotal {time.perf_counter() - START_TIME:.2f} s")
-
-    from saddle_log import save_log  # only now: loading pyarrow shall not count in the times above
-    positions, velocities = saddle.nodes(states)
     file = ROOT / "output" / "saddle_form_casadi.arrow"
     save_log(file, saddle.dt * np.arange(len(states)), positions, velocities,
              name=f"CasADi, {name}", solver="rodas5p", springs=saddle.springs, fixed=saddle.fixed)

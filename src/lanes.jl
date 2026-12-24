@@ -27,7 +27,7 @@ Base.one(::Lanes) = one(Lanes)
 for op in (:+, :-, :*, :/)
     @eval @inline Base.$op(a::Lanes, b::Lanes) = Lanes($op(a.values, b.values))
 end
-for op in (:-, :sqrt, :exp)
+for op in (:-, :sqrt, :exp, :log)
     @eval @inline Base.$op(a::Lanes) = Lanes($op(a.values))
 end
 @inline Base.inv(a::Lanes) = Lanes(1.0 / a.values)
@@ -39,3 +39,15 @@ end
 
 """One in the lanes where `x` is positive, zero in the others."""
 @inline is_positive(x::Lanes) = Lanes(SIMD.vifelse(x.values > 0.0, one(x.values), zero(x.values)))
+
+"""The larger one of `x` and one, see [`positive_part`](@ref)."""
+@inline at_least_one(x) = max(x, 1.0)
+@inline at_least_one(x::Lanes) = 1.0 + positive_part(x - 1.0)
+@inline at_least_one(x::ForwardDiff.Dual{<:Any, Lanes}) = 1.0 + positive_part(x - 1.0)
+
+"""One if `x` is positive, `otherwise` if not. Its derivative by `x` is zero."""
+@inline one_if_positive(x, otherwise) = ifelse(x > 0, one(otherwise), otherwise)
+@inline one_if_positive(x::Lanes, otherwise::Lanes) =
+    Lanes(SIMD.vifelse(x.values > 0.0, one(x.values), otherwise.values))
+@inline one_if_positive(x::ForwardDiff.Dual{<:Any, Lanes}, otherwise::Lanes) =
+    one_if_positive(ForwardDiff.value(x), otherwise)

@@ -9,6 +9,7 @@ projects = ["examples", "test"]
 [deps]
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 KLU = "ef3ab10e-7fda-4108-b977-705223b18434"
+KiteGeometry = "941ca69c-4b42-4a27-9601-abc4d37bf99e"
 KiteUtils = "90980105-b163-44e5-ba9f-8b1c83bb0533"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 LinearSolve = "7ed4a6bd-45f5-4d41-b270-4a48e9bafcae"
@@ -28,6 +29,7 @@ YAML = "ddb6d928-2868-570f-bddf-ab3f9cf99eb6"
 [compat]
 ForwardDiff = "1.5"
 KLU = "0.6"
+KiteGeometry = "0.8.1"
 KiteUtils = "0.14.2"
 LinearAlgebra = "1"
 LinearSolve = "5.21"

@@ -29,16 +29,19 @@ function delete_objcache()
     return nothing
 end
 
-"""Run a single simulation without the native code cache, to see the full compile time. It uses a
-new Julia process, because this session keeps its compiled code in memory. So it leaves no `model`
-and `sol` here."""
-function sim_saddle_clean(; core = nothing)
+"""Delete the native code cache, then run the script `name` of this folder in a new Julia process."""
+function run_clean(name, core)
     delete_objcache()
-    script = joinpath(@__DIR__, "saddle_form.jl")
+    script = joinpath(@__DIR__, name)
     command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script`
     success(run(ignorestatus(on_core(command, core)))) || println("The simulation failed.")
     return nothing
 end
+
+"""Run a single simulation without the native code cache, to see the full compile time. It uses a
+new Julia process, because this session keeps its compiled code in memory. So it leaves no `sam`
+and `sam_log` here."""
+sim_saddle_clean(; core = nothing) = run_clean("saddle_form.jl", core)
 
 """The checkout of SymbolicAWEModels.jl: the environment variable SAW_PATH, or else a folder next to
 this repository. `nothing` if there is none."""

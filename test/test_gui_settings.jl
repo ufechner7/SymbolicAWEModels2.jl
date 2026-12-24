@@ -47,3 +47,4 @@ include(joinpath(dirname(@__DIR__), "examples", "gui_settings.jl"))
         @test occursin(gui_pattern(key), default)
     end
 end
+nothing

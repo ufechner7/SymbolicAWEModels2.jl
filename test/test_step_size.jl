@@ -19,3 +19,4 @@ include("saddle_setup.jl")
         @test resumed.u[end] ≈ pi_control.u[end] atol = 1e-3
     end
 end
+nothing

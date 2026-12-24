@@ -69,11 +69,52 @@ They solve the linear systems with KLU on the whole matrix. With `_schur` append
 `dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
 prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
-The same as a script, with timing:
+The same simulation as a script, with timing. It uses the API of SymbolicAWEModels.jl, described below, instead of
+`load_model` and `simulate`:
 
 ```bash
 ./bin/run_julia examples/saddle_form.jl
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
+```
+
+The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points
+and segments, without tethers, pulleys, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
+and `v_wind` only has to be larger than 0:
+
+```julia
+set = Settings("system.yaml")  # in the folder given by set_data_path
+definition, transforms = load_authoring(joinpath(get_data_path(), "points.yaml"); set)
+sam = SymbolicAWEModel(set, definition; transforms)
+init!(sam)
+next_step!(sam; dt = 0.05)
+run_value(sam, :points, :test_point, :pos_w)
+```
+
+The script `examples/hanging_line.jl` is a complete example with points and segments: a lamp on a line between two
+poles, first at rest, then in the wind, then with the line tightened. Its files are in `data/hanging_line`.
+
+```bash
+./bin/run_julia examples/hanging_line.jl
+```
+
+The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
+
+What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
+
+`set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
+and the values of a segment, such as its rest length. With a
+`Logger`, the states are saved in the format of KiteUtils.jl:
+
+```julia
+logger, state = Logger(sam, 100), SysState(sam)
+set_run_value!(sam, :points, :test_point, :vel_w, [0, 0, 5])
+for _ in 1:100
+    next_step!(sam; dt = 0.05)
+    update_sys_state!(state, sam)
+    log!(logger, state)
+end
+save_log(logger, "points")
 ```
 
 In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
@@ -94,11 +135,14 @@ solvers stop at each change and at each sample, every 0.05 s. In your own code, 
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
-`output/saddle_form.arrow`, `output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
+`output/saddle_form.arrow`,
+`output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
 `output/saddle_form_casadi.arrow` for `sim_casadi` and
 `sim_casadi_clean`. Read it with `load_log` of KiteUtils.
 The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
 1.14), to show the full compile time. All projects share this cache, so their next start is slower.
+`sim_saddle` and `sim_saddle_clean` build the net from points and segments, and simulate it with `init!` and `next_step!`, see
+`examples/saddle_form.jl` and `examples/saddle_model.jl`.
 The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
 SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
 `SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
@@ -132,10 +176,12 @@ The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_c
 and with the environment variable `SAW=true` also `sim_saw_clean`, with both backends, with the settings of `data/gui.yml`, all on one
 core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
+The times of the runs include logging, also in the reports of the simulations: collecting the states at each sample in
+memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
 
-Precompiling the package simulates a small net with each solver and saves a log, so that the first simulation in
-a session compiles less. This takes about 20 s after each change in `src/`. To switch it off, see
+Precompiling the package simulates two small models with each solver and saves a log, so that the first simulation in
+a session compiles less. This takes about 40 s after each change in `src/`. To switch it off, see
 `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark

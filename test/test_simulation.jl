@@ -49,3 +49,4 @@ include("saddle_setup.jl")
         @test position(model, simulate(model)) ≈ [0.359243531, 0.359243531, 2.442119949] atol = 2e-6
     end
 end
+nothing

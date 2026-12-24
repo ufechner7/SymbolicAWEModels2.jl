@@ -12,14 +12,15 @@ struct SpringJacobian{K <: SpringKernel}
     pattern::SparseMatrixCSC{Float64, Int}
     kinematic::Vector{Int}        # the places of d(position rate)/d(velocity) = I
     diagonal::Vector{Int}         # the places of the diagonal of the velocity block
-    damping_rate::Vector{Float64} # the world-frame damping over the mass, of each velocity row
     # The springs in blocks of LANES, and the place of each entry of the Jacobian of each, with one
     # over the mass of its row: [lane, entry, block]. An entry of a fixed node has the factor 0 and
     # the place 1, to need no branch. So have the springs that fill up the last block. Where the
-    # factor is 0, the derivative is not used: it is NaN for a spring of length zero.
+    # factor is 0, the derivative is not used: it is NaN for a spring of length zero. The factors have the
+    # masses of the start, see `scale_to_masses!`.
     blocks::Vector{NTuple{LANES, Int}}
     places::Array{Int, 3}
     factors::Array{Float64, 3}
+    point_places::Array{Int, 3}   # of the drag of each free node itself: [force, input, node]
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -50,14 +51,17 @@ function SpringJacobian(kernel::SpringKernel)
         places[lane, e, block] = place(entry...)
         factors[lane, e, block] = inv_mass(entry[1])
     end
-    damping_rate = repeat(kernel.damping .* kernel.inv_mass; inner = 3)
+    # the inputs are the position of the node, then its velocity
+    point_places = [place(3nfree + 3f - 3 + r, (j > 3 ? 3nfree - 3 : 0) + 3f - 3 + j)
+                    for r in 1:3, j in 1:6, f in 1:nfree]
     return SpringJacobian(kernel, pattern, place.(positions, velocities),
-                          place.(velocities, velocities), damping_rate, blocks,
-                          places, factors)
+                          place.(velocities, velocities), blocks, places, factors,
+                          point_places)
 end
 
 function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
+    nodes, columns = current_values(k, p)
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
@@ -66,9 +70,10 @@ function (jac::SpringJacobian)(J, u, p, _t)
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
-    values[jac.diagonal] .= .-jac.damping_rate
+    fixed_masses = k.point_drag === nothing
+    fixed_masses && add_node_damping!(values, jac, nodes)
     @inbounds for (b, springs) in enumerate(jac.blocks)
-        constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), (m.stiffness, m.damping, m.rest))
+        constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), columns)
         ends = map(s -> (@inline spring_inputs(position, velocity, m, m.springs[s])), springs)
         inputs = SVector(ntuple(i -> Lanes(l -> @inbounds ends[l][i]), Val(12)))
         rows = force_derivatives(constants, k.drag, inputs, wind)
@@ -81,6 +86,54 @@ function (jac::SpringJacobian)(J, u, p, _t)
             for l in 1:LANES
                 values[jac.places[l, e, b]] += rates[l]
             end
+        end
+    end
+    if !fixed_masses
+        scale_to_masses!(values, jac, nodes)
+        add_node_damping!(values, jac, nodes)
+    end
+    add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
+    return nothing
+end
+
+"""Add the derivatives of the world-frame damping to the stored entries `values`."""
+function add_node_damping!(values, jac, nodes)
+    @inbounds for f in eachindex(jac.kernel.inv_mass)
+        (; damping, inv_mass) = node_values(nodes, f)
+        for c in 1:3
+            values[jac.diagonal[3 * (f - 1) + c]] -= damping[c] * inv_mass
+        end
+    end
+    return nothing
+end
+
+"""Correct the derivatives of the forces of the springs in `values`, which have the masses of the start, to the
+masses of `nodes`."""
+function scale_to_masses!(values, jac, nodes)
+    start = jac.kernel.inv_mass
+    # not ==: the parameters are the masses, so that one over them is rounded
+    all(f -> isapprox(node_values(nodes, f).inv_mass, start[f]; rtol = 4eps()), eachindex(start)) && return nothing
+    first_row = 3length(start)  # the velocities follow the positions
+    @inbounds for (i, row) in enumerate(rowvals(jac.pattern))
+        row > first_row || continue
+        f = cld(row - first_row, 3)
+        values[i] *= node_values(nodes, f).inv_mass / start[f]
+    end
+    return nothing
+end
+
+"""Add the derivatives of the air drag of the free nodes themselves to the stored entries `values`."""
+add_point_drag_derivatives!(_values, _jac, _nodes, ::Nothing, _position, _velocity, _wind) = nothing
+function add_point_drag_derivatives!(values, jac, nodes, drag::PointDrag, position, velocity, wind)
+    @inbounds for f in axes(position, 2)
+        (; inv_mass, cd_area) = node_values(nodes, f)
+        iszero(cd_area) && continue
+        inputs = SVector(position[1, f], position[2, f], position[3, f],
+                         velocity[1, f], velocity[2, f], velocity[3, f])
+        force(x) = point_drag_force(drag, cd_area, SVector(x[1], x[2], x[3]), SVector(x[4], x[5], x[6]), wind)
+        rates = ForwardDiff.jacobian(force, inputs)
+        for j in 1:6, r in 1:3
+            values[jac.point_places[r, j, f]] += inv_mass * rates[r, j]
         end
     end
     return nothing

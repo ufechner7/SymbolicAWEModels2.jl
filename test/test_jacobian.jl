@@ -71,3 +71,4 @@ end
         @test_throws "stored completely" solve(LinearProblem(moved, b), SchurLU())
     end
 end
+nothing

@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# A menu to simulate, benchmark and plot the saddle form. In a session of bin/run_julia, type `menu()`.
+# A menu to simulate, benchmark and plot the saddle form, and to run the example of the hanging line.
+# In a session of bin/run_julia, type `menu()`.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -15,8 +16,12 @@ include("gui_settings.jl")
 include("simulations.jl")
 
 """Run a single simulation with the selected settings, and print the report. Leaves
-`model` and `sol` in the session."""
+`sam` and `sam_log` in the session."""
 sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
+
+"""Simulate a lamp on a line between two poles, with the API of SymbolicAWEModels.jl. It does not use the selected
+settings, but those in data/hanging_line. Leaves `sam` and `logger` in the session."""
+sim_hanging_line() = include(joinpath(@__DIR__, "hanging_line.jl"))
 
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
@@ -96,8 +101,20 @@ sim_saddle, sim_saw or sim_casadi. It uses a new Julia process, because GLMakie
 invalidates compiled code: the next simulation in this session would have to compile it again."""
 function plot_saddle()
     output = joinpath(dirname(@__DIR__), "output")
-    isdir(output) && any(endswith(".arrow"), readdir(output)) || sim_saddle()
-    script = joinpath(@__DIR__, "plot_saddle.jl")
+    is_log(file) = startswith(file, "saddle_form") && endswith(file, ".arrow")
+    isdir(output) && any(is_log, readdir(output)) || sim_saddle()
+    return open_plot("plot_saddle.jl")
+end
+
+"""Plot the last simulation of sim_hanging_line, also in a new Julia process."""
+function plot_hanging_line()
+    isfile(joinpath(dirname(@__DIR__), "output", "hanging_line.arrow")) || sim_hanging_line()
+    return open_plot("plot_hanging_line.jl")
+end
+
+"""Run the script `name` of this folder, which opens a window, in a new Julia process."""
+function open_plot(name)
+    script = joinpath(@__DIR__, name)
     command = `$(Base.julia_cmd()) --startup-file=no --project=$(@__DIR__) $script`
     # do not wait: the process runs as long as the window is open
     run(pipeline(detach(command); stdin = devnull, stdout = devnull, stderr); wait = false)
@@ -143,7 +160,8 @@ function select_grid()
 end
 
 """Select the absolute and relative tolerance of the solver, for sim_saddle, sim_saw and sim_casadi."""
-select_tolerance() = select_setting("tolerance", ["0.015", "0.01", "0.0016", "0.001", "0.0001", "1e-5", "1e-6"])
+select_tolerance() =
+    select_setting("tolerance", ["0.015", "0.01", "0.0016", "0.001", "1.2e-4", "0.0001", "1e-5", "1e-6"])
 
 """Select the tolerance of sim_saw, if it shall differ from that of sim_saddle, for example for a similar error
 when sim_saddle uses Rodas5P: the solver of sim_saw is always FBDF."""
@@ -192,10 +210,12 @@ function saddle_menu()
                "sim_saw_clean:      the same as sim_saddle_clean, but with SymbolicAWEModels.jl" => sim_saw_clean,
                "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
+               "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
-               "plot_saddle:        plot the last simulation in 3D" => plot_saddle]
+               "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
+               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

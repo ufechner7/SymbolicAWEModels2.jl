@@ -1,0 +1,273 @@
+# Copyright (c) 2026 Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+# The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
+# `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
+# and fixed points and the segments between them. What is not supported is an error, and never ignored silently.
+
+"""The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
+[`calc_rho`](@ref)."""
+struct AtmosphericModel
+    rho0::Float64
+    height_gnd::Float64
+end
+
+"""As AtmosphericModels.jl: `rho_0` at `temp_ref`, scaled to 15 °C."""
+AtmosphericModel(set::Settings) =
+    AtmosphericModel((15.0 + 273.15) / (set.temp_ref + 273.15) * set.rho_0, set.height_gnd)
+
+"""The wind profile of the settings. For the law 6, it fits the jet to the measured `speeds` at `heights`;
+if these are not valid, the coefficients are NaN, and [`reference_wind`](@ref) is an error if there is wind."""
+function WindProfile(set::Settings)
+    profile = WindProfile(set.profile_law, set.h_ref, set.alpha, set.z0)
+    set.profile_law == 6 && jet_data_problem(set.heights, set.speeds) === nothing || return profile
+    return WindProfile(profile.law, profile.h_ref, profile.alpha, profile.z0, fit_jet(set.heights, set.speeds))
+end
+
+"""All settings that the wind profile depends on. The measured values count only for the law 6."""
+profile_settings(set) = (set.profile_law, set.h_ref, set.alpha, set.z0,
+                         set.profile_law == 6 ? (set.heights, set.speeds) : nothing)
+
+"""The loads on the points of a [`SymbolicAWEModel`](@ref), and what they depend on. [`point_loads!`](@ref) writes
+the state and the loads into the same vectors each time, so that [`update_sys_state!`](@ref) allocates nothing."""
+mutable struct PointLoads
+    # what stays the same until a parameter changes
+    const ends::Vector{Tuple{Int, Int}}            # the points of each segment
+    const constants::Vector{NTuple{6, Float64}}    # of each segment, see `constant_columns`
+    const masses::Vector{Float64}                  # of all points [kg], with those of the segments
+    const starts::Vector{SVector{3, Float64}}      # of all points [m]: the fixed ones stay there
+    const own_drag::PointDrag                      # of all points, also the fixed ones
+    const law::SegmentLaw                          # without the values of the segments, which are in `constants`
+    # the state
+    time::Float64                                  # [s]
+    gravity::Float64                               # [m/s²]
+    wind::SVector{3, Float64}                      # see `reference_wind`
+    const positions::Vector{SVector{3, Float64}}   # [m]
+    const velocities::Vector{SVector{3, Float64}}  # [m/s]
+    # the results [N]
+    const drags::Vector{SVector{3, Float64}}
+    const forces::Vector{SVector{3, Float64}}
+    const tensions::Vector{Float64}
+end
+
+"""
+    SymbolicAWEModel(set, definition::SystemDefinition; transforms = [])
+
+A run of `definition` with the settings `set`, as in SymbolicAWEModels.jl. `set` can be `nothing` for a
+model that is only read. The rates of the `transforms`, which `load_authoring` returns, start the points
+moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
+read the results with [`run_value`](@ref).
+
+So far only points and segments are supported: a `definition` with tethers, pulleys, winches, wings or bodies is
+an error.
+"""
+mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
+    const definition::SystemDefinition
+    const set::Union{Nothing, Settings}
+    am::Union{Nothing, AtmosphericModel}  # `init!` takes it from the settings again
+    const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
+    # of all points [m]; `nothing`: the `pos_ENU` of the definition
+    const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
+    # what `set_run_value!` changed since `init!`, by collection, index and quantity
+    const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
+    free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
+    integrator::Any  # nothing before `init!`
+    state_changed::Bool  # by `set_run_value!`: the solver must restart
+    wind_profile::Union{Nothing, WindProfile}  # that of the integrator
+    profile_settings::Any  # a copy of the settings that it was made from
+    cd_tether::Float64  # the drag coefficient of the segments in the integrator
+    loads::Union{Nothing, PointLoads}  # of the integrator; nothing: to be collected again
+end
+
+function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
+    check_supported(definition)
+    pose = KiteGeometry.Pose([SVector{3, Float64}(point.pos_ENU) for point in definition.points],
+                             SVector{3, Float64}[], SMatrix{3, 3, Float64, 9}[])
+    velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
+    return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
+                            velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
+                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), free_indices(definition), nothing, false, nothing,
+                            nothing, NaN, nothing)
+end
+
+"""An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
+function check_supported(definition)
+    blocks = (:spanwise_stations, :pulleys, :tethers, :winches, :wings, :canopy_faces, :bodies,
+              :tubes)
+    used = filter(block -> !isempty(getproperty(definition, block)), blocks)
+    isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
+                             "only points and segments")
+    isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
+                                        "$(join(keys(definition.extras), ", ")). Only points and segments are supported")
+    return nothing
+end
+
+"""The index of each point of `definition` among its free points, 0 for a fixed one."""
+function free_indices(definition)
+    moving = [point_type(point) != STATIC for point in definition.points]
+    return cumsum(moving) .* moving
+end
+
+"""The position of point `i` [m] at which [`init!`](@ref) starts it."""
+start_position(sam, i) =
+    something(sam.start_positions[i], SVector{3, Float64}(sam.definition.points[i].pos_ENU))
+
+"""The kernel of the points and segments of `sam`, with their present parameters."""
+function point_kernel(sam::SymbolicAWEModel)
+    (; points, segments) = sam.definition
+    free = free_indices(sam.definition)
+    moving = findall(>(0), free)
+    isempty(moving) && error("$(sam.definition.metadata.name): there is no free point")
+    foreach(k -> check_segment(sam, k), eachindex(segments))
+    foreach(i -> check_point(sam, i), eachindex(points))
+    masses = total_masses(sam)[moving]
+    foreach((i, mass) -> check_free_point(points[i], mass), moving, masses)
+    # per unit mass, and the kernel needs it in Ns/m
+    damping = [point_parameter(sam, i, :world_frame_damping) for i in moving] .* masses
+    cd_area = [point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in moving]
+    profile = WindProfile(sam.set)
+    # also without drag, because it can be set during the run
+    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile, cd_area)
+    constants = [segment_constants(sam, k) for k in eachindex(segments)]
+    column(n) = Float64[values[n] for values in constants]
+    mesh = SpringMesh([start_position(sam, i) for i in eachindex(points)], free,
+                      Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
+                      column(3), column(1), column(2))
+    law = isempty(segments) ? nothing :
+          SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
+    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
+end
+
+"""An error if a value of point `i`, free or fixed, is not possible."""
+function check_point(sam, i)
+    for quantity in (:area, :drag_coeff)
+        problem = point_problem(quantity, point_parameter(sam, i, quantity))
+        problem === nothing || error("point $(sam.definition.points[i].name): $quantity must be $problem")
+    end
+    return nothing
+end
+
+"""An error if the free `point` with the total `mass` [kg] has none, or has a property that is not supported yet."""
+function check_free_point(point, mass)
+    mass > 0 || error("point $(point.name): a free point needs a positive extra_mass, or a segment with a density")
+    something(point.fix_sphere, false) && error("point $(point.name): fix_sphere is not supported yet")
+    something(point.fix_static, false) && error("point $(point.name): fix_static is not supported yet")
+    iszero(something(point.apparent_mass, 0.0)) ||
+        error("point $(point.name): apparent_mass is not supported yet")
+    return nothing
+end
+
+"""An error if a value of segment `k` is missing or not possible."""
+function check_segment(sam, k)
+    name = sam.definition.segments[k].name
+    for quantity in SEGMENT_PARAMETERS
+        problem = segment_problem(quantity, segment_parameter(sam, k, quantity))
+        problem === nothing || error("segment $name: $quantity must be $problem")
+    end
+    allunique(segment_points(sam, k)) || error("segment $name: its ends are the same point")
+    iszero(segment_parameter(sam, k, :unit_damping)) &&
+        @warn "segment $name: there is no damping" maxlog = 1 _id = Symbol(name)
+    return nothing
+end
+
+"""The wind of the settings, to be multiplied by [`wind_factor`](@ref): the wind [m/s] at the height `h_ref`,
+or for the law 6, whose speed comes from the measured values and not from `v_wind`, its direction as a vector of
+the length 1. An error if the profile is not supported, or lacks a value. Without wind, it does not matter."""
+function reference_wind(set)
+    law, h_ref, z0 = set.profile_law, set.h_ref, set.z0
+    (law == 0 || iszero(set.wind_vec)) && return set.wind_vec
+    if law == 6
+        problem = jet_data_problem(set.heights, set.speeds)
+        problem === nothing || error("profile_law 6 needs $problem")
+        return normalize(set.wind_vec)
+    end
+    law in 1:3 || error("profile_law is $law: only 0 to 3 and 6 are supported yet")
+    h_ref > 0 || error("profile_law $law needs a positive h_ref, not $h_ref")
+    law == 1 || 0 < z0 < h_ref || error("profile_law $law needs a z0 between 0 and h_ref = $h_ref, not $z0")
+    return set.wind_vec
+end
+
+const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer than any run
+
+"""
+    init!(sam::SymbolicAWEModel; prn = true)
+
+Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
+anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
+positions and velocities, as the start of these points, and drops the others. The solver is `sam.set.solver`,
+in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
+"""
+function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
+    set, name = sam.set, sam.definition.metadata.name
+    set === nothing && error("init!: $name has no settings")
+    check_supported(sam.definition)  # it can have changed
+    prn && @info "Initializing $name model..."
+    solver_name = lowercase(set.solver)
+    solver = build_solver(solver_name)
+    # from here on, the values are those of the definition again
+    sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
+    empty!(sam.parameters)
+    sam.loads = nothing
+    sam.am = AtmosphericModel(set)
+    kernel = point_kernel(sam)
+    prob = build_problem(kernel, RUN_DURATION, solver_name;
+                         velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
+    set_wind!(prob.p, reference_wind(set))
+    set_start_rates!(prob)
+    integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
+                      save_everystep = false)
+    keep_stored_zeros!(integrator.cache)
+    sam.wind_profile = WindProfile(set)
+    sam.profile_settings = deepcopy(profile_settings(set))
+    sam.cd_tether = set.cd_tether
+    sam.integrator = integrator
+    return integrator
+end
+
+"""
+    next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+
+Simulate the next `dt` seconds. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
+step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
+`speeds`) is an error: it needs a new `init!`.
+`vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
+"""
+function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+    integrator = sam.integrator
+    integrator === nothing && error("next_step! called before init!")
+    profile_settings(sam.set) == sam.profile_settings ||
+        error("next_step!: the wind profile has changed, call init! again")
+    wind = reference_wind(sam.set)
+    if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
+       sam.cd_tether != sam.set.cd_tether
+        set_wind!(integrator.p, wind)
+        set_gravity!(integrator.p, sam.set.g_earth)
+        if sam.cd_tether != sam.set.cd_tether
+            sam.cd_tether = sam.set.cd_tether
+            sam.loads = nothing
+            foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments))
+        end
+        # as in `simulate`: the multistep methods must not restart
+        derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
+    end
+    sam.state_changed && restart!(sam)
+    step!(integrator, dt, true)
+    code = SciMLBase.check_error(integrator)
+    code == SciMLBase.ReturnCode.Success || error("Solver unstable at t = $(round(integrator.t; digits = 4)): $code")
+    return nothing
+end
+
+"""Restart the solver of `sam` at the present time, after a jump of the state."""
+function restart!(sam)
+    integrator = sam.integrator
+    prob = integrator.sol.prob
+    if prob isa SciMLBase.DAEProblem  # it needs the rates that belong to the new state
+        rates = zero(integrator.u)
+        prob.f(rates, zero(rates), integrator.u, integrator.p, integrator.t)  # 0 - f(u, p, t)
+        integrator.du .= .-rates
+    end
+    SciMLBase.reinit!(integrator, copy(integrator.u); t0 = integrator.t, tf = RUN_DURATION, reset_dt = true)
+    keep_stored_zeros!(integrator.cache)
+    sam.state_changed = false
+    return nothing
+end
