@@ -106,10 +106,10 @@ function BlockFactors(W::SparseMatrixCSC)
         row = rowvals(W)[k] - n
         row > 0 && row % 3 == 1 && push!(pairs, (cld(row, 3), node))
     end
-    starts(offset) = [ntuple(c -> place(W, n + 3i - 2, offset + 3j - 3 + c), Val(3)) for (i, j) in pairs]
+    starts(offset) = [ntuple(c -> column_start(W, n + 3i - 2, offset + 3j - 3 + c), Val(3)) for (i, j) in pairs]
     sstarts, rstarts = starts(n), starts(0)
-    9 * 2length(pairs) + 2n == nnz(W) && all(allunique(Iterators.flatten(s)) for s in (sstarts, rstarts)) ||
-        error("SchurLU: the blocks of 3 × 3 numbers of W must be stored completely")
+    # `column_start` has checked the blocks of `pairs`: there must be no other entries
+    9 * 2length(pairs) + 2n == nnz(W) || error(INCOMPLETE_BLOCKS)
 
     order, neighbors = elimination_order(nodes, pairs)
     step = invperm(order)
@@ -139,6 +139,17 @@ end
 function place(W::SparseMatrixCSC, row, col)
     k = first(nzrange(W, col)) - 1 + searchsortedfirst(view(rowvals(W), nzrange(W, col)), row)
     k in nzrange(W, col) && rowvals(W)[k] == row || error("SchurLU: the entry ($row, $col) of W must be stored")
+    return k
+end
+
+const INCOMPLETE_BLOCKS = "SchurLU: the blocks of 3 × 3 numbers of W must be stored completely"
+
+"""The place in `nonzeros(W)` of the first number of a column of a block, the entry (row, col). An error if
+the three numbers are not stored one after the other, as `load3` reads them."""
+function column_start(W::SparseMatrixCSC, row, col)
+    k = place(W, row, col)
+    k + 2 <= last(nzrange(W, col)) && rowvals(W)[k + 1] == row + 1 && rowvals(W)[k + 2] == row + 2 ||
+        error(INCOMPLETE_BLOCKS)
     return k
 end
 

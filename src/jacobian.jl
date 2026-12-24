@@ -15,7 +15,8 @@ struct SpringJacobian{K <: SpringKernel}
     damping_rate::Vector{Float64} # the world-frame damping over the mass, of each velocity row
     # The springs in blocks of LANES, and the place of each entry of the Jacobian of each, with one
     # over the mass of its row: [lane, entry, block]. An entry of a fixed node has the factor 0 and
-    # the place 1, to need no branch. So have the springs that fill up the last block.
+    # the place 1, to need no branch. So have the springs that fill up the last block. Where the
+    # factor is 0, the derivative is not used: it is NaN for a spring of length zero.
     blocks::Vector{NTuple{LANES, Int}}
     places::Array{Int, 3}
     factors::Array{Float64, 3}
@@ -78,7 +79,9 @@ function (jac::SpringJacobian)(J, u, p, _t)
         for j in 1:12, r in 1:6
             e = r + 6 * (j - 1)
             start = 1 + LANES * (e - 1 + 72 * (b - 1))
-            rates = rows[r][j].values * SIMD.vload(SIMD.Vec{LANES, Float64}, jac.factors, start)
+            factor = SIMD.vload(SIMD.Vec{LANES, Float64}, jac.factors, start)
+            # not only the product, because 0 * NaN is NaN
+            rates = SIMD.vifelse(factor == 0.0, zero(factor), rows[r][j].values * factor)
             for l in 1:LANES
                 values[jac.places[l, e, b]] += rates[l]
             end

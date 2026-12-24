@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "34efdc5f148729f7c68b4b261929dc15b77f67ef"
+project_hash = "38df177f27500ad6cd9f274b9473e2bf0f6c42c2"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1266,6 +1266,13 @@ registries = "General"
 uuid = "34004b35-14d8-5ef3-9330-4cdb6864b03a"
 version = "0.3.31"
 
+[[deps.IOCapture]]
+deps = ["Logging", "Random"]
+git-tree-sha1 = "0ee181ec08df7d7c911901ea38baf16f755114dc"
+registries = "General"
+uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
+version = "1.0.0"
+
 [[deps.ImageAxes]]
 deps = ["AxisArrays", "ImageBase", "ImageCore", "Reexport", "SimpleTraits"]
 git-tree-sha1 = "e12629406c6c4442539436581041d372d69c55ba"
@@ -1858,6 +1865,13 @@ version = "0.24.17"
     [deps.Makie.weakdeps]
     DynamicQuantities = "06fc5a27-2a28-4c7c-a15d-362465fb6821"
 
+[[deps.Malt]]
+deps = ["Distributed", "Logging", "RelocatableFolders", "Serialization", "Sockets"]
+git-tree-sha1 = "3b0e05e491f2b32da90009fc6669ab8281d64533"
+registries = "General"
+uuid = "36869731-bdee-424d-aa32-cab38c994e3b"
+version = "1.5.0"
+
 [[deps.MappedArrays]]
 git-tree-sha1 = "0ee4497a4e80dbd29c058fcee6493f5219556f40"
 registries = "General"
@@ -2362,6 +2376,13 @@ git-tree-sha1 = "6c490af1fdadf975983184d5d6d6daea61acd830"
 registries = "General"
 uuid = "36c8627f-9965-5494-a995-c6b170f724f3"
 version = "1.58.3+0"
+
+[[deps.ParallelTestRunner]]
+deps = ["Dates", "FileWatching", "IOCapture", "Malt", "Printf", "Random", "Scratch", "Serialization", "Statistics", "StyledStrings", "Test"]
+git-tree-sha1 = "96ff08a7d0cef426ae57dd1857d3d0e7875ac878"
+registries = "General"
+uuid = "d3525ed8-44d0-4b2c-a655-542cee43accc"
+version = "2.10.0"
 
 [[deps.Parameters]]
 deps = ["OrderedCollections", "UnPack"]
