@@ -27,8 +27,10 @@ include("saddle_setup.jl")
     model = load_model(data; file = mesh_file(3), solver = "rodas5p_schur")
     @test position(model, simulate(model)) ≈ [2.499820719, 2.499820719, 1.874865479] atol = 1e-4
 
-    model = load_model(data; file = mesh_file(5), solver = "fbdf_schur")
-    @test position(model, simulate(model)) ≈ [1.249814565, 1.249814565, 1.093539614] atol = 1e-4
+    # Without pre-stretch, the error at the default tolerance is 4e-4 m, and depends on rounding.
+    # So compare with the result of rodas5p for a tolerance of 1e-9
+    model = load_model(data; file = mesh_file(5), solver = "fbdf_schur", tolerance = 1e-5)
+    @test position(model, simulate(model)) ≈ [1.249960503, 1.249960503, 1.093240366] atol = 1e-4
 
     for solver in ("dnordsieckbdf", "dnordsieckbdf_schur")
         model = load_model(data; solver, prestretch = true, tolerance = 1e-7)

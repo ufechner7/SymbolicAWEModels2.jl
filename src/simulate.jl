@@ -60,18 +60,29 @@ set_start_rates!(_prob) = nothing  # an ODEProblem has none
     build_solver(name)
 
 The solver `name`: "fbdf", "rodas5p" or "dnordsieckbdf" with KLU on the whole matrix, or
-"fbdf_schur", "rodas5p_schur" or "dnordsieckbdf_schur" with KLU on its Schur complement
-([`SchurKLU`](@ref)). `DNordsieckBDF` is a method for implicit problems, like that of IDA.
+"fbdf_schur", "rodas5p_schur" or "dnordsieckbdf_schur" with a block LU on its Schur complement
+([`SchurLU`](@ref)). `DNordsieckBDF` is a method for implicit problems, like that of IDA.
 """
 function build_solver(name)
     name == "fbdf" && return FBDF(; linsolve = KLUFactorization())
     name == "rodas5p" && return Rodas5P(; linsolve = KLUFactorization())
-    name == "fbdf_schur" && return FBDF(; linsolve = SchurKLU())
-    name == "rodas5p_schur" && return Rodas5P(; linsolve = SchurKLU())
+    name == "fbdf_schur" && return FBDF(; linsolve = SchurLU())
+    name == "rodas5p_schur" && return Rodas5P(; linsolve = SchurLU())
     name == "dnordsieckbdf" && return DNordsieckBDF(; linsolve = KLUFactorization())
-    name == "dnordsieckbdf_schur" && return DNordsieckBDF(; linsolve = SchurKLU())
+    name == "dnordsieckbdf_schur" && return DNordsieckBDF(; linsolve = SchurLU())
     error("unknown solver $name: must be fbdf, rodas5p or dnordsieckbdf, or one of them with _schur")
 end
+
+"""
+    step_controller(solver)
+
+The step size controller of `solver`. For Rodas5P an I controller: the new step size depends only on the
+error of the last step, as in the driver of symawe-casadi. It needs fewer steps than the default PI
+controller, but its error at the same tolerance is larger. The other solvers use their default, `nothing`.
+"""
+step_controller(_solver) = nothing
+step_controller(solver::Rodas5P) =
+    PIController(Float64, solver; beta1 = 1 / 5, beta2 = 0.0, qmax = 6)  # beta2 = 0: no PI, but I
 
 """
     simulate(model, prob = build_problem(model); wind = nothing, wind_interval = 0.02, options...)
@@ -85,18 +96,25 @@ same at all heights, and acts on the springs with air drag. It is evaluated ever
 and held constant until the next time. The solver stops at each change, and goes on
 with the same step size. FBDF and DNordsieckBDF do not restart there: with FBDF this makes the error larger, because
 its first step after a restart has order 1.
+
+Rodas5P shortens a step to end at a stop, and by default goes on with the step size from before that. With
+`resume_dt_after_tstop = false` it continues from the short step, which takes more steps.
+It uses an I controller for the step size, see [`step_controller`](@ref). With `controller = nothing` it uses the
+default of OrdinaryDiffEq, a PI controller: more steps, but a smaller error at the same tolerance.
 """
 function simulate(model::SpringModel, prob = build_problem(model); wind = nothing, wind_interval = 0.02,
                   options...)
     changes = wind === nothing ? Float64[] : wind_times(model.duration, wind_interval)
-    options = (; model.solver_options..., options...)
+    solver = build_solver(model.solver)
+    options = (; resume_dt_after_tstop = solver isa Rodas5P, controller = step_controller(solver),
+               model.solver_options..., options...)
     if !isempty(changes)
         model.drag === nothing && error("$(model.name): wind needs springs with air drag")
         options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))
     end
     set_wind!(prob.p, wind === nothing ? zeros(3) : wind(0.0))  # also resets that of an earlier run
     set_start_rates!(prob)  # they depend on the wind
-    integrator = init(prob, build_solver(model.solver); save_everystep = false,
+    integrator = init(prob, solver; save_everystep = false,
                       saveat = Float64[],  # the same type as sample_times: no new compile
                       options...)
     keep_stored_zeros!(integrator.cache)

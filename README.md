@@ -56,17 +56,18 @@ report(model, sol)
 ```
 
 `load_model` also takes another mesh file and solver, for example
-`load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p")`.
+`load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p_schur")`.
 See `?load_model` for the file format. The solvers are:
 
 | Solver | Method |
 |---|---|
 | `fbdf` | FBDF, a multistep method |
-| `rodas5p` | Rodas5P, a Rosenbrock method |
+| `rodas5p` | Rodas5P, a Rosenbrock method, with an I controller for the step size |
 | `dnordsieckbdf` | DNordsieckBDF, a multistep method for implicit problems, like that of IDA |
 
 They solve the linear systems with KLU on the whole matrix. With `_schur` appended, such as
-`dnordsieckbdf_schur`, the default of the menu, they use KLU on its Schur complement.
+`dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
+prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
 The same as a script, with timing:
 
@@ -121,14 +122,14 @@ These tolerances give a similar error for grid size 10:
 | springs | `tolerance`, with solver | `saw_tolerance` | `casadi_tolerance` |
 |---|---|---:|---:|
 | Dyneema (the defaults) | 1e-5, `dnordsieckbdf_schur` | 0.0001 | 8e-5 |
-| of the mesh file, without pre-stretch | 0.015, `rodas5p` | 0.0001 | 0.0016 |
+| of the mesh file, without pre-stretch | 0.001, `rodas5p_schur` | 0.0001 | 0.0016 |
 
 `sim_casadi` needs [uv](https://docs.astral.sh/uv/), which installs the Python
 packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
 earlier runs, to show the full build time. The integrator is copied from
 [symawe-casadi](casadi/symawe_casadi/README.md).
-The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean`, `sim_saddle_clean`
-and `sim_saw_clean`, the last one with both backends, with the settings of `data/gui.yml`, all on one
+The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean` and `sim_saddle_clean`,
+and with the environment variable `SAW=true` also `sim_saw_clean`, with both backends, with the settings of `data/gui.yml`, all on one
 core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
 `show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
@@ -138,6 +139,8 @@ a session compiles less. This takes about 20 s after each change in `src/`. To s
 `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
+
+The newest results for CasADi and this package are in [docs/bench_all_simd.md](docs/bench_all_simd.md).
 
 The table in [docs/bench_all.md](docs/bench_all.md) compares CasADi, this package and both backends of
 SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Linux:
@@ -176,7 +179,7 @@ SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Lin
    backend. It deletes Julia's native code cache, so the next start of other projects is slower:
 
    ```bash
-   ./bin/run_julia examples/bench_all.jl
+   SAW=true ./bin/run_julia examples/bench_all.jl
    ```
 
    The table is printed and saved to `output/bench/<timestamp>.md`.

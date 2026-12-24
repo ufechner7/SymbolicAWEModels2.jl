@@ -4,7 +4,7 @@ environment_id = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 environment_name = "SymbolicAWEModels2"
 julia_version = "1.14.0-rc1"
 manifest_format = "2.2"
-project_hash = "56f39cff28e407c67238d364ae4b08bbb41876ee"
+project_hash = "1c35de81250caf2f22ec879f20eb3d4005786ae1"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -4260,7 +4260,7 @@ version = "7.14.0+1"
     edition = "1.13"
 
 [[deps.SymbolicAWEModels2]]
-deps = ["ForwardDiff", "KLU", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "YAML"]
+deps = ["ForwardDiff", "KLU", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "YAML"]
 path = "."
 uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 version = "0.1.0"
