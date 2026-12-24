@@ -74,6 +74,17 @@ function build_solver(name)
 end
 
 """
+    step_controller(solver)
+
+The step size controller of `solver`. For Rodas5P an I controller: the new step size depends only on the
+error of the last step, as in the driver of symawe-casadi. It needs fewer steps than the default PI
+controller, but its error at the same tolerance is larger. The other solvers use their default, `nothing`.
+"""
+step_controller(_solver) = nothing
+step_controller(solver::Rodas5P) =
+    PIController(Float64, solver; beta1 = 1 / 5, beta2 = 0.0, qmax = 6)  # beta2 = 0: no PI, but I
+
+"""
     simulate(model, prob = build_problem(model); wind = nothing, wind_interval = 0.02, options...)
 
 Solve `prob`, the problem of `model`, with the solver and the options of `model`; `options`
@@ -88,12 +99,15 @@ its first step after a restart has order 1.
 
 Rodas5P shortens a step to end at a stop, and by default goes on with the step size from before that. With
 `resume_dt_after_tstop = false` it continues from the short step, which takes more steps.
+It uses an I controller for the step size, see [`step_controller`](@ref). With `controller = nothing` it uses the
+default of OrdinaryDiffEq, a PI controller: more steps, but a smaller error at the same tolerance.
 """
 function simulate(model::SpringModel, prob = build_problem(model); wind = nothing, wind_interval = 0.02,
                   options...)
     changes = wind === nothing ? Float64[] : wind_times(model.duration, wind_interval)
     solver = build_solver(model.solver)
-    options = (; resume_dt_after_tstop = solver isa Rodas5P, model.solver_options..., options...)
+    options = (; resume_dt_after_tstop = solver isa Rodas5P, controller = step_controller(solver),
+               model.solver_options..., options...)
     if !isempty(changes)
         model.drag === nothing && error("$(model.name): wind needs springs with air drag")
         options = (; options..., tstops = merge_times(get(options, :tstops, Float64[]), changes))

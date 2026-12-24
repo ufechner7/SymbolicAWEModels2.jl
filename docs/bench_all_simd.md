@@ -10,7 +10,7 @@ Problem: grid 10, prestretch true, dyneema true, no wind; without Julia's native
 
 Max. error: the largest distance of any node, at any sample, from a reference solution with a tolerance of at most 1e-8, computed with SymbolicAWEModels2
 
-These are the results of two runs of `bench_all`, one for each solver of SymbolicAWEModels2, on an AMD Ryzen 7 7840U with mains power. The row of CasADi is from the first run; in the second one, its best time was 245.77 ms. This version calculates the Jacobian with SIMD, and Rodas5P resumes the step size after a stop, see [rodas5p_comparison.md](rodas5p_comparison.md).
+These are the results of two runs of `bench_all`, one for each solver of SymbolicAWEModels2, on an AMD Ryzen 7 7840U with mains power. The row of CasADi is from the first run; in the second one, its best time was 245.77 ms. This version calculates the Jacobian with SIMD, and Rodas5P resumes the step size after a stop, see [rodas5p_comparison.md](rodas5p_comparison.md). It does not have the I controller for Rodas5P yet: with it, `rodas5p_schur` takes 380 ms at a tolerance of 8e-5, with a max. error of 0.00047 m.
 
 - For repeated simulations, `dnordsieckbdf_schur` is the fastest: it takes 27 % less time than CasADi, at a similar error.
 - For a single simulation in a new session, `rodas5p_schur` is the fastest, because less code has to be compiled.

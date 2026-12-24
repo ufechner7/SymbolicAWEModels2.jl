@@ -17,7 +17,7 @@ The method is the same: the coefficients `A` and `C` are identical, and so are g
 
 | | CasADi driver | this package |
 |---|---|---|
-| Step size controller | I: `0.9 * err^(-1/5)`, growth of at most 6 | PI: exponents 7/50 and 2/25, growth of at most 10 |
+| Step size controller | I: `0.9 * err^(-1/5)`, growth of at most 6 | the same since this comparison, see [Improvements](#improvements); before, PI: exponents 7/50 and 2/25, growth of at most 10 |
 | Before a sample time | splits the rest in two if the step would pass its middle | shortens the last step |
 | After a shortened step | keeps the earlier, larger step size | the same since this comparison, see [Improvements](#improvements); before, it continued from the short step |
 | After a rejected step | reuses the Jacobian and the first rate | reuses only the Jacobian |
@@ -103,8 +103,30 @@ The effect of the third change, for the problem of the benchmark, with resume in
 | `dnordsieckbdf_schur`, 1e-5 [ms] | 189 | 176 |
 | `fbdf_schur`, 1e-5 [ms] | 406 | 366 |
 
-With these changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi, see
+With these three changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi, see
 [bench_all_simd.md](bench_all_simd.md). Before, `rodas5p` took 919 ms.
+
+4. `simulate` uses the I controller of the driver for Rodas5P. Pass `controller = nothing` for the PI controller.
+
+The I controller needs fewer steps, but its error at the same tolerance is larger, so choose a smaller tolerance. The
+results of `rodas5p_schur` with all other changes, grid size 10. The times are from simulations that ran at the same
+time on other cores:
+
+| springs | wind | controller | tolerance | steps | best of 3 runs [ms] | max. error [m] |
+|---|---|---|---:|---:|---:|---:|
+| Dyneema | no | PI | 1.2e-4 | 1438 | 481 | 0.00040 |
+| Dyneema | no | I | 8e-5 | 1111 | 388 | 0.00047 |
+| Dyneema | yes | PI | 1.2e-4 | 1892 | 595 | 0.00045 |
+| Dyneema | yes | I | 8e-5 | 1213 | 400 | 0.00040 |
+| soft | no | PI | 0.015 | 386 | 124 | 0.00077 |
+| soft | no | I | 0.015 | 181 | 62 | 0.017 |
+| soft | no | I | 0.001 | 372 | 132 | 0.00074 |
+
+- With Dyneema, the I controller takes 19 % less time at a similar error, and 33 % less with wind.
+- With the soft springs it has no advantage: at a similar error, it takes about as long.
+
+With all four changes, `bench_all` measured 380 ms for `rodas5p_schur` at 8e-5, with an error of 0.00047 m, against
+254 ms for CasADi in the same run.
 
 The Jacobian of the driver takes 39 µs. Now the factorization is the largest difference to it.
 

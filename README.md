@@ -62,7 +62,7 @@ See `?load_model` for the file format. The solvers are:
 | Solver | Method |
 |---|---|
 | `fbdf` | FBDF, a multistep method |
-| `rodas5p` | Rodas5P, a Rosenbrock method |
+| `rodas5p` | Rodas5P, a Rosenbrock method, with an I controller for the step size |
 | `dnordsieckbdf` | DNordsieckBDF, a multistep method for implicit problems, like that of IDA |
 
 They solve the linear systems with KLU on the whole matrix. With `_schur` appended, such as
@@ -122,7 +122,7 @@ These tolerances give a similar error for grid size 10:
 | springs | `tolerance`, with solver | `saw_tolerance` | `casadi_tolerance` |
 |---|---|---:|---:|
 | Dyneema (the defaults) | 1e-5, `dnordsieckbdf_schur` | 0.0001 | 8e-5 |
-| of the mesh file, without pre-stretch | 0.015, `rodas5p_schur` | 0.0001 | 0.0016 |
+| of the mesh file, without pre-stretch | 0.001, `rodas5p_schur` | 0.0001 | 0.0016 |
 
 `sim_casadi` needs [uv](https://docs.astral.sh/uv/), which installs the Python
 packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
