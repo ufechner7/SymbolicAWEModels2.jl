@@ -54,3 +54,20 @@ end
     @test all(isfinite, nonzeros(J))
     @test J == expected
 end
+
+# Two nodes that are not connected. To move an entry into the block of both nodes keeps the number of
+# entries, and the first row of each block column
+@testset "SchurLU, incomplete blocks" begin
+    dense = [4.0 1 2; 1 5 1; 2 1 6]
+    blocks = kron(sparse(1.0I, 2, 2), sparse(dense))
+    W = [sparse(10.0I, 6, 6) sparse(-1.0I, 6, 6); blocks 2blocks]
+    b = collect(1.0:12)
+    @test solve(LinearProblem(W, b), SchurLU()).u ≈ Matrix(W) \ b
+    for col in (1, 7), row in (8, 9)  # in R and in S, the second and the third row
+        rows, cols, values = findnz(W)
+        rows[findfirst(==((row, col)), collect(zip(rows, cols)))] = 11
+        moved = sparse(rows, cols, values)
+        @test nnz(moved) == nnz(W)
+        @test_throws "stored completely" solve(LinearProblem(moved, b), SchurLU())
+    end
+end
