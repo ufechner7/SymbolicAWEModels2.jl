@@ -12,6 +12,42 @@ At first, at the same tolerance and with the same number of steps, this package 
 make the result more accurate. After the [improvements](#improvements), `rodas5p_schur` is faster
 than the C driver: it takes 185 ms, against 249 ms.
 
+The effect of each change on the time of a simulation, for the problem of the benchmark, at a max. error between 0.0004 m
+and 0.0005 m:
+
+| change | before [ms] | after [ms] | saved [ms] | saved [%] |
+|---|---:|---:|---:|---:|
+| `rodas5p_schur` instead of `rodas5p` | 980 | 687 | 293 | 30 |
+| `resume_dt_after_tstop = true` | 687 | 619 | 68 | 10 |
+| SIMD for the Jacobian, and inlined vector operations for the forces | 614 | 467 | 147 | 24 |
+| I controller, with a tolerance of 8e-5 instead of 1.2e-4 | 457 | 380 | 77 | 17 |
+| LU with 3 × 3 blocks instead of KLU | 380 | 185 | 195 | 51 |
+| **All changes** | **980** | **185** | **795** | **81** |
+
+The times are from the measurements below, which were not all done in the same session. So the time before a change can
+differ from the time after the previous one, and the savings do not add up exactly to the total.
+
+## Old and new implementation
+
+Rodas5P of this package before all changes (`rodas5p`, with KLU on the whole matrix) and after them (`rodas5p_schur`,
+with 3 × 3 blocks), for the problem of the benchmark:
+
+| | calls per step | old | new | old / new | SIMD in the new one |
+|---|---:|---:|---:|---:|---|
+| Right-hand side [µs] | 8 | 7.4 | 5.6 | 1.3 | no |
+| Jacobian [µs] | 1 | 143 | 46 | 3.1 | yes, four springs at once |
+| Factorization [µs] | 1 | 185 | 14.5 | 12.8 | yes, columns of the blocks |
+| Solve [µs] | 8 | 15 | 3.6 | 4.2 | yes, columns of the blocks |
+| Sum of these calls per accepted step [µs] | | 507 | 134 | 3.8 | |
+| Tolerance | | 1.2e-4 | 8e-5 | | |
+| Accepted steps | | 1655 | 1111 | 1.5 | |
+| Rejected steps | | 6 | 97 | | |
+| Best of 3 runs [ms] | | 980 | 185 | 5.3 | |
+| Max. error [m] | | 0.00040 | 0.00047 | | |
+
+The times in µs are per call, except for the sum. The tolerances differ so that the errors are similar. "No" means that
+the code does not use SIMD explicitly; the compiler may still do so.
+
 ## Differences
 
 The method is the same: the coefficients `A` and `C` are identical, and so are gamma and the error estimate.
@@ -26,6 +62,8 @@ The method is the same: the coefficients `A` and `C` are identical, and so are g
 | Linear solver | LU with 3 × 3 blocks in a fixed order, pivoting only inside larger blocks | KLU with pivoting, on the whole matrix or on its Schur complement (`_schur`) |
 
 ## Time per call
+
+These are the times before the [improvements](#improvements).
 
 An accepted step needs one Jacobian, one factorization, eight solves and eight evaluations of the right-hand side.
 
