@@ -15,15 +15,15 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 The four-point kite KPS4 on a tether with 6 segments, steered to the left and to the right, then pulling out the tether,
 for 30 s:
 
-| Package | Solver | Setup + first run [s] | Best of 3 runs [ms] | Per step [µs] |
-|---|---|---:|---:|---:|
-| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 4.9 | 53.9 | 19.3 |
-| SymbolicAWEModels.jl, kernel backend | FBDF | 19.3 | 171.6 | 80.2 |
+| Package | Solver | Setup + first run [s] | Best of 3 runs [ms] | Realtime factor | Per step [µs] |
+|---|---|---:|---:|---:|---:|
+| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 3.0 | 52.9 | 567 | 18.9 |
+| SymbolicAWEModels.jl, kernel backend | FBDF | 19.3 | 171.6 | 175 | 80.2 |
 
 Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include compilation,
-without Julia's native code cache, but not loading the package. Measured with Julia 1.14.0-rc1 on an AMD Ryzen 7 7840U, with
-`sim_kite_clean` and `sim_kite_saw_clean` of the menu. A comparison at a similar error, with more kites and solvers, is in
-[docs/bench_kite.md](docs/bench_kite.md).
+without Julia's native code cache, but not loading the package. The realtime factor is the simulated time divided by the
+best time. Measured with Julia 1.14.0-rc1 on an AMD Ryzen 7 7840U, with `sim_kite_clean` and `sim_kite_saw_clean` of the
+menu. A comparison at a similar error, with more kites and solvers, is in [docs/bench_kite.md](docs/bench_kite.md).
 
 ## Requirements
 
