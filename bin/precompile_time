@@ -1,0 +1,50 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: MIT
+#
+# Measure how long it takes to precompile SymbolicAWEModels2, without its dependencies.
+#
+#   bin/precompile_time [--help]
+#
+# The compiled files go to a temporary folder, so those in ~/.julia are neither used nor changed.
+# Since Julia 1.14, Julia also keeps native code in a cache. The first time is with an empty cache.
+# The following ones are with a full cache, as when the package is precompiled again.
+#
+# Settings are passed as environment variables:
+#   REPEATS        precompilations after the first (default 2)
+#   JULIA_CHANNEL  juliaup channel, such as 1.13 (default: that of juliaup)
+# for example
+#   REPEATS=1 JULIA_CHANNEL=1.13 bin/precompile_time
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+case "${1:-}" in
+    -h|--help) sed -n '5,/^set -/p' "${BASH_SOURCE[0]}" | sed -e '/^set -/d' -e 's/^# \{0,1\}//'; exit 0 ;;
+    "") ;;
+    *) echo "usage: bin/precompile_time [--help]" >&2; exit 2 ;;
+esac
+
+REPEATS=${REPEATS:-2}
+[[ $REPEATS =~ ^[1-9][0-9]*$ ]] || { echo "REPEATS must be a positive integer" >&2; exit 2; }
+
+julia=(julia ${JULIA_CHANNEL:++$JULIA_CHANNEL} --startup-file=no --project=.)
+version=$("${julia[@]}" -e 'print(VERSION)')
+manifest=Manifest-v$(cut -d. -f1,2 <<< "$version").toml
+[[ -f $manifest ]] || { echo "no $manifest: run bin/install first" >&2; exit 1; }
+# precompile the dependencies now, so that they do not count
+"${julia[@]}" -e 'using SymbolicAWEModels2'
+
+depots=$("${julia[@]}" -e 'print(join(DEPOT_PATH, ":"))')
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+
+echo "Julia $version, SymbolicAWEModels2 $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with local changes')"
+# Julia writes to the first depot, and finds the dependencies in the others
+JULIA_DEPOT_PATH="$temp:$depots" "${julia[@]}" - "$REPEATS" <<'EOF'
+package = Base.identify_package("SymbolicAWEModels2")
+seconds() = round(@elapsed(Base.compilecache(package)); digits = 1)
+println("first precompilation: ", seconds(), " s")
+again = [seconds() for _ in 1:parse(Int, ARGS[1])]
+println("precompiled again:    ", join(again, " s, "), " s")
+EOF

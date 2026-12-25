@@ -14,6 +14,7 @@ julia --project test/runtests.jl test_wind   # only the test files whose names s
 julia --project test/test_gui_settings.jl    # one test file in this process; there is no filter for single testsets
 bin/jetls                                    # static check of src/, needs bin/install_jetls
 bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
+bin/precompile_time                          # time to precompile the package, without its dependencies
 julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
 bin/run_julia examples/saddle_form.jl [file.yaml] [solver] [bench]
 ```

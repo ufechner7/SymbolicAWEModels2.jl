@@ -128,8 +128,8 @@ the grid size, the tolerance and other settings. It can also run the saddle form
 CasADi, for comparison. See [docs/menu.md](docs/menu.md) for its entries and what they need.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
-in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver
-compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
+in a session compiles less. This takes about 20 s after each change in `src/`; `bin/precompile_time`
+measures it. The first run with another solver compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
 
@@ -205,6 +205,7 @@ julia --project test/runtests.jl test_wind test_log
 | `bin/install` | Install the dependencies |
 | `bin/run_julia` | Start Julia with this project |
 | `bin/bench` | Benchmark the saddle form for several grid sizes and solvers, with the normal settings or as benchmark problem (`PROBLEM=bench`); see `bin/bench --help` |
+| `bin/precompile_time` | Measure how long it takes to precompile the package, without its dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
 | `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
