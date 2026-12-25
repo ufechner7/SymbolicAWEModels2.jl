@@ -53,6 +53,9 @@ bench_pulley() = include(joinpath(@__DIR__, "bench_pulley.jl"))
 """The same as [`bench_pulley`](@ref) for winches."""
 bench_winch() = include(joinpath(@__DIR__, "bench_winch.jl"))
 
+"""The same as [`bench_pulley`](@ref) for kites with flat plates."""
+bench_kite() = include(joinpath(@__DIR__, "bench_kite.jl"))
+
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
     body { font-family: system-ui, sans-serif; margin: 2rem; }
@@ -88,8 +91,8 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bench_saddle, bench_all, bench_pulley, bench_winch or bin/bench in the web browser, or here if
-there is none to open."""
+"""Show the newest table of bench_saddle, bench_all, bench_pulley, bench_winch, bench_kite or bin/bench in the web browser,
+or here if there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
@@ -242,6 +245,7 @@ function saddle_menu()
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
                "bench_winch:        compare SymbolicAWEModels.jl and this package for winches" => bench_winch,
+               "bench_kite:         compare SymbolicAWEModels.jl and this package for kites" => bench_kite,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
                "plot_hanging_line:  plot and replay the last simulation of sim_hanging_line" => plot_hanging_line,

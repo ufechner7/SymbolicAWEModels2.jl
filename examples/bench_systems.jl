@@ -1,14 +1,16 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Compare the speed of this package and of SymbolicAWEModels.jl for the systems of system_speed.jl. For bench_pulley.jl and
-# bench_winch.jl, which describe the settings.
+# Compare the speed of this package and of SymbolicAWEModels.jl for the systems of system_speed.jl. For bench_pulley.jl,
+# bench_winch.jl and bench_kite.jl, which describe the settings.
 
 include("simulations.jl")
 
-const CASES = ["SymbolicAWEModels2" => "FBDF", "SymbolicAWEModels2" => "FBDF_schur",
-               "SymbolicAWEModels2" => "DNordsieckBDF_schur", "SymbolicAWEModels2" => "Rodas5P_schur",
-               "SymbolicAWEModels" => "monolith", "SymbolicAWEModels" => "kernel"]
+# The first one has the given tolerance, and all others get the one that gives the same error. That is the kernel backend,
+# because the search for a tolerance builds and simulates the model many times, which takes longer there.
+const CASES = ["SymbolicAWEModels" => "kernel", "SymbolicAWEModels" => "monolith",
+               "SymbolicAWEModels2" => "FBDF", "SymbolicAWEModels2" => "FBDF_schur",
+               "SymbolicAWEModels2" => "DNordsieckBDF_schur", "SymbolicAWEModels2" => "Rodas5P_schur"]
 
 """Run system_speed.jl with the arguments `args`, and return the numbers that it prints, or `nothing` if it failed."""
 function time_system(project, core, args...)
@@ -27,14 +29,16 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
     tolerance, runs = parse(Float64, get(ENV, "TOLERANCE", "1e-4")), parse(Int, get(ENV, "RUNS", "10"))
     core = Sys.isapple() ? nothing : parse(Int, get(ENV, "CORE", "2"))
     commit(directory) = readchomp(`git -C $directory describe --always --dirty --exclude="*"`)
-    rows, target = String[], nothing  # the error of the first case, for all others
+    rows = String[]
     for size in sizes
+        target = nothing  # the error of the first case with this system, for all others
         reference = tempname()
         time_system(@__DIR__, core, "SymbolicAWEModels2:FBDF", "$kind:$size", min(1e-9, tolerance / 100), 0, reference)
         isfile(reference) || error("the reference solution failed")
         for (package, option) in CASES
             skip(size, option) && continue
             println("$kind $size, $package, $option")
+            flush(stdout)  # to see the progress in a file
             project = package == "SymbolicAWEModels" ? saw : @__DIR__
             result = time_system(project, core, "$package:$option", "$kind:$size", tolerance, runs, reference,
                                  (target === nothing ? () : (target,))...)
@@ -63,8 +67,8 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
 
         SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error \
         is the largest distance of any point, at any sample, from a solution of SymbolicAWEModels2 with a tolerance of \
-        at most 1e-9. The first row has the given tolerance. That of the others is adjusted to an error within 10 % of the \
-        first one. Several tolerances match, because the error jumps up and down; this is their median.
+        at most 1e-9. The first row of each system has the given tolerance. That of the others is adjusted to an error within \
+        10 % of the first one. Several tolerances match, because the error jumps up and down; this is their median.
         """
     file = joinpath(dirname(@__DIR__), "output", "bench", Libc.strftime("%Y%m%d-%H%M%S", time()) * ".md")
     mkpath(dirname(file))

@@ -105,13 +105,14 @@ density of the air (1.5e-7); and when all six solvers give the same result.
 
 Done when these tests pass, with only the changes listed at the start of each file.
 
-### Step 4: Compare the results and the speed
+### Step 4: Compare the results and the speed (done)
 
 - KPS4 in both packages at a tolerance of 1e-8, with a change of the twist during the run: the positions after 5 s must agree
   within 1e-5 m. If the kite is unstable, small differences grow: then compare over a shorter time.
 - A benchmark like `bench_winch.jl`: KPS4 with tethers of 6 and 50 segments, and a wing of 2 × 10 points with a plate each,
   at equal errors, with `FBDF_schur`, `DNordsieckBDF_schur`, `Rodas5P_schur` and the kernel backend of the original.
 - The time of the Jacobian with and without plates, then the decision about SIMD.
+  Decided: no SIMD, see [docs/bench_kite.md](docs/bench_kite.md).
 
 Done when systems without a wing are not slower than before, and the table is in `docs/bench_kite.md`.
 

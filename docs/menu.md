@@ -83,3 +83,6 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
   environment variables, listed at the start of the script.
 - **`bench_winch`** (`examples/bench_winch.jl`) does the same for a mass on 1 or 3 tethers of 20 or 100 segments, each on
   a winch, but only with the kernel backend. The results are in [bench_winch.md](bench_winch.md).
+- **`bench_kite`** (`examples/bench_kite.jl`) does the same for two kites with flat plates that are steered by the twist of
+  their tips: the four-point kite KPS4 on 6 or 50 tether segments, and a wing with 20 plates. The results are in
+  [bench_kite.md](bench_kite.md).
