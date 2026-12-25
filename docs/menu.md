@@ -1,0 +1,82 @@
+# The examples menu
+
+In a session of `bin/run_julia`, `menu()` opens a menu to simulate, benchmark and plot the examples.
+
+## Settings
+
+The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored by git.
+`examples/saddle_form.jl` uses it too, unless you pass a mesh file and solver. `reset_defaults` sets all settings back.
+
+| Entry | Setting | Meaning |
+|---|---|---|
+| `select_solver` | `solver` | the solver of `sim_saddle` |
+| `select_grid` | `grid` | the grid size of the net |
+| `select_prestretch` | `prestretch` | pre-stretched springs or not; replaces the value in the mesh file |
+| `select_dyneema` | `dyneema` | springs of Dyneema, see below |
+| `select_wind` | `v_wind` | mean speed of a gusty wind [m/s], 0 for none |
+| `select_wind_interval` | `wind_interval` | time between two changes of the wind [s] |
+| `select_tolerance` | `tolerance` | absolute and relative tolerance of the solver |
+| `select_saw_tolerance` | `saw_tolerance` | tolerance of `sim_saw`, or `same` as `tolerance` |
+| `select_casadi_tolerance` | `casadi_tolerance` | tolerance of `sim_casadi`, or `same` as `tolerance` |
+| `select_saw_backend` | `saw_backend` | backend of `sim_saw`: `monolith`, or `kernel`, which is closer to this package |
+| `select_runs` | `runs` | number of runs; the best time is reported |
+
+- **Dyneema:** the springs get the stiffness, damping and diameter of the tether of
+  [KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), from `data/saddle_form/dyneema.yaml`: 29 000 times the
+  stiffness of the mesh file. They are always pre-stretched, whatever `prestretch` says.
+- **Wind:** it acts on the springs in all three packages, and is the same at all heights. The solvers stop at each change
+  and at each sample, every 0.05 s.
+
+## Simulations
+
+| Entry | Simulates | Log in `output/` |
+|---|---|---|
+| `sim_saddle` | the saddle form with this package | `saddle_form.arrow` |
+| `sim_saw` | the same with SymbolicAWEModels.jl, always with FBDF | `saddle_form_saw.arrow` |
+| `sim_casadi` | the same with [CasADi](https://web.casadi.org) from Python, always with Rodas5P | `saddle_form_casadi.arrow` |
+| `sim_hanging_line` | a lamp on a line, with its own settings | `hanging_line.arrow` |
+| `sim_pulley` | a pulley on a rope, with its own settings | `pulley.arrow` |
+
+Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line` and `plot_pulley` show the last run. They use a Julia
+process of their own, because loading GLMakie would make the next simulation in the session compile again.
+
+`sim_saddle_clean`, `sim_saw_clean` and `sim_casadi_clean` show the full compile time. The first two delete Julia's
+native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so their next start is slower. The last
+one compiles the C code again.
+
+### Requirements of `sim_saw`
+
+- An installed checkout of SymbolicAWEModels.jl next to this repository, in the folder `SymbolicAWEModels.jl` or
+  `SymbolicAWEModels`, or in that given by the environment variable `SAW_PATH`. There is a warning if it is not the latest
+  version of its `main` branch.
+- It must include [pull request 557](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl/pull/557). Older versions
+  divide the unit stiffness and damping of a spring by its current length, not by its rest length, so without pre-stretch
+  their results are very different.
+
+### Requirements of `sim_casadi`
+
+[uv](https://docs.astral.sh/uv/), which installs the Python packages, and a C compiler. The model is in
+[casadi/saddle_form.py](../casadi/saddle_form.py), the integrator is copied from
+[symawe-casadi](../casadi/symawe_casadi/README.md).
+
+### Tolerances for a similar error
+
+At the same tolerance, the errors of the packages differ. These tolerances give a similar error for grid size 10:
+
+| springs | `tolerance`, with solver | `saw_tolerance` | `casadi_tolerance` |
+|---|---|---:|---:|
+| Dyneema (the defaults) | 1e-5, `dnordsieckbdf_schur` | 0.0001 | 8e-5 |
+| of the mesh file, without pre-stretch | 0.001, `rodas5p_schur` | 0.0001 | 0.0016 |
+
+## Benchmarks
+
+All save a table to `output/bench`; `show_bench_table` shows the newest one in the web browser.
+
+- **`bench_saddle`** compares the solvers of this package with `bin/bench`, without logging.
+- **`bench_all`** (`examples/bench_all.jl`) compares `sim_casadi_clean` and `sim_saddle_clean`, and with the environment
+  variable `SAW=true` also `sim_saw_clean` with both backends. All run on one core: 2, or that of the environment variable
+  `CORE`. The error is the largest distance of any node from an accurate reference solution. The times include logging in
+  memory, but not writing the file; the tables in `docs/` were made earlier, without logging.
+- **`bench_pulley`** (`examples/bench_pulley.jl`) compares this package with both backends of SymbolicAWEModels.jl for 1
+  and 10 pulleys, with tolerances for equal errors, up to 10 %. It needs the checkout described above. Its settings are
+  environment variables, listed at the start of the script.
