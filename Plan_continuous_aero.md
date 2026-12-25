@@ -117,8 +117,7 @@ has the same name as that of KiteGeometry.jl, so import the module only, not its
   the unsteady corrections (`wagner`, `apparent_mass`). `aero_scale_chord` is read but ignored today: with other
   models than `ContinuousAero` it becomes an error too.
 
-State: done for `2plate_kite` with VortexStepMethod.jl 6.1.0. Open: the default manifests, the load time, and the comparison
-for the V3.
+State: done for `2plate_kite` with VortexStepMethod.jl 6.1.0. Open: the load time, and the comparison for the V3.
 
 Done when both test kites give the same sections, weights and offsets as the original, within 1e-12.
 
