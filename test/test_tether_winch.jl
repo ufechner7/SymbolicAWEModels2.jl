@@ -4,8 +4,9 @@
 # test_tether_winch.jl - Winch dynamics tests
 #
 # Copied from SymbolicAWEModels.jl. Changed: the name of the package, and there is no `place!` before `init!`, because this
-# starts from the definition here, and it has no option `remake`. Left out are the tests of `sim_reposition!` and `sim!`
-# (at the end of test 7), and of winch models other than `TorqueWinch` (test 9, and "a winch gain set between steps").
+# starts from the definition here, and it has no option `remake`. The warning about the tether without damping is expected,
+# see `undamped_init!`. Left out are the tests of `sim_reposition!` and `sim!` (at the end of test 7), and of winch models
+# other than `TorqueWinch` (test 9, and "a winch gain set between steps").
 #
 # Tests winch motor dynamics in isolation using zero-stiffness
 # and low-stiffness tethers. Each test verifies one physical
@@ -98,6 +99,11 @@ environment:
     profile_law: 0
 """
 
+"""Start `sam`, whose tether has no damping in the definition, and test that there is a warning about it. So it does not
+appear in the log of the tests."""
+undamped_init!(sam, start! = test_init!) =
+    @test_logs (:warn, "segment tether_seg: there is no damping") start!(sam)
+
 @testset "Winch Tests" begin
     # --- Setup: write YAML files, build model ONCE ---
     tmpdir = mktempdir()
@@ -116,7 +122,7 @@ environment:
     sys, transforms = load_authoring(
         yaml_path; name="winch_test", set=set)
     sam = SymbolicAWEModel(set, sys; transforms)
-    test_init!(sam)
+    undamped_init!(sam)
 
     winch(quantity) = run_value(sam, :winches, :main_winch, quantity)
     set_winch!(quantity, value) =
@@ -131,7 +137,7 @@ environment:
     # Test 1: Brake holds tether velocity at zero
     # ============================================================
     @testset "Brake holds" begin
-        test_init!(sam)
+        undamped_init!(sam)
         set_winch!(:coulomb_friction, 0.0)
         set_winch!(:viscous_coefficient, 0.0)
         set_winch!(:inertia_total, 0.1)
@@ -156,7 +162,7 @@ environment:
         tau_motor = 1.0
 
         for I_test in [0.1, 0.5, 1.0]
-            test_init!(sam)
+            undamped_init!(sam)
             set_winch!(:coulomb_friction, 0.0)
             set_winch!(:viscous_coefficient, 0.0)
             set_winch!(:inertia_total, I_test)
@@ -191,7 +197,7 @@ environment:
         I = 0.1
 
         for f_c in [0.5, 2.0, 5.0]
-            test_init!(sam)
+            undamped_init!(sam)
             set_winch!(:viscous_coefficient, 0.0)
             set_winch!(:inertia_total, 0.1)
             set_winch!(:coulomb_friction, f_c)
@@ -235,7 +241,7 @@ environment:
         I = 0.01
 
         for viscous_test in [50.0, 100.0, 200.0]
-            test_init!(sam)
+            undamped_init!(sam)
             set_winch!(:coulomb_friction, 0.0)
             set_winch!(:inertia_total, 0.01)  # Small I for fast settling
             set_winch!(:viscous_coefficient, viscous_test)
@@ -269,7 +275,7 @@ environment:
 
         unit_k = 50000.0  # Low but not too low [N]
         unit_d = unit_k * 0.1  # damping ratio 0.5, settled well within the 5 s run
-        test_init!(sam)
+        undamped_init!(sam)
         set_winch!(:coulomb_friction, 1.0)
         set_winch!(:viscous_coefficient, 0.5)
         set_winch!(:inertia_total, 0.1)
@@ -309,7 +315,7 @@ environment:
         sam.definition.winches[:main_winch].model.friction_epsilon = 6.0
 
         # Stiff tether to transmit gravity force
-        test_init!(sam)
+        undamped_init!(sam)
         set_winch!(:coulomb_friction, 0.0)
         set_winch!(:inertia_total, 0.01)
         set_winch!(:viscous_coefficient, 100.0)
@@ -504,7 +510,7 @@ environment:
     # rest length without re-placing the structure
     # ============================================================
     @testset "set_unstretched_length! retrims a winched tether" begin
-        test_init!(sam)
+        undamped_init!(sam)
         set_winch!(:brake, true)
         set_seg!(:unit_stiffness, 50000.0)
         set_seg!(:unit_damping, 500.0)
@@ -515,7 +521,7 @@ environment:
         set_unstretched_length!(sam, :main_tether, 48.0)
         # A winched tether's length is integrator state, so it reaches `u0`
         # through a fresh `init!`, which keeps the placement.
-        init!(sam; prn=false)
+        undamped_init!(sam, sam -> init!(sam; prn=false))
 
         @test unstretched_length(sam) ≈ [48.0]
         @test seg(:rest_length) ≈ 48.0
