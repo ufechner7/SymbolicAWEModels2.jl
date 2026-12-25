@@ -105,10 +105,14 @@ The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a 
 anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
 menu are `sim_pulley` and `plot_pulley`, which replays the last run in the same way.
 
+The script `examples/winch.jl` is a mass on a tether from a winch, whose motor lowers and lifts it, until the brake holds
+it. The torque comes from `next_step!(sam; set_values = [torque])`. The entries of the menu are `sim_winch` and
+`plot_winch`. How fast such systems are is in [docs/bench_winch.md](docs/bench_winch.md).
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
-the values of a segment, such as its rest length, and those of a pulley, such as its brake. With a
+the values of a segment, such as its rest length, and those of a pulley or a winch, such as its brake. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
 ```julia

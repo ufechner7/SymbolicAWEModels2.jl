@@ -36,8 +36,9 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_casadi` | the same with [CasADi](https://web.casadi.org) from Python, always with Rodas5P | `saddle_form_casadi.arrow` |
 | `sim_hanging_line` | a lamp on a line, with its own settings | `hanging_line.arrow` |
 | `sim_pulley` | a pulley on a rope, with its own settings | `pulley.arrow` |
+| `sim_winch` | a mass that a winch lowers and lifts, with its own settings | `winch.arrow` |
 
-Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line` and `plot_pulley` show the last run. They use a Julia
+Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley` and `plot_winch` show the last run. They use a Julia
 process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
 `sim_saddle_clean`, `sim_saw_clean` and `sim_casadi_clean` show the full compile time. The first two delete Julia's
@@ -80,3 +81,5 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
 - **`bench_pulley`** (`examples/bench_pulley.jl`) compares this package with both backends of SymbolicAWEModels.jl for 1
   and 10 pulleys, with tolerances for equal errors, up to 10 %. It needs the checkout described above. Its settings are
   environment variables, listed at the start of the script.
+- **`bench_winch`** (`examples/bench_winch.jl`) does the same for a mass on 1 or 3 tethers of 20 or 100 segments, each on
+  a winch. The results are in [bench_winch.md](bench_winch.md).

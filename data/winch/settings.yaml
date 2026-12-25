@@ -1,0 +1,34 @@
+system:
+    log_file: "data/base"  # filename without extension, required by KiteUtils; use / as path delimiter
+    sample_freq:   20              # sample frequency in Hz
+    g_earth:     9.81              # gravitational acceleration [m/s²]
+
+solver:
+    solver: "FBDF"         # or FBDF_schur, Rodas5P, Rodas5P_schur, DNordsieckBDF, DNordsieckBDF_schur
+    abs_tol: 1.0e-5        # absolute tolerance of the solver [m, m/s]
+    rel_tol: 1.0e-5        # relative tolerance of the solver [-]
+
+kite:
+    physical_model: "winch"
+
+tether:
+    cd_tether: 0.958       # drag coefficient of the segments
+    rho_tether:  724.0     # density of the segments      [kg/m³]
+
+winch:
+    drum_radius: 0.1       # radius of the drum                               [m]
+    gear_ratio: 1.0        # speed of the motor over that of the drum         [-]
+    inertia_total: 0.1     # inertia of motor and drum, at the motor     [kg m²]
+    f_coulomb: 5.0         # Coulomb friction, as a force at the tether       [N]
+    c_vf: 10.0             # viscous friction, as a force at the tether    [Ns/m]
+
+environment:
+    v_wind: 6.0              # wind speed at reference height          [m/s]
+    upwind_dir: -90.0        # upwind direction: the wind blows along x [deg]
+    upwind_elevation: 0.0    # angle above east-north plane            [deg]
+    temp_ref: 15.0           # temperature at reference height         [°C]
+    h_ref:  6.0              # reference height for the wind speed     [m]
+    rho_0:  1.225            # air density at zero height and 15 °C    [kg/m³]
+    alpha:  0.08163          # exponent of the wind profile law
+    z0:     0.0002           # surface roughness                       [m]
+    profile_law: 3           # 0=CONSTANT, 1=EXP, 2=LOG, 3=EXPLOG, 6=CUSTOM_JET

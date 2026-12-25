@@ -95,7 +95,10 @@ two winches, and a winch together with a pulley; and when all six solvers give t
 
 Done when these tests pass, with only the changes listed at the start of each file.
 
-### Step 4: Compare the results and the speed
+### Step 4: Compare the results and the speed (done)
+
+The results are in `docs/bench_winch.md`. The segments on a winch use SIMD now: the Jacobian of a tether of 100 segments
+takes 33 µs instead of 84 µs, against 13 µs without a winch.
 
 - The same system in both packages, at a tolerance of 1e-8: positions, tether length and winch speed must agree.
 - A benchmark like `bench_pulley.jl`: 1 and 3 winches, tethers of 20 and 100 segments, at equal errors.
@@ -103,7 +106,7 @@ Done when these tests pass, with only the changes listed at the start of each fi
 
 Done when systems without a winch are not slower than before, and the table is in `docs/`.
 
-### Step 5: Example and documentation
+### Step 5: Example and documentation (done)
 
 - `examples/winch.jl`: a mass on a tether, reeled out and in with a torque, then braked. A plot with the play button
   of `replay.jl`, and entries in the menu.
@@ -117,7 +120,6 @@ Done when systems without a winch are not slower than before, and the table is i
 
 ## Risks
 
-- **Long tethers without SIMD:** the Jacobian could dominate. Step 4 measures it.
 - **Fast winches:** a small `inertia_total` with a stiff tether makes the problem stiff. The implicit solvers should
   handle it, but the number of steps can grow.
 - **Large changes of the length:** the number of segments stays the same, so a tether that gets much longer has long
