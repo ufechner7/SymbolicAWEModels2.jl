@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Uwe Fechner
 # SPDX-License-Identifier: MIT
 #
-# Measure how long it takes to precompile SymbolicAWEModels2, without its dependencies.
+# Measure how long it takes to precompile SymbolicAWEModels2 and its sub-package AWESolvers, each without its
+# dependencies. After a change in src/, only the first of them is precompiled again.
 #
 #   bin/precompile_time [--help]
 #
@@ -42,9 +43,12 @@ trap 'rm -rf "$temp"' EXIT
 echo "Julia $version, SymbolicAWEModels2 $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with local changes')"
 # Julia writes to the first depot, and finds the dependencies in the others
 JULIA_DEPOT_PATH="$temp:$depots" "${julia[@]}" - "$REPEATS" <<'EOF'
-package = Base.identify_package("SymbolicAWEModels2")
-seconds() = round(@elapsed(Base.compilecache(package)); digits = 1)
-println("first precompilation: ", seconds(), " s")
-again = [seconds() for _ in 1:parse(Int, ARGS[1])]
-println("precompiled again:    ", join(again, " s, "), " s")
+seconds(package) = round(@elapsed(Base.compilecache(package)); digits = 1)
+for name in ("AWESolvers", "SymbolicAWEModels2")  # in this order, because the second one needs the first
+    package = Base.identify_package(name)
+    println(name)
+    println("  first precompilation: ", seconds(package), " s")
+    again = [seconds(package) for _ in 1:parse(Int, ARGS[1])]
+    println("  precompiled again:    ", join(again, " s, "), " s")
+end
 EOF

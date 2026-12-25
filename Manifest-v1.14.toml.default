@@ -4,7 +4,7 @@ environment_id = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 environment_name = "SymbolicAWEModels2"
 julia_version = "1.14.0-rc1"
 manifest_format = "2.2"
-project_hash = "f79300cd569ce6d5e721f7b3df7deb09f9c1e5b3"
+project_hash = "cac5a540b2bdf92e63c4477045a148736f72a61a"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -30,6 +30,15 @@ uuid = "14f7f29c-3bd6-536c-9a0b-7339e30b5a3e"
 version = "0.5.4"
 
     [deps.AMD.julia]
+    edition = "1.13"
+
+[[deps.AWESolvers]]
+deps = ["FunctionWrappers", "KiteGeometry", "KiteUtils", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "SymbolicIndexingInterface", "Symbolics"]
+path = "lib/AWESolvers"
+uuid = "d190181b-72f0-4db7-9fad-ca25be055eec"
+version = "0.1.0"
+
+    [deps.AWESolvers.julia]
     edition = "1.13"
 
 [[deps.AbstractFFTs]]
@@ -4270,7 +4279,7 @@ version = "7.14.0+1"
     edition = "1.13"
 
 [[deps.SymbolicAWEModels2]]
-deps = ["ForwardDiff", "FunctionWrappers", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "YAML"]
+deps = ["AWESolvers", "ForwardDiff", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "YAML"]
 path = "."
 uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 version = "0.1.0"

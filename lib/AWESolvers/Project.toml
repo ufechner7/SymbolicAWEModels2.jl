@@ -1,0 +1,33 @@
+name = "AWESolvers"
+uuid = "d190181b-72f0-4db7-9fad-ca25be055eec"
+version = "0.1.0"
+authors = ["Uwe Fechner and contributors"]
+
+[deps]
+FunctionWrappers = "069b7b12-0de2-55c6-9aab-29f3d0a68a2e"
+KiteGeometry = "941ca69c-4b42-4a27-9601-abc4d37bf99e"
+KiteUtils = "90980105-b163-44e5-ba9f-8b1c83bb0533"
+LinearSolve = "7ed4a6bd-45f5-4d41-b270-4a48e9bafcae"
+ModelingToolkit = "961ee093-0014-501f-94e3-6117800e7a78"
+OrdinaryDiffEqBDF = "6ad6398a-0878-4a85-9266-38940aa047c8"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+SIMD = "fdea26ae-647d-5447-a871-4b548cad5224"
+SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+SymbolicIndexingInterface = "2efcf032-c050-4f8e-a9bb-153293bab1f5"
+Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
+
+[compat]
+FunctionWrappers = "1.1"
+KiteGeometry = "0.8.1"
+KiteUtils = "0.14.2"
+LinearSolve = "5.21"
+ModelingToolkit = "11.48"
+OrdinaryDiffEqBDF = "2.5"
+PrecompileTools = "1.2"
+SIMD = "3.7"
+SciMLBase = "3.61"
+SparseArrays = "1"
+SymbolicIndexingInterface = "0.3.57"
+Symbolics = "7.53"
+julia = "1.13, 1.14"

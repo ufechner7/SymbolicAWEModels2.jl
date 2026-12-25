@@ -157,7 +157,9 @@ CasADi, for comparison. See [docs/menu.md](docs/menu.md) for its entries and wha
 
 Precompiling the package simulates the hanging line and a small kite with a winch and plates, with the solver
 `dnordsieckbdf_schur`, so that the first simulation in a session compiles less. This is repeated after each change in
-`src/`; `bin/precompile_time` measures how long it takes. The first run with another solver compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
+`src/`; `bin/precompile_time` measures how long it takes. The solver is in the sub-package `lib/AWESolvers`, which is
+precompiled again only after a change of it. The first run with another solver compiles a bit longer. To switch the
+simulations off, see `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
 
@@ -233,7 +235,7 @@ julia --project test/runtests.jl test_wind test_log
 | `bin/install` | Install the dependencies |
 | `bin/run_julia` | Start Julia with this project |
 | `bin/bench` | Benchmark the saddle form for several grid sizes and solvers, with the normal settings or as benchmark problem (`PROBLEM=bench`); see `bin/bench --help` |
-| `bin/precompile_time` | Measure how long it takes to precompile the package, without its dependencies |
+| `bin/precompile_time` | Measure how long it takes to precompile the package and its sub-package, without the dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
 | `bin/update_default_manifests` | Update the dependencies for Julia 1.13 and 1.14, run the tests and, if they pass, commit the new `.default` manifests |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |

@@ -17,7 +17,7 @@ module SymbolicAWEModels2
 
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays
-using FunctionWrappers: FunctionWrapper
+using AWESolvers: AWESolvers, SchurLU, implicit_problem, keep_stored_zeros!, set_start_rates!
 using YAML: YAML  # for examples/saddle_model.jl
 using SIMD: SIMD
 using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
@@ -55,7 +55,6 @@ include("winch.jl")
 include("plate.jl")
 include("jacobian.jl")
 include("schur_klu.jl")
-include("schur_lu.jl")
 include("problem.jl")
 include("log.jl")
 include("point_model.jl")
