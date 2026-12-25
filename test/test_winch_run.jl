@@ -203,8 +203,10 @@ end
     @test winch_force(sam) == [norm(winch(sam, :force, w)) for w in 1:2]
     foreach(w -> set_winch!(sam, :set_value, calc_steady_torque(sam)[w], w), 1:2)
     @test [winch(sam, :acc, w) for w in 1:2] ≈ [0, 0] atol = 1e-12
-    for wrong in ([1.0], [1.0, 2.0, 3.0], [1.0, NaN])
+    before = copy(sam.integrator.p.tunable)
+    for wrong in ([1.0], [1.0, 2.0, 3.0], [1.0, NaN], [1.0, 2.0 + 1.0im], [1.0, big"1e400"], Any[1.0, "2"])
         @test_throws "set_values" next_step!(sam; set_values = wrong)
+        @test sam.integrator.p.tunable == before
     end
     init!(sam; prn = false)
     @test winch(sam, :set_value) == 0
@@ -284,12 +286,71 @@ end
     sam = load("dynamics", "{model: TorqueWinch, friction_epsilon: 3.0}")
     @test winch(sam, :friction_epsilon, :drum) == 3.0
     @test_throws "only the dynamics TorqueWinch" load("dynamics", "{model: CascadedLengthWinch}")
+    @test_throws "no field friction_epslion" load("dynamics", "{model: TorqueWinch, friction_epslion: 3.0}")
+    @test_throws "friction_epsilon must be a number" load("dynamics", "{model: TorqueWinch, friction_epsilon: small}")
+end
+
+@testset "the dynamics can be a TorqueWinch, as in SymbolicAWEModels.jl" begin
+    dynamics = TorqueWinch(; friction_epsilon = 3)
+    sam = winch_model(; winch = (; dynamics))
+    @test winch(sam, :friction_epsilon) === 3.0
+    dynamics.friction_epsilon = 4.0  # the model has its own copy
+    init!(sam; prn = false)
+    @test winch(sam, :friction_epsilon) === 3.0
+    @test winch(winch_model(; winch = (; dynamics = TorqueWinch())), :friction_epsilon) === 6.0
+    @test KiteGeometry.document_cell(dynamics) == Dict("model" => "TorqueWinch", "friction_epsilon" => 4.0)
+end
+
+@testset "a tether is reeled in up to a minimum length" begin
+    shortest = SymbolicAWEModels2.MIN_TETHER_LENGTH
+    for solver in ("FBDF", "Rodas5P_schur", "DNordsieckBDF_schur"), dt in (0.02, 5.0)
+        sam = winch_model(; solver, tol = 1e-6, winch = (; speed_controlled = true, init_vel = -40.0))
+        init!(sam; prn = false)
+        @test_throws "reeled in the whole tether long" steps!(sam, ceil(Int, 2 / dt); dt)
+        @test 0.7 < sam.integrator.t < 0.8  # 30 m with 40 m/s
+        # it can be let out again
+        set_unstretched_length!(sam, :long, 30.0)
+        set_winch!(sam, :vel, 0.0)
+        steps!(sam, 2; dt = 0.02)
+        @test len(sam) ≈ 30.0
+    end
+    # the solver can try lengths below the minimum: the rates must be finite, with the right derivatives of the forces
+    sam = winch_model()
+    init!(sam; prn = false)
+    integrator = sam.integrator
+    half = length(integrator.u) ÷ 2
+    for reeled in (-29.999, -len(sam), -40.0)
+        integrator.u[half-2] = reeled
+        rates = similar(integrator.u)
+        integrator.f(rates, integrator.u, integrator.p, integrator.t)
+        @test all(isfinite, rates)
+        test_derivatives(sam)
+    end
+    # the same minimum for all ways to set a length
+    sam = winch_model()
+    @test_throws "at least $shortest m" set_unstretched_length!(sam, :long, shortest / 2)
+    set_unstretched_length!(sam, :long, shortest)
+    init!(sam; prn = false)
+    @test len(sam) == shortest
+    @test_throws "at least $shortest m" set_unstretched_length!(sam, :long, shortest / 2)
+    @test len(sam) == shortest
+    sam = winch_model()
+    foreach(s -> (sam.definition.segments[s].rest_length = shortest / 6), (:s1, :s2, :s3))
+    @test_throws "at least $shortest m" init!(sam; prn = false)
 end
 
 @testset "what is not possible with a winch is an error" begin
     @test_throws "tether long: it can only be once" winch_model(; winches = [[:long], [:long]])
     @test_throws "at least one tether" winch_model(; winches = [Symbol[]])
     @test_throws "does not start or end" winch_model(; winches = [[:long, :aside]])
+    for brake in (NaN, Inf, -Inf)
+        @test_throws "brake must be a finite number" init!(winch_model(; winch = (; brake)); prn = false)
+    end
+    # a fixed point in the middle of a tether: the forces of both sides would cancel
+    definition = copy(winch_model().definition)
+    definition.points[:p1].fixed = true
+    definition.winches[1].winch_point = 3
+    @test_throws "does not start or end" SymbolicAWEModel(Settings(), definition)
     for quantity in (:inertia_total, :gear_ratio, :drum_radius)
         sam = winch_model()
         setproperty!(sam.definition.winches[1], quantity, 0.0)

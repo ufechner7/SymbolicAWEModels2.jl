@@ -65,7 +65,7 @@ These are errors, and never ignored silently:
 - a tether without segments, and a segment that is in two tethers, or in a tether and a pulley
 - a winch with other dynamics than `TorqueWinch`, with a `winch_point` that is not fixed, or where one of its tethers does
   not start or end, and a tether on two winches
-- a tether that is reeled in completely
+- a tether on a winch that is shorter than 1 mm, also when it is reeled in: the run stops there with an error
 - segments without a diameter or with a rest length of zero
 - `profile_law` 4 and 5 (`CUSTOM_LOG` and `CUSTOM_EXP`), if there is wind
 - a change of the wind profile during a run, that is of `profile_law`, `h_ref`, `alpha` or `z0`, and for the law 6 of

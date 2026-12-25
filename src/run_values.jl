@@ -84,7 +84,27 @@ end
 tether_segments(sam, i) = Int.(sam.definition.tethers[i].segments)
 
 """The tether of segment `k`, 0 if there is none."""
-segment_tether(sam, k) = something(findfirst(tether -> k in tether.segments, sam.definition.tethers), 0)
+function segment_tether(sam, k)
+    sam.tether_index === nothing || return first(sam.tether_index)[k]
+    return something(findfirst(tether -> k in tether.segments, sam.definition.tethers), 0)
+end
+
+"""Call `f()`, during which [`segment_tether`](@ref) and [`start_length`](@ref) are looked up instead of calculated. For
+code that needs the parameters of all segments: else, its time would grow with the square of their number. `f` must not
+change the lengths of the tethers. The index is not kept, because the definition can change at any time before `init!`."""
+function with_tether_index(f, sam)
+    sam.tether_index === nothing || return f()
+    tethers = zeros(Int, length(sam.definition.segments))
+    for i in eachindex(sam.definition.tethers), k in tether_segments(sam, i)
+        tethers[k] = i
+    end
+    sam.tether_index = tethers, Float64[start_length(sam, i) for i in eachindex(sam.definition.tethers)]
+    try
+        return f()
+    finally
+        sam.tether_index = nothing
+    end
+end
 
 """The winch of tether `i`, 0 if there is none."""
 tether_winch(sam, i) = something(findfirst(winch -> i in winch.tethers, sam.definition.winches), 0)
@@ -92,9 +112,10 @@ tether_winch(sam, i) = something(findfirst(winch -> i in winch.tethers, sam.defi
 """The unstretched length of tether `i` [m] without what its winch has reeled out, as set, or the sum of the rest lengths
 of its segments in the definition. The parameter `:len` counts only until the next `init!`."""
 function start_length(sam, i)
+    sam.tether_index === nothing || return last(sam.tether_index)[i]
     len = get(sam.parameters, (:tethers, i, :len), nothing)
     len === nothing || return len::Float64
-    return get(sam.tether_lengths, i) do
+    return get(sam.tether_lengths, sam.definition.tethers[i].name) do
         sum(k -> something(sam.definition.segments[k].rest_length, 0.0), tether_segments(sam, i))
     end
 end
@@ -159,8 +180,9 @@ end
 
 """The [`PointLoads`](@ref) of `sam`, for [`point_loads!`](@ref) to fill in. During a run, they are kept until a
 parameter changes, because it takes much longer to collect the parameters than to calculate the loads."""
-function collect_loads(sam)
-    sam.loads === nothing || return sam.loads
+collect_loads(sam) = sam.loads === nothing ? with_tether_index(() -> make_loads(sam), sam) : sam.loads
+
+function make_loads(sam)
     points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
     pulleys, tethers = eachindex(sam.definition.pulleys), eachindex(sam.definition.tethers)
     winches = sam.definition.winches
@@ -403,7 +425,7 @@ winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity))
     quantity === :brake && return something(winch.brake, 0.0) > 0.5
     quantity === :speed_controlled && return something(winch.speed_controlled, false)
     if quantity === :friction_epsilon
-        winch.dynamics === nothing || return Float64(get(winch.dynamics, "friction_epsilon", 6.0))
+        winch.dynamics === nothing || return torque_winch(winch.dynamics, winch.name).friction_epsilon
         return something(winch.friction_epsilon, 6.0)
     end
     value = getproperty(winch, quantity)
@@ -439,9 +461,10 @@ winch_force(sam::SymbolicAWEModel) = norm.(point_loads!(sam).pulls)
 The torque of the motor [Nm] with which each winch would not accelerate now.
 """
 function calc_steady_torque(sam::SymbolicAWEModel)
-    return map(eachindex(sam.definition.winches)) do w
-        ratio = winch_parameter(sam, w, :drum_radius) / winch_parameter(sam, w, :gear_ratio)
-        first(present_winch_rates(sam, w)) - ratio * norm(winch_force_vector(sam, w))
+    (; drums, pulls) = point_loads!(sam)
+    return map(eachindex(drums)) do w
+        gear_ratio, drum_radius = drums[w][4], drums[w][5]
+        first(winch_rates(drums[w], winch_speed(sam, w), pulls[w])) - drum_radius / gear_ratio * norm(pulls[w])
     end
 end
 
@@ -641,10 +664,10 @@ end
 
 """Set the unstretched length of tether `i` [m], now and for the next `init!`."""
 function set_tether_length!(sam, i, value)
-    isfinite(value) && value > 0 ||
-        error("tether $(sam.definition.tethers[i].name): its length must be positive and finite, not $value")
+    value = Float64(value)
+    check_tether_length(sam, i, value)
     integrator = sam.integrator
-    sam.tether_lengths[i] = value
+    sam.tether_lengths[sam.definition.tethers[i].name] = value
     integrator === nothing && return nothing
     sam.loads = nothing
     w = tether_winch(sam, i)
@@ -652,8 +675,9 @@ function set_tether_length!(sam, i, value)
     if w > 0
         # what the winch has reeled out so far belongs to the start length of its tethers from now on
         changed = Int.(sam.definition.winches[w].tethers)
-        lengths = [j == i ? Float64(value) : unstretched_length(sam, j) for j in changed]
+        lengths = [j == i ? value : unstretched_length(sam, j) for j in changed]
         foreach((j, len) -> (sam.parameters[(:tethers, j, :len)] = len), changed, lengths)
+        set_reel_limit!(sam, w)
         place, _ = rope_places(sam, length(sam.definition.pulleys) + w)
         if integrator.u[place] != 0
             integrator.u[place] = 0.0
@@ -661,12 +685,14 @@ function set_tether_length!(sam, i, value)
         end
     end
     nodes = first(run_parameters(sam))
-    masses = total_masses(sam)
-    for j in changed, k in tether_segments(sam, j)
-        write_segment!(sam, k)
-        for point in segment_points(sam, k)
-            free = sam.free[point]
-            free > 0 && (nodes[1, free] = masses[point])
+    with_tether_index(sam) do
+        masses = total_masses(sam)
+        for j in changed, k in tether_segments(sam, j)
+            write_segment!(sam, k)
+            for point in segment_points(sam, k)
+                free = sam.free[point]
+                free > 0 && (nodes[1, free] = masses[point])
+            end
         end
     end
     # as in `next_step!`: the multistep methods must not restart
@@ -700,12 +726,15 @@ function set_torques!(sam, torques)
     winches = sam.definition.winches
     length(torques) == length(winches) ||
         error("next_step!: $(length(winches)) set_values expected, one for each winch, got $(length(torques))")
-    all(isfinite, torques) || error("next_step!: the set_values must be finite, not $torques")
+    # all of them before the first one is written, and as the numbers that are written: another type can have a larger range
+    all(torque -> torque isa Real && isfinite(Float64(torque)), torques) ||
+        error("next_step!: the set_values must be finite real numbers, not $torques")
     values, changed = last(run_parameters(sam)).values, false
-    for (w, torque) in enumerate(torques)
+    for (w, number) in enumerate(torques)
+        torque = Float64(number)
         values[1, w] == torque && continue
         values[1, w] = torque
-        sam.parameters[(:winches, w, :set_value)] = Float64(torque)
+        sam.parameters[(:winches, w, :set_value)] = torque
         sam.loads === nothing || (sam.loads.drums[w] = winch_values(sam, w))
         changed = true
     end

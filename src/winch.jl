@@ -24,11 +24,21 @@ end
 """The width [N] of the smoothing of the force on a winch at zero, as in SymbolicAWEModels.jl."""
 const SMOOTH_FLOOR = 1e-12
 
+"""The length [m] up to which a winch can reel in a tether, and the shortest one that a tether on a winch can have. The
+stiffness of a tether is inverse to its length: without a limit, it would be infinite at zero, and negative after that."""
+const MIN_TETHER_LENGTH = 1e-3
+
+"""The rest length [m] of a segment that starts with `rest`, when its winch has `reeled` out this length [m], of which it
+gets the `share`. The run stops at [`MIN_TETHER_LENGTH`](@ref), but before that the solver can try shorter ones: for them,
+it is that of the limit, so that the forces stay finite."""
+@inline reeled_rest(rest, share, reeled) = at_least(rest + share * reeled, share * MIN_TETHER_LENGTH)
+
 """The forces [N] on the two ends of a segment on a winch, six numbers, and its spring force on the first end, three
 numbers. The `inputs` are those of [`spring_forces`](@ref), then the length [m] that the winch has reeled out and its
 speed [m/s], 14 numbers. The rest length of the segment gets the `share` of this length."""
 @inline function reel_forces(constants, law, share, inputs, wind)
-    forces, _, pull = leg_forces(constants, law, inputs, constants[3] + share * inputs[13], share * inputs[14], wind)
+    forces, _, pull = leg_forces(constants, law, inputs, reeled_rest(constants[3], share, inputs[13]), share * inputs[14],
+                                 wind)
     return vcat(forces, pull)
 end
 
@@ -71,11 +81,12 @@ function add_winches!(result, k, winches::TetherWinches, position, velocity, win
 end
 
 """The `nodes` for [`accelerations`](@ref) with the present masses: a tether that a winch reels out gets heavier."""
-reeled_nodes(_k, ::Nothing, nodes, _drums, _position) = nodes
-function reeled_nodes(k, winches::TetherWinches, nodes, drums, position)
+reeled_nodes(_k, ::Nothing, nodes, _columns, _drums, _position) = nodes
+function reeled_nodes(k, winches::TetherWinches, nodes, columns, drums, position)
     live = Matrix{promote_type(eltype(nodes), eltype(position))}(nodes)
     for (w, range) in enumerate(winches.ranges), r in range
-        added = drums.masses[r] * winches.shares[r] * position[1, winch_column(k, w)]
+        rest = columns[3][winches.segments[r]]
+        added = drums.masses[r] * (reeled_rest(rest, winches.shares[r], position[1, winch_column(k, w)]) - rest)
         for i in k.mesh.springs[winches.segments[r]]
             f = k.mesh.free[i]
             f == 0 || (live[1, f] += added)
@@ -116,7 +127,8 @@ end
 several segments at once: for each of the six forces a tuple of 14 numbers. As [`force_derivatives`](@ref)."""
 @inline function reel_derivatives(constants, law, share, inputs, wind)
     duals = seeded(inputs)
-    forces, _, _ = @inline leg_forces(constants, law, duals, constants[3] + share * duals[13], share * duals[14], wind)
+    forces, _, _ = @inline leg_forces(constants, law, duals, reeled_rest(constants[3], share, duals[13]), share * duals[14],
+                                         wind)
     return map(force -> ForwardDiff.partials(force).values, Tuple(forces))
 end
 
@@ -181,12 +193,13 @@ function add_winch_derivatives!(values, jac, winches::TetherWinches, nodes, (col
     any(>(0), drums.masses) || return nothing
     # by the reeled-out length, which changes the masses of the nodes
     rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums)
-    for r in eachindex(winches.segments), (side, i) in enumerate(k.mesh.springs[winches.segments[r]])
-        f = k.mesh.free[i]
+    for (w, range) in enumerate(winches.ranges), r in range, (side, i) in enumerate(k.mesh.springs[winches.segments[r]])
+        f, rest, share = k.mesh.free[i], columns[3][winches.segments[r]], winches.shares[r]
         f == 0 && continue
+        growth = ForwardDiff.derivative(reeled -> reeled_rest(rest, share, reeled), position[1, winch_column(k, w)])
         for c in 1:3
             values[places[3side-3+c, 13, r]] +=
-                mass_derivative(rates, nodes, velocity, gravity, c, f, drums.masses[r] * winches.shares[r])
+                mass_derivative(rates, nodes, velocity, gravity, c, f, drums.masses[r] * growth)
         end
     end
     return nothing

@@ -87,6 +87,29 @@ end
     @test 27.0 < only(tether_length(sam)) < 28.0
 end
 
+@testset "a length belongs to the name of the tether" begin
+    sam = system_with(line_model(), [Tether(; name = :first, segments = [1]), Tether(; name = :second, segments = [2, 3])])
+    set_unstretched_length!(sam, :first, 9.0)
+    init!(sam; prn = false)
+    @test unstretched_length(sam) == [9.0, 20.0]
+    deleteat!(sam.definition.tethers, 1)
+    init!(sam; prn = false)
+    @test unstretched_length(sam) == [20.0]
+end
+
+@testset "the parameters of a long tether are collected in linear time" begin
+    # not with a clock: all segments use the same index, and it is there only while they are collected
+    sam = line_model()
+    expected = [SymbolicAWEModels2.segment_constants(sam, k) for k in 1:4]
+    SymbolicAWEModels2.with_tether_index(sam) do
+        @test sam.tether_index !== nothing
+        @test [SymbolicAWEModels2.segment_constants(sam, k) for k in 1:4] == expected
+    end
+    @test sam.tether_index === nothing
+    init!(sam; prn = false)
+    @test sam.tether_index === nothing
+end
+
 @testset "what is not possible with a tether is an error" begin
     set_len!(sam, value) = set_run_value!(sam, :tethers, :line, :len, value)
     sam = line_model()

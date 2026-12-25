@@ -326,7 +326,8 @@ end
 
 """The `nodes` with the present masses, which the pulleys and the winches change."""
 present_nodes(k, nodes, columns, ropes, drums, position) =
-    reeled_nodes(k, k.winches, live_nodes(k, k.pulleys, nodes, columns, ropes, position), drums, position)
+    reeled_nodes(k, k.winches, live_nodes(k, k.pulleys, nodes, columns, ropes, position), columns, drums,
+                 position)
 
 """The derivative of the acceleration `c` of the free node `f` by a length of which each meter adds the mass `share`
 [kg/m] to the node, from the `rates` of [`accelerations`](@ref) with the present masses `nodes`."""
