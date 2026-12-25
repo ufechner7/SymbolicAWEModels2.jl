@@ -112,7 +112,7 @@ Done when these tests pass, with only the changes listed at the start of each fi
 - A benchmark like `bench_winch.jl`: KPS4 with tethers of 6 and 50 segments, and a wing of 2 × 10 points with a plate each,
   at equal errors, with `FBDF_schur`, `DNordsieckBDF_schur`, `Rodas5P_schur` and the kernel backend of the original.
 - The time of the Jacobian with and without plates, then the decision about SIMD.
-  Decided: no SIMD, see [docs/bench_kite.md](docs/bench_kite.md).
+  Decided: no SIMD, see [docs/bench_kite.md](../docs/bench_kite.md).
 
 Done when systems without a wing are not slower than before, and the table is in `docs/bench_kite.md`.
 
