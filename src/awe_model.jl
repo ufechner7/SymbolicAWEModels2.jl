@@ -77,6 +77,8 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
     # what `set_run_value!` changed since `init!`, by collection, index and quantity
     const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
+    # of each pulley [m/s]: with which the rope moves on when the brake is released; NaN: not braked
+    const held_speeds::Vector{Float64}
     free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
     integrator::Any  # nothing before `init!`
     state_changed::Bool  # by `set_run_value!`: the solver must restart
@@ -108,8 +110,8 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), free_indices(definition), nothing, false, nothing,
-                            nothing, NaN, nothing)
+                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), fill(NaN, length(definition.pulleys)),
+                            free_indices(definition), nothing, false, nothing, nothing, NaN, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
@@ -253,6 +255,9 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     # from here on, the values are those of the definition again
     sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
     empty!(sam.parameters)
+    # every rope starts at rest, also that of a pulley that is braked from the start
+    map!(p -> pulley_parameter(sam, p, :brake) ? 0.0 : NaN, resize!(sam.held_speeds, length(sam.definition.pulleys)),
+         eachindex(sam.definition.pulleys))
     sam.loads = nothing
     sam.am = AtmosphericModel(set)
     kernel = point_kernel(sam)

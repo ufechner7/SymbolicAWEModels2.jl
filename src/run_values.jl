@@ -58,6 +58,10 @@ function rope_state(sam, p)
     return Float64(sam.integrator.u[len]), Float64(sam.integrator.u[rate])
 end
 
+"""The `vel` of pulley `p` [m/s], whose rope moves at the `rate`. While it is braked, that is not 0 but the speed with
+which the rope moves on when the brake is released, as in SymbolicAWEModels.jl."""
+shown_speed(sam, p, rate) = isnan(sam.held_speeds[p]) ? rate : sam.held_speeds[p]
+
 """The length of the whole rope of pulley `p` [m]."""
 rope_length(sam, p) = sum(k -> segment_parameter(sam, k, :rest_length), pulley_segments(sam, p))
 
@@ -341,7 +345,7 @@ const QUANTITIES = (
     ),
     pulleys = (;
         len = (sam, p) -> first(rope_state(sam, p)),
-        vel = (sam, p) -> last(rope_state(sam, p)),
+        vel = (sam, p) -> shown_speed(sam, p, last(rope_state(sam, p))),
         sum_len = rope_length,
         NamedTuple(q => ((sam, p) -> pulley_parameter(sam, p, q)) for q in PULLEY_PARAMETERS)...,
     ),
@@ -392,7 +396,8 @@ density also change the mass of its points. A change of the diameter does not ch
 segment of a pulley follows from the pulley.
 
 For `:pulleys`, it can be `:len` [m] or `:vel` [m/s], only during a run and only until the next `init!`, and
-`:efficiency`, `:damping` [Ns/m], `:brake` or `:friction_epsilon` [m/s]. To brake a pulley stops its rope at once.
+`:efficiency`, `:damping` [Ns/m], `:brake` or `:friction_epsilon` [m/s]. To brake a pulley stops its rope at once, but its
+`:vel` stays: with it, the rope moves on when the brake is released.
 
 All but the position and the velocity of a point act from the next step on, until the next `init!`, which takes them from
 `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an error, because it follows
@@ -443,9 +448,23 @@ function set_rope_state!(sam, p, quantity, value)
             error("pulleys $p: len must be between 0 and the length of the rope, $(rope_length(sam, p)) m, not $value")
         sam.integrator.u[len] = value
     else
-        pulley_parameter(sam, p, :brake) && !iszero(value) && error("pulleys $p: it is braked, so vel must be 0")
+        if !isnan(sam.held_speeds[p])  # braked: the rope stays at rest
+            sam.held_speeds[p] = value
+            return nothing
+        end
         sam.integrator.u[rate] = value
     end
+    sam.state_changed = true
+    return nothing
+end
+
+"""Stop the rope of pulley `p` if it is now `braked`, and let it move on with its speed from before if not."""
+function hold_rope!(sam, p, braked)
+    held = sam.held_speeds[p]
+    braked == !isnan(held) && return nothing  # as before
+    _, rate = rope_places(sam, p)
+    sam.held_speeds[p] = braked ? sam.integrator.u[rate] : NaN
+    sam.integrator.u[rate] = braked ? 0.0 : held
     sam.state_changed = true
     return nothing
 end
@@ -478,7 +497,7 @@ function set_parameter!(sam, collection, i, quantity, value)
             error("$collection $i: with $quantity = $value, the rope of a pulley would have no mass, which must be positive")
         end
         write_pulley!(sam, pulley)
-        quantity === :brake && pulley_parameter(sam, pulley, :brake) && set_rope_state!(sam, pulley, :vel, 0.0)
+        quantity === :brake && hold_rope!(sam, pulley, number == 1)
     end
     foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)

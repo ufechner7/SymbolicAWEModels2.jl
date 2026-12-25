@@ -154,21 +154,34 @@ end
     @test run_value(sam, :segments, :first, :force) ≈ 2 * 3 * 1 / 4 * 9.81 rtol = 2e-2
 
     @testset "set the state and the brake" begin
+        vel = run_value(sam, :pulleys, :pulley, :vel)
         set_run_value!(sam, :pulleys, :pulley, :brake, true)
         @test run_value(sam, :pulleys, :pulley, :brake) === true
-        @test run_value(sam, :pulleys, :pulley, :vel) == 0  # at once
         len = run_value(sam, :pulleys, :pulley, :len)
         steps!(sam, 5)
         @test run_value(sam, :pulleys, :pulley, :len) ≈ len atol = 1e-7  # the tolerance of the solver is 1e-9
-        @test_throws "it is braked" set_run_value!(sam, :pulleys, :pulley, :vel, 1.0)
+        # the rope is at rest, but keeps the speed with which it moves on
+        @test sam.integrator.u[last(SymbolicAWEModels2.rope_places(sam, 1))] == 0
+        set_run_value!(sam, :pulleys, :pulley, :brake, true)  # again: changes nothing
+        @test run_value(sam, :pulleys, :pulley, :vel) == vel
+        @test SysState(sam).pulley_vel[1] ≈ vel
         set_run_value!(sam, :pulleys, :pulley, :len, len + 0.01)
         @test run_value(sam, :segments, :first, :rest_length) == len + 0.01
         set_run_value!(sam, :pulleys, :pulley, :brake, false)
+        @test run_value(sam, :pulleys, :pulley, :vel) == vel
+        @test sam.integrator.u[last(SymbolicAWEModels2.rope_places(sam, 1))] == vel
         steps!(sam, 5)
         @test run_value(sam, :pulleys, :pulley, :len) > len + 0.01
+        set_run_value!(sam, :pulleys, :pulley, :brake, true)
+        set_run_value!(sam, :pulleys, :pulley, :vel, 0.5)  # for the release
+        steps!(sam, 1)
+        set_run_value!(sam, :pulleys, :pulley, :brake, false)
+        @test run_value(sam, :pulleys, :pulley, :vel) == 0.5
+        set_run_value!(sam, :pulleys, :pulley, :brake, true)
         init!(sam; prn = false)
         @test run_value(sam, :pulleys, :pulley, :len) ≈ 5
         @test run_value(sam, :pulleys, :pulley, :vel) == 0
+        @test !run_value(sam, :pulleys, :pulley, :brake)
     end
 end
 

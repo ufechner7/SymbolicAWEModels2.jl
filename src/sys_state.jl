@@ -53,7 +53,7 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     length(state.pulley_len) == length(loads.ropes) ||
         error("the SysState has $(length(state.pulley_len)) pulleys, but the model $(length(loads.ropes))")
     for (p, (len, rate)) in enumerate(loads.ropes)
-        state.pulley_len[p], state.pulley_vel[p] = len, rate
+        state.pulley_len[p], state.pulley_vel[p] = len, shown_speed(sam, p, rate)
     end
     copyto!(state.v_wind_gnd, sam.set.wind_vec)  # not .=, which allocates here
     state.time = loads.time
