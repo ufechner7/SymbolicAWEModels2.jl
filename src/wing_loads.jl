@@ -1,0 +1,212 @@
+# Copyright (c) 2026 Bart van de Lint, Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+# What a run shows of its wings: the forces of the plates, and the motion of the frame of each wing with the angles that
+# follow from it. The definitions are those of SymbolicAWEModels.jl. A part of `PointLoads`, so that a log needs no memory
+# for each step.
+
+"""The frame of a wing and what acts on it. `_b` is a vector in the frame of the wing, the others are in that of the world."""
+struct WingState
+    R_b_to_w::SMatrix{3, 3, Float64, 9}
+    pos_w::SVector{3, Float64}          # of the origin [m]
+    vel_w::SVector{3, Float64}          # [m/s]
+    acc_w::SVector{3, Float64}          # [m/s²]
+    ω_b::SVector{3, Float64}            # [rad/s]
+    wind_vec::SVector{3, Float64}       # at the origin [m/s]
+    aero_force_b::SVector{3, Float64}   # of all plates [N]
+    aero_moment_b::SVector{3, Float64}  # about the origin [Nm]
+end
+
+"""The wings of a run for [`add_wing_loads!`](@ref), and the results. `values` are those of the `plates`."""
+struct WingLoads
+    frames::Vector{KiteGeometry.WingFrame}  # of each wing
+    bodies::Vector{Int}                     # of each wing
+    base_points::Vector{Int}                # from which the elevation of each wing counts, 0: the origin of the world
+    stations::Vector{Vector{Int}}           # of each wing
+    twists::Vector{Float64}                 # of each station [rad]
+    moving::Vector{Bool}                    # if a point is free
+    dampings::Vector{SVector{3, Float64}}   # of each point [1/s]
+    plates::Any                             # `PlateWings`, or nothing; its type depends on the polars
+    values::Matrix{Float64}                 # see `PLATE_ROWS`
+    plate_points::Vector{Int}
+    plate_wings::Vector{Int}                # not the numbers in `plates`, which leave out wings without plates
+    corners::Vector{Int}                    # of each plate: the place in a `SysState` before its first corner
+    forces::Vector{SVector{3, Float64}}     # of the plate on each point [N]
+    states::Vector{WingState}               # of each wing
+end
+
+"""The [`WingLoads`](@ref) of `sam` with its present parameters."""
+function wing_loads(sam)
+    (; points, spanwise_stations, wings) = sam.definition
+    vectors() = zeros(SVector{3, Float64}, length(points))
+    plates, numbers = sam.integrator === nothing ? (plate_wings(sam), plate_stations(sam)) : (sam.plates, sam.plate_stations)
+    values = plates === nothing ? zeros(PLATE_ROWS, 0) :
+             sam.integrator === nothing ? plates.values : Matrix(last(run_parameters(sam)))
+    plates === nothing ||
+        (plates = PlateWings(plates.points, plates.wings, plates.z_refs, plates.y_refs, plates.polars, values))
+    owners = Int[spanwise_stations[s].wing for s in numbers]
+    corners = zeros(Int, length(numbers))
+    corners[sortperm(owners)] .= length(points) .+ 4 .* (0:length(numbers)-1)  # sorted by the wing, then by the station
+    return WingLoads([wing_frame_points(wing) for wing in wings], [wing.body for wing in wings],
+                     [transform_base_point(sam.transforms, wing.body) for wing in wings],
+                     [findall(station -> station.wing == w, spanwise_stations) for w in eachindex(wings)],
+                     [station_twist(sam, s) for s in eachindex(spanwise_stations)],
+                     [point_type(point) != STATIC for point in points],
+                     [point_parameter(sam, i, :world_frame_damping) for i in eachindex(points)],
+                     plates, values, Int[only(spanwise_stations[s].points) for s in numbers], owners, corners, vectors(),
+                     Vector{WingState}(undef, length(wings)))
+end
+
+"""The point from which the elevation and the azimuth of `body` count: the base of the first of the `transforms` that moves
+it, or 0 for the origin of the world."""
+function transform_base_point(transforms, body)
+    k = findfirst(transform -> body in transform.bodies, transforms)
+    return k === nothing ? 0 : something(transforms[k].base_point, 0)
+end
+
+"""Add the forces of the plates to those of the points in the [`PointLoads`](@ref), and calculate the state of each wing."""
+function add_wing_loads!(loads)
+    (; positions, velocities, wind, own_drag) = loads
+    wings = loads.wings
+    fill!(wings.forces, zero(eltype(wings.forces)))
+    plate_forces!(loads, wings.plates)
+    loads.forces .+= wings.forces
+    for (w, frame) in enumerate(wings.frames)
+        R_b_to_w, origin = KiteGeometry.wing_frame(positions, frame)
+        vel_w = KiteGeometry.ref_position(velocities, frame.origin)
+        acc_w = force = moment = zero(vel_w)
+        for (i, weight) in frame.origin
+            wings.moving[i] || continue
+            acc_w += weight * (loads.forces[i] / loads.live_masses[i] - wings.dampings[i] .* velocities[i])
+        end
+        for (i, owner) in zip(wings.plate_points, wings.plate_wings)
+            owner == w || continue
+            force += wings.forces[i]
+            moment += cross(positions[i] - origin, wings.forces[i])
+        end
+        wings.states[w] = WingState(R_b_to_w, origin, vel_w, acc_w, frame_turn_rate(positions, velocities, frame, R_b_to_w),
+                                    wind_at(own_drag.profile, origin[3], wind), R_b_to_w' * force, R_b_to_w' * moment)
+    end
+    return nothing
+end
+
+"""Write the force of each plate into the `loads`. The type of the `plates` is not known before: with only these arguments,
+the call allocates nothing."""
+plate_forces!(_loads, ::Nothing) = nothing
+function plate_forces!(loads, plates::PlateWings)
+    (; positions, velocities, wind) = loads
+    for (p, i) in enumerate(plates.points)
+        w = plates.wings[p]
+        calc_cl, calc_cd = plates.polars[w]
+        inputs = [positions[i]; velocities[i]; point_sum(positions, plates.z_refs[w]); point_sum(positions, plates.y_refs[w])]
+        plate = ntuple(r -> plates.values[r, p], Val(PLATE_ROWS))
+        loads.wings.forces[i] = plate_force(plate, calc_cl, calc_cd, loads.own_drag, inputs, wind)
+    end
+    return nothing
+end
+
+"""The sum of the `vectors` of the points `refs`, pairs of a point and its factor."""
+point_sum(vectors, refs) = sum(factor * vectors[i] for (i, factor) in refs; init = zero(eltype(vectors)))
+
+"""The angular velocity of the `frame` of a wing with the rotation matrix `R_b_to_w`, in this frame [rad/s]."""
+function frame_turn_rate(positions, velocities, frame, R_b_to_w)
+    direction(vectors, (from, to)) = KiteGeometry.ref_position(vectors, to) - KiteGeometry.ref_position(vectors, from)
+    z, y = direction(positions, frame.z_ref_points), direction(positions, frame.y_ref_points)
+    z_rate, y_rate = direction(velocities, frame.z_ref_points), direction(velocities, frame.y_ref_points)
+    W = R_b_to_w' * ForwardDiff.derivative(time -> hcat(wing_axes(z + time * z_rate, y + time * y_rate)...), 0.0)
+    return SVector(W[3, 2], W[1, 3], W[2, 1])
+end
+
+"""The apparent wind of a wing in its own frame [m/s]."""
+apparent_wind_b(state::WingState) = state.R_b_to_w' * (state.wind_vec - state.vel_w)
+
+"""The side slip angle of a wing [rad], NaN without wind."""
+function side_slip(state::WingState)
+    va = apparent_wind_b(state)
+    return norm(va) > 1e-6 ? atan(va[2], hypot(va[1], va[3])) : NaN
+end
+
+"""The angles of a wing [rad] and their rates [rad/s], from its `state`, the position `base` from which the elevation and the
+azimuth count, and the `twist` at the middle of its span, which is a part of the angle of attack."""
+function wing_angles(state::WingState, base, twist)
+    (; R_b_to_w, vel_w, ω_b) = state
+    position, nose, va = state.pos_w - base, R_b_to_w[:, 1], apparent_wind_b(state)
+    R_t_to_w = KiteGeometry.calc_R_t_to_w(position)  # x to a higher elevation, y to a higher azimuth, z away from the base
+    north, east, up = R_t_to_w[:, 1], R_t_to_w[:, 2], smooth_unit(position)
+    y_view = smooth_unit(cross(up, nose))
+    R_v_to_w = hcat(cross(y_view, up), y_view, up)  # x along the nose, seen from the base
+    return (; elevation = KiteUtils.calc_elevation(position), azimuth = KiteUtils.azimuth_east(position),
+            heading = atan(dot(nose, east), dot(nose, north)), course = atan(dot(vel_w, east), dot(vel_w, north)),
+            aoa = atan(va[3], va[1]) + twist, turn_rate = R_v_to_w' * (R_b_to_w * ω_b),
+            elevation_vel = -dot(vel_w, north) / norm(position),
+            azimuth_vel = dot(vel_w, east) / hypot(position[1], position[2]))
+end
+
+"""The [`wing_angles`](@ref) of wing `w` in the [`PointLoads`](@ref)."""
+function wing_angles(loads, w)
+    (; states, base_points, twists, stations) = loads.wings
+    base = base_points[w] == 0 ? zero(SVector{3, Float64}) : loads.positions[base_points[w]]
+    return wing_angles(states[w], base, mid_span_twist(s -> twists[s], stations[w]))
+end
+
+"""The twist at the middle of the span of a wing [rad]: that of its middle station, or the mean of the two middle ones, and
+zero without stations. `twist(s)` is that of station `s`."""
+function mid_span_twist(twist, stations)
+    isempty(stations) && return 0.0
+    n = length(stations)
+    return (twist(stations[(n + 1) ÷ 2]) + twist(stations[n ÷ 2 + 1])) / 2
+end
+
+"""The corners of the square that shows a plate with the `values` in the frame `R_b_to_w` [m]. It has the area of the plate,
+and its point is at a quarter of the chord."""
+function plate_corners(values, point, R_b_to_w)
+    area, twist = values[1], values[2]
+    y_airf = SVector(values[6], values[7], values[8])
+    x_airf = normalize(SVector(values[3], values[4], values[5]))
+    chord = R_b_to_w * (sqrt(area) * (cos(twist) * x_airf + sin(twist) * cross(y_airf, x_airf)))
+    half_span = R_b_to_w * (sqrt(area) / 2 * y_airf)
+    front = point - chord / 4
+    back = front + chord
+    return front + half_span, back + half_span, back - half_span, front - half_span
+end
+
+"""Write the wings in the [`PointLoads`](@ref) into the `state`: after the points, four corners for each plate, then the
+origin of each wing at the place of its body."""
+function write_wings!(state, loads, zoom)
+    (; wings, positions) = loads
+    (; states, bodies, forces, values, corners) = wings
+    for i in eachindex(forces)
+        state.aero_force_x[i], state.aero_force_y[i], state.aero_force_z[i] = forces[i]
+    end
+    copyto!(state.twist_angles, wings.twists)
+    for (p, i) in enumerate(wings.plate_points)
+        plate = ntuple(r -> values[r, p], Val(PLATE_ROWS))
+        for (c, corner) in enumerate(plate_corners(plate, positions[i], states[wings.plate_wings[p]].R_b_to_w))
+            place = corners[p] + c
+            state.X[place], state.Y[place], state.Z[place] = corner .* zoom
+        end
+    end
+    first_body = length(positions) + 4 * length(corners)
+    for (w, wing) in enumerate(states)
+        body = bodies[w]
+        place = first_body + body
+        state.X[place], state.Y[place], state.Z[place] = wing.pos_w .* zoom
+        state.VX[place], state.VY[place], state.VZ[place] = wing.vel_w
+        state.acc_x[place], state.acc_y[place], state.acc_z[place] = wing.acc_w
+        state.wind_x[place], state.wind_y[place], state.wind_z[place] = wing.wind_vec
+        state.Qw[body], state.Qx[body], state.Qy[body], state.Qz[body] =
+            KiteGeometry.rotation_matrix_to_quaternion(wing.R_b_to_w)
+        state.turn_rate_x[body], state.turn_rate_y[body], state.turn_rate_z[body] = wing.ω_b
+        state.aero_force_KA_x[w], state.aero_force_KA_y[w], state.aero_force_KA_z[w] = wing.aero_force_b
+        state.aero_moment_KA_x[w], state.aero_moment_KA_y[w], state.aero_moment_KA_z[w] = wing.aero_moment_b
+        angles = wing_angles(loads, w)
+        state.elevations[w], state.azimuths[w] = angles.elevation, angles.azimuth
+        state.headings[w], state.courses[w], state.AoAs[w] = angles.heading, angles.course, angles.aoa
+    end
+    kite = first(states)
+    state.acc, state.v_app, state.side_slip = norm(kite.acc_w), norm(apparent_wind_b(kite)), side_slip(kite)
+    copyto!(state.turn_rates, kite.ω_b)
+    copyto!(state.v_wind_kite, kite.wind_vec)
+    copyto!(state.vel_kite, kite.vel_w)
+    return nothing
+end

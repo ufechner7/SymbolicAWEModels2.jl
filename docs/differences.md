@@ -1,11 +1,11 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers and winches: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points with flat plates: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
 `winch_force` and `calc_steady_torque`. A script that uses only these
-functions, with free and fixed points, segments, pulleys, tethers and winches, should need no
+functions, with free and fixed points, segments, pulleys, tethers, winches and wings of flat plates, should need no
 change except the name of the package, unless one of the differences below matters to it.
 
 Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
@@ -24,7 +24,7 @@ Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called 
 | Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
 | Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`. The model is built anew each time, and not saved to a file. |
-| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect without a wing. |
+| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect: the forces of flat plates are always up to date. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
 
 To continue a run from its current state in this package, do not call `init!`. To start a new run from the state of
@@ -52,11 +52,27 @@ solver restarts with the next step. The other values of a winch, also the `set_v
 `next_step!`, hold until the next `init!`, after which the torque is 0. The original
 keeps the torque. After `init!`, a winch starts with its `init_vel`.
 
+A wing with `AeroPlate` has the plates of the original: one force on the point of each station, from the wind at this
+point and the same tables. At the same state, the forces agree within a relative error of 1e-10, apart from the density of
+the air: the original approximates the exponential function in it, which gives 1.5e-7 less at a height of 150 m. As there,
+segments between two points of stations have no air drag. The `twist` of a station can be set before and after `init!`, acts
+from the next step on, and later calls of `init!` keep it. A change of `sam.aero[w].drag_corr` also acts from the next step
+on; any other change of `sam.aero` needs a new `init!`, else the next step is an error. `run_value` has the pose, the
+motion, the forces and the angles of a wing, with the same values as in the original, but not all of its quantities, for
+example not `turn_acc`, `elevation_acc` and `azimuth_acc`. `SysState` has the same positions as in the original: after the
+points four corners for each plate, then the origin of each wing.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
-- a definition with wings, bodies or tubes, or with a block of an unknown name
+- a definition with tubes, canopy faces, bodies without a wing, or with a block of an unknown name
+- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone` and `AeroPlate`
+- wings without a body, or without reference points that give two different directions
+- a body of a wing that is `fixed`, or has a mass, a force or a damping: it follows the points of its wing. The original
+  ignores these values
+- points on a body, a `body_frame_damping` other than zero in a definition with a wing, stations of another type than
+  `STATIC` or with a flap, and a point in two stations
 - points with a negative `area` or `drag_coeff`
 - points with `fix_sphere`, `fix_static` or an `apparent_mass`
 - free points without any mass, neither an `extra_mass` nor a segment with a density
@@ -75,4 +91,5 @@ These functions and options of the original do not exist here, among others: `up
 `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `PerPointWind`, the external force on a point (`ext_force_w`),
 and the choice of a backend.
 
-`body_frame_damping` of a point can be read, and a tether can have one, but has no effect, because it needs a wing. To set it during a run is an error.
+`body_frame_damping` of a point can be read, and a tether can have one, but has no effect without a wing.
+With a wing, it is an error, and so is setting it during a run.

@@ -100,3 +100,20 @@ end
 """The `winches` with other `values` and `masses`."""
 with_values((; segments, ranges, shares, sides, is_leg, start_speeds)::TetherWinches, values, masses) =
     TetherWinches(segments, ranges, shares, sides, is_leg, start_speeds, values, masses)
+
+"""
+    PlateWings
+
+The wings of a [`SymbolicAWEModel`](@ref) with flat plates. Each plate gives a force on one of the `points`, and belongs to
+one of the `wings`. For each wing, `z_refs` and `y_refs` are the points and factors whose sum is the direction of its
+z-axis and about that of its y-axis, and `polars` the lift and the drag coefficient as functions of the angle of attack in
+degrees. `values` has a column for each plate, see [`PLATE_ROWS`](@ref).
+"""
+struct PlateWings{P <: AbstractVector}
+    points::Vector{Int}
+    wings::Vector{Int}
+    z_refs::Vector{Vector{Pair{Int, Float64}}}
+    y_refs::Vector{Vector{Pair{Int, Float64}}}
+    polars::P
+    values::Matrix{Float64}
+end

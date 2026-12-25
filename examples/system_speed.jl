@@ -1,18 +1,22 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Time a simulation of a system with pulleys or winches, for bench_pulley.jl and bench_winch.jl. It runs with
+# Time a simulation of a system with pulleys or winches, or of a kite, for bench_pulley.jl, bench_winch.jl and
+# bench_kite.jl. It runs with
 # SymbolicAWEModels2 and, in the project of a checkout of it, with SymbolicAWEModels.jl:
 #
 #     julia --project=<project> examples/system_speed.jl <package> <system> <tolerance> <runs> <reference> [<error>]
 #
-# The package is that of one of the cases in the two scripts, such as SymbolicAWEModels2:FBDF_schur or
+# The package is that of one of the cases in these scripts, such as SymbolicAWEModels2:FBDF_schur or
 # SymbolicAWEModels:kernel. The system is one of these:
 #
 #     pulley:<n>      one pulley is the system of pulley.jl. More of them are a row of such systems, 1 m apart, with
 #                     different masses that are joined by ropes.
 #     winch:<n>x<m>   a mass of 10 kg on n tethers of m segments, each on a winch 100 m above it. The torque of the motors
 #                     is less than that at rest, so that the mass sinks. The wind blows the tethers aside.
+#     kite:<kind>x<m> a kite with plates on a tether of m segments, see kite_model.jl: kps4 or wing20. The winch is braked,
+#                     and the twist at the tips steers the kite to the left after 1 s, to the right after 2.5 s, and
+#                     straight ahead after 4 s.
 #
 # The reference is a file with the positions of all points at each sample. If it does not exist, this script writes it, and
 # measures nothing. The error is the largest distance [m] of any point, at any sample, from the reference. If one is given,
@@ -27,11 +31,11 @@ const STEPS = 100  # samples of 1 / set.sample_freq
 using KiteUtils: Settings, init!, next_step!, set_data_path
 if PACKAGE == "SymbolicAWEModels2"
     using SymbolicAWEModels2
-    new_model(set, system) = SymbolicAWEModel(set, system)
+    new_model(set, system; options...) = SymbolicAWEModel(set, system; options...)
 else
     using SymbolicAWEModels
-    new_model(set, system) =
-        SymbolicAWEModel(set, system; backend = OPTION == "kernel" ? KernelBackend() : MonolithBackend())
+    new_model(set, system; options...) =
+        SymbolicAWEModel(set, system; backend = OPTION == "kernel" ? KernelBackend() : MonolithBackend(), options...)
 end
 
 """The points, segments and pulleys of `n` systems like that of pulley.jl."""
@@ -81,6 +85,11 @@ function winch_rig(n, m, set)
     return (; points, segments, tethers, winches)
 end
 
+include("kite_model.jl")
+
+const TIP_TWIST = 0.05  # [rad]
+const STEERING = Dict(21 => TIP_TWIST, 51 => -TIP_TWIST, 81 => 0.0)  # the twist from the start of a step on
+
 """The torques of the winches [Nm], and the rows of the system."""
 function rows(set)
     KIND == "pulley" && return nothing, pulley_row(parse(Int, SIZE), set)
@@ -93,8 +102,14 @@ function build(tolerance)
     set = Settings("system.yaml")
     set.abs_tol = set.rel_tol = tolerance
     set.solver = PACKAGE == "SymbolicAWEModels2" ? OPTION : "FBDF"
-    set_values, system = rows(set)
-    sam = new_model(set, system_definition("$(KIND)_$SIZE", set; system...))
+    if KIND == "kite"
+        kite, segments = split(SIZE, 'x')
+        definition, transforms = kite_model(set, kite, parse(Int, segments))
+        set_values, sam = nothing, new_model(set, definition; transforms)
+    else
+        set_values, system = rows(set)
+        sam = new_model(set, system_definition("$(KIND)_$SIZE", set; system...))
+    end
     init!(sam; prn = false)
     return sam, set_values
 end
@@ -102,6 +117,7 @@ end
 """Simulate all samples, and call `at_sample` after each."""
 function fly!((sam, set_values), at_sample = Returns(nothing))
     for step in 1:STEPS
+        KIND == "kite" && haskey(STEERING, step) && steer!(sam, STEERING[step])
         next_step!(sam; set_values, vsm_interval = 0)
         at_sample(step)
     end
@@ -133,8 +149,8 @@ function matching_tolerance(target, start, reference)
 end
 
 # a new data directory: SymbolicAWEModels.jl stores the compiled model there, and would load it in the next process
-data = joinpath(mktempdir(), "pulley")
-cp(joinpath(dirname(@__DIR__), "data", "pulley"), data)
+data = joinpath(mktempdir(), KIND == "kite" ? "kps4" : "pulley")
+cp(joinpath(dirname(@__DIR__), "data", basename(data)), data)
 set_data_path(data)
 
 """Measure the times, and print them with the tolerance and the error."""

@@ -46,6 +46,9 @@ sim_saddle_clean(; core = nothing) = run_clean("saddle_form.jl", core)
 """The simulation of sim_winch without the native code cache, in a new Julia process, to see the full compile time."""
 sim_winch_clean(; core = nothing) = run_clean("winch.jl", core)
 
+"""The simulation of sim_kite without the native code cache, in a new Julia process, to see the full compile time."""
+sim_kite_clean(; core = nothing) = run_clean("kite.jl", core)
+
 """The checkout of SymbolicAWEModels.jl: the environment variable SAW_PATH, or else a folder next to
 this repository. `nothing` if there is none."""
 function saw_directory()
@@ -107,6 +110,9 @@ sim_saw_clean(; options...) = sim_saw(; clean = true, options...)
 
 """The simulation of sim_winch_clean with SymbolicAWEModels.jl and its kernel backend."""
 sim_winch_saw_clean(; options...) = run_saw("winch_saw.jl"; clean = true, options...)
+
+"""The simulation of sim_kite_clean with SymbolicAWEModels.jl and its kernel backend."""
+sim_kite_saw_clean(; options...) = run_saw("kite_saw.jl"; clean = true, options...)
 
 """The simulation of sim_saddle with CasADi from Python, see casadi/saddle_form.py. `uv` installs the
 Python packages on the first call. Its solver is always Rodas5P. With `clean`, compile the C code

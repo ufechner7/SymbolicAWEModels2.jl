@@ -26,6 +26,7 @@ struct SpringJacobian{K <: SpringKernel}
     # the numbers of the segments on winches in blocks of LANES, and the column of the winch of each
     reel_blocks::Vector{NTuple{LANES, Int}}
     reel_columns::Vector{Int}
+    plate_blocks::Vector{Vector{PlateBlock}}  # see `plate_blocks`
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -43,6 +44,7 @@ function SpringJacobian(kernel::SpringKernel)
                    for r in 0:2 for c in 0:2])
     append!(used, pulley_entries(kernel, kernel.pulleys))
     append!(used, winch_entries(kernel, kernel.winches))
+    append!(used, plate_entries(kernel, kernel.wings))
     # with the whole diagonal, so that the solvers' W = M/(γh) - J has the same pattern
     pattern = sparse([1:6nfree; positions; first.(used)],
                      [1:6nfree; velocities; last.(used)], 0.0)
@@ -68,7 +70,7 @@ function SpringJacobian(kernel::SpringKernel)
                           place.(velocities, velocities), blocks, places, factors,
                           point_places, pulley_places(kernel, kernel.pulleys, place),
                           winch_places(kernel, kernel.winches, place),
-                          lane_blocks(1:length(reel_columns)), reel_columns)
+                          lane_blocks(1:length(reel_columns)), reel_columns, plate_blocks(kernel, kernel.wings, place))
 end
 
 """The `items` in blocks of `LANES`. The last item fills up the last block."""
@@ -76,7 +78,7 @@ lane_blocks(items) = [ntuple(l -> items[min(first + l - 1, end)], Val(LANES)) fo
 
 function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
-    nodes, columns, ropes, drums = current_values(k, p)
+    nodes, columns, ropes, drums, plates = current_values(k, p)
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
@@ -104,9 +106,10 @@ function (jac::SpringJacobian)(J, u, p, _t)
     end
     scale_to_masses!(values, jac, nodes)
     add_node_damping!(values, jac, nodes)
-    parameters = (columns, ropes, drums)
+    parameters = (columns, ropes, drums, plates)
     add_pulley_derivatives!(values, jac, k.pulleys, nodes, parameters, position, velocity, wind, gravity_value(p))
     add_winch_derivatives!(values, jac, k.winches, nodes, parameters, position, velocity, wind, gravity_value(p))
+    add_plate_derivatives!(values, jac, k.wings, nodes, plates, position, velocity, wind)
     add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
     return nothing
 end

@@ -63,7 +63,7 @@ nodes. Step 4 decides if `Lanes` are worth it here.
 
 ## Steps
 
-### Step 1: Wings without forces
+### Step 1: Wings without forces (done)
 
 - `WingModel`, `StationModel` and `BodyModel` with the columns of the original, registered as `sam_wing`, `sam_station` and
   `sam_body`, with `wing_spec` for KiteGeometry.
@@ -79,7 +79,7 @@ nodes. Step 4 decides if `Lanes` are worth it here.
 Done when KPS4 with `AeroNone` runs, gives the same result as the same points and segments without a wing, and starts with
 the same positions and the same frame as in the original.
 
-### Step 2: Plates in the kernel and in the Jacobian
+### Step 2: Plates in the kernel and in the Jacobian (done)
 
 - The splines, the force on a plate, the parameters and the derivatives as above.
 - The pattern of the Jacobian gets complete blocks of 3 × 3 numbers for each plate with each reference point.
@@ -87,15 +87,17 @@ the same positions and the same frame as in the original.
 
 Done when the Jacobian agrees with ForwardDiff on the whole right-hand side for KPS4, for a wing whose reference points are
 weighted means and have no plate, for two wings, and without wind; when the force on each plate is that of the original
-within a relative error of 1e-10 at the same state; and when all six solvers give the same result.
+within a relative error of 1e-10 at the same state, after a correction for its approximate exponential function in the
+density of the air (1.5e-7); and when all six solvers give the same result.
 
-### Step 3: API and tests
+### Step 3: API and tests (done)
 
 - `run_value` for wings: `aero_force_b`, `aero_moment_b`, `va_b`, `aoa`, `heading`, `course`, `elevation`, `azimuth` and
   `turn_rate`; for stations: `twist`, `area`, `chord` and `y_airf`; for points: `aero_force_b`. Their `force` includes that of
   the plate.
 - `set_run_value!` for the `twist` of a station, which is how the kite is steered, and a change of `sam.aero[i].drag_corr`.
   Both act from the next step on, and the multistep methods must not restart.
+- Found on the way: segments between two points of stations have no air drag in the original.
 - `SysState`: the orientation, `v_app`, `AoA`, `side_slip`, `vel_kite` and the angles of the wing. As in the original, the
   positions get four corners for each plate and one point for each body after the points.
 - Copy the tests of `test_plate_aero.jl` (bounded forces, the yaw moment changes its sign with the twist, own polars, a
@@ -103,17 +105,18 @@ within a relative error of 1e-10 at the same state; and when all six solvers giv
 
 Done when these tests pass, with only the changes listed at the start of each file.
 
-### Step 4: Compare the results and the speed
+### Step 4: Compare the results and the speed (done)
 
 - KPS4 in both packages at a tolerance of 1e-8, with a change of the twist during the run: the positions after 5 s must agree
   within 1e-5 m. If the kite is unstable, small differences grow: then compare over a shorter time.
 - A benchmark like `bench_winch.jl`: KPS4 with tethers of 6 and 50 segments, and a wing of 2 × 10 points with a plate each,
   at equal errors, with `FBDF_schur`, `DNordsieckBDF_schur`, `Rodas5P_schur` and the kernel backend of the original.
 - The time of the Jacobian with and without plates, then the decision about SIMD.
+  Decided: no SIMD, see [docs/bench_kite.md](docs/bench_kite.md).
 
 Done when systems without a wing are not slower than before, and the table is in `docs/bench_kite.md`.
 
-### Step 5: Example and documentation
+### Step 5: Example and documentation (done)
 
 - `examples/kite.jl`: KPS4 on its tether, with the winch braked at first, then steered to the left and to the right with the
   twist of its tips. A 3D plot of the kite, and curves of the height, the azimuth and the tether force, with the play button

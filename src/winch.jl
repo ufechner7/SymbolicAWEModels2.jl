@@ -160,8 +160,8 @@ end
 """Add the derivatives of the forces of the tethers on winches and of the accelerations of the winches to the stored
 entries `values`. `nodes` are those with the present masses."""
 add_winch_derivatives!(_values, _jac, ::Nothing, _nodes, _parameters, _position, _velocity, _wind, _gravity) = nothing
-function add_winch_derivatives!(values, jac, winches::TetherWinches, nodes, (columns, ropes, drums), position, velocity,
-                                wind, gravity)
+function add_winch_derivatives!(values, jac, winches::TetherWinches, nodes, (columns, ropes, drums, plates), position,
+                                velocity, wind, gravity)
     k, places = jac.kernel, jac.winch_places
     for (w, range) in enumerate(winches.ranges)
         column = winch_column(k, w)
@@ -192,7 +192,7 @@ function add_winch_derivatives!(values, jac, winches::TetherWinches, nodes, (col
     add_reel_derivatives!(values, jac, winches, nodes, columns, position, velocity, wind)
     any(>(0), drums.masses) || return nothing
     # by the reeled-out length, which changes the masses of the nodes
-    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums)
+    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums, plates)
     for (w, range) in enumerate(winches.ranges), r in range, (side, i) in enumerate(k.mesh.springs[winches.segments[r]])
         f, rest, share = k.mesh.free[i], columns[3][winches.segments[r]], winches.shares[r]
         f == 0 && continue
