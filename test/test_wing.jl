@@ -45,8 +45,10 @@ end
 
 @testset "a wing without aerodynamics moves as its points and segments" begin
     set, definition, transforms = plate_kite()
+    set.cd_tether = 0.0  # only without a wing, the segments between its points have a drag
     sam = SymbolicAWEModel(set, definition; transforms, aero = NO_AERO)
     set, points_only, _ = plate_kite(; wing = false)
+    set.cd_tether = 0.0
     foreach((point, other) -> point.pos_ENU .= other.pos_ENU, points_only.points, definition.points)
     plain = SymbolicAWEModel(set, points_only)
     test_init!(sam)

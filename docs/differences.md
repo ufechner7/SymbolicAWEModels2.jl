@@ -54,8 +54,13 @@ keeps the torque. After `init!`, a winch starts with its `init_vel`.
 
 A wing with `AeroPlate` has the plates of the original: one force on the point of each station, from the wind at this
 point and the same tables. At the same state, the forces agree within a relative error of 1e-10, apart from the density of
-the air: the original approximates the exponential function in it, which gives 1.5e-7 less at a height of 150 m. The
-`force` of a point in `run_value` and `SysState` does not include the force of its plate yet.
+the air: the original approximates the exponential function in it, which gives 1.5e-7 less at a height of 150 m. As there,
+segments between two points of stations have no air drag. The `twist` of a station can be set before and after `init!`, acts
+from the next step on, and later calls of `init!` keep it. A change of `sam.aero[w].drag_corr` also acts from the next step
+on; any other change of `sam.aero` needs a new `init!`, else the next step is an error. `run_value` has the pose, the
+motion, the forces and the angles of a wing, with the same values as in the original, but not all of its quantities, for
+example not `turn_acc`, `elevation_acc` and `azimuth_acc`. `SysState` has the same positions as in the original: after the
+points four corners for each plate, then the origin of each wing.
 
 ## Not supported yet
 

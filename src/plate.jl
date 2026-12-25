@@ -54,6 +54,13 @@ end
 """`a` with the length 1, but smooth at zero, as in SymbolicAWEModels.jl."""
 smooth_unit(a) = a / sqrt(dot3(a, a) + SMOOTH_FLOOR^2)
 
+"""The axes of a wing from the directions of its z-axis and about of its y-axis, vectors of any length."""
+function wing_axes(z_direction, y_direction)
+    z_wing = smooth_unit(z_direction)
+    x_wing = smooth_unit(cross(smooth_unit(y_direction), z_wing))
+    return x_wing, cross(z_wing, x_wing), z_wing
+end
+
 """The aerodynamic force on a flat plate [N]. `plate` are its [`PLATE_ROWS`](@ref), and `calc_cl` and `calc_cd` its
 coefficients as functions of the angle of attack in degrees. The `inputs` are the position [m] and velocity [m/s] of its
 point, and the directions of the z-axis and about of the y-axis of the wing with any length, 12 numbers. `air` has the
@@ -61,9 +68,7 @@ density of the air and the profile of the `wind`."""
 function plate_force(plate, calc_cl, calc_cd, air, inputs, wind)
     vector(j) = SVector(inputs[j], inputs[j+1], inputs[j+2])
     pos, vel = vector(1), vector(4)
-    z_wing = smooth_unit(vector(7))
-    x_wing = smooth_unit(cross(smooth_unit(vector(10)), z_wing))
-    y_wing = cross(z_wing, x_wing)
+    x_wing, y_wing, z_wing = wing_axes(vector(7), vector(10))
     apparent_w = wind_at(air.profile, pos[3], wind) - vel
     apparent = SVector(dot3(apparent_w, x_wing), dot3(apparent_w, y_wing), dot3(apparent_w, z_wing))
     # from here on in the frame of the wing

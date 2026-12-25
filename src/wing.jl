@@ -125,7 +125,8 @@ struct AeroNone <: AbstractAeroModel end
 A wing of flat plates, one for each of its stations: `calc_cl` and `calc_cd` give the lift and the drag coefficient as
 functions of the angle of attack in degrees, and the drag is multiplied by `drag_corr`. Without them, they come from the
 settings, see [`create_plate_interpolations`](@ref), and `drag_corr` is 0.93. A `drag_corr` in the row of the wing counts
-first. They must be valid for all angles that occur, from -180 to 180.
+first. They must be valid for all angles that occur, from -180 to 180. `sam.aero[w].drag_corr` of a run can be changed, and
+acts from the next step on; the coefficients can be changed only before [`init!`](@ref).
 """
 mutable struct AeroPlate{CL, CD} <: AbstractAeroModel
     calc_cl::CL
@@ -224,8 +225,16 @@ function check_stations(definition, aero)
         end
         aero[station.wing] isa AeroPlate && check_plate(station)
     end
+    for (wing, mode) in zip(definition.wings, aero)
+        mode isa AeroPlate && check_drag_corr(wing, mode)
+    end
     return nothing
 end
+
+"""An error if the factor for the drag of the plates of `wing` is not possible."""
+check_drag_corr(wing, mode) =
+    isfinite(mode.drag_corr) && mode.drag_corr >= 0 ||
+        error("wing $(wing.name): its drag_corr must be zero or positive, not $(mode.drag_corr)")
 
 """An error if `station` cannot be a flat plate."""
 function check_plate(station)
@@ -271,14 +280,23 @@ wing_velocity(sam, w) =
 """The wing of body `b`."""
 body_wing(sam, b) = findfirst(wing -> wing.body == b, sam.definition.wings)::Int
 
+"""If segment `k` is between two points of stations. Then it has no air drag, as in SymbolicAWEModels.jl, because that is a
+part of the forces of the wing."""
+in_wing(sam, k) = all(i -> any(station -> i in station.points, sam.definition.spanwise_stations), segment_points(sam, k))
+
 """The numbers of the stations that are plates."""
 plate_stations(sam) = [s for (s, station) in enumerate(sam.definition.spanwise_stations)
                        if sam.aero[station.wing] isa AeroPlate]
 
+"""The twist of station `s` [rad], as set or as in the definition."""
+station_twist(sam, s) = get(sam.station_twists, sam.definition.spanwise_stations[s].name) do
+    something(sam.definition.spanwise_stations[s].twist, 0.0)
+end
+
 """The values of the plate of station `s`, see [`PLATE_ROWS`](@ref)."""
 function plate_values(sam, s)
     station = sam.definition.spanwise_stations[s]
-    return Float64[station.area; something(station.twist, 0.0); station.chord; station.y_airf;
+    return Float64[station.area; station_twist(sam, s); station.chord; station.y_airf;
                    sam.aero[station.wing].drag_corr]
 end
 

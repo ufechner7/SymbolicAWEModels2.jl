@@ -203,7 +203,8 @@ function make_loads(sam)
                        [rope_state(sam, p) for p in 1:length(pulleys)+length(winches)],
                        unstretched_length(sam), copy(constants), copy(masses),
                        [last(live_rest_length(sam, k)) for k in segments],
-                       vectors(), vectors(), zeros(length(segments)), zeros(SVector{3, Float64}, length(winches)))
+                       vectors(), vectors(), zeros(length(segments)), zeros(SVector{3, Float64}, length(winches)),
+                       wing_loads(sam))
     # before `init!`, the definition and the settings can still change
     sam.integrator === nothing || (sam.loads = loads)
     return loads
@@ -270,9 +271,9 @@ function read_ropes!(loads, state, half, first)
 end
 
 """The forces on all points [N], also on the fixed ones: the air drag, with half of that of each segment, and the
-net force of it, the segments and the weight. The damping of the points is not a force here, as in
-SymbolicAWEModels.jl. Also the tension of all segments and the pull of the tethers at each
-winch [N]. During a run, the next call overwrites the result."""
+net force of it, the segments, the weight and the plates of wings. The damping of the points is not a force here, as in
+SymbolicAWEModels.jl. Also the tension of all segments, the pull of the tethers at each
+winch [N], and the state of the wings. During a run, the next call overwrites the result."""
 function point_loads!(sam)
     loads = collect_loads(sam)
     read_state!(loads, sam)
@@ -310,6 +311,7 @@ function sum_loads!(loads)
         pull = tensions[k] * delta / norm(delta)
         loads.pulls[w] += a == loads.winch_points[w] ? pull : -pull
     end
+    isempty(loads.wings.states) || add_wing_loads!(loads)
     return nothing
 end
 
@@ -390,7 +392,8 @@ end
 [`constant_columns`](@ref)."""
 function segment_constants(sam, k)
     rest = segment_parameter(sam, k, :rest_length)
-    cd_tether = sam.integrator === nothing ? (sam.set === nothing ? NaN : sam.set.cd_tether) : sam.cd_tether
+    cd_tether = in_wing(sam, k) ? 0.0 :
+                sam.integrator === nothing ? (sam.set === nothing ? NaN : sam.set.cd_tether) : sam.cd_tether
     return (segment_parameter(sam, k, :unit_stiffness) / rest, segment_parameter(sam, k, :unit_damping) / rest, rest,
             segment_parameter(sam, k, :compression_frac), segment_parameter(sam, k, :compression_damping_frac),
             cd_tether * segment_parameter(sam, k, :diameter))
@@ -510,6 +513,19 @@ function segment_problem(quantity, value)
     return value >= 0 ? nothing : "zero or positive, not $value"
 end
 
+"""The quantities of a wing and of its body in [`WingState`](@ref), and those of a wing in it and in
+[`wing_angles`](@ref)."""
+const BODY_STATE_QUANTITIES = (:acc_w, :ω_b, :wind_vec)
+const WING_STATE_QUANTITIES = (BODY_STATE_QUANTITIES..., :aero_force_b, :aero_moment_b)
+const WING_ANGLES = (:aoa, :heading, :course, :elevation, :azimuth, :turn_rate, :elevation_vel, :azimuth_vel)
+
+"""The force of the plate on point `i` [N], in the frame of its wing."""
+function plate_force_b(sam, i)
+    (; plate_points, plate_wings, states, forces) = point_loads!(sam).wings
+    p = findfirst(==(i), plate_points)
+    return p === nothing ? zero(SVector{3, Float64}) : states[plate_wings[p]].R_b_to_w' * forces[i]
+end
+
 """The quantities of each collection that [`run_value`](@ref) knows, as functions of the model and the index."""
 const QUANTITIES = (
     points = (;
@@ -517,6 +533,8 @@ const QUANTITIES = (
         vel_w = (sam, i) -> point_state(sam, i; velocity = true),
         drag_force = (sam, i) -> point_loads!(sam).drags[i],
         force = (sam, i) -> point_loads!(sam).forces[i],
+        aero_force = (sam, i) -> point_loads!(sam).wings.forces[i],
+        aero_force_b = plate_force_b,
         wind_vec = point_wind,
         total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
         body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
@@ -544,17 +562,29 @@ const QUANTITIES = (
         model = (sam, w) -> sam.definition.winches[w].model,
         NamedTuple(q => ((sam, w) -> winch_parameter(sam, w, q)) for q in WINCH_PARAMETERS)...,
     ),
+    spanwise_stations = (;
+        twist = station_twist,
+        area = (sam, s) -> something(sam.definition.spanwise_stations[s].area, NaN),
+        chord = (sam, s) -> station_vector(sam, s, :chord),
+        y_airf = (sam, s) -> station_vector(sam, s, :y_airf),
+    ),
     wings = (;
         pos_w = (sam, w) -> last(wing_pose(sam, w)),
         vel_w = wing_velocity,
         R_b_to_w = (sam, w) -> first(wing_pose(sam, w)),
         Q_b_to_w = (sam, w) -> KiteGeometry.rotation_matrix_to_quaternion(first(wing_pose(sam, w))),
+        va_b = (sam, w) -> apparent_wind_b(point_loads!(sam).wings.states[w]),
+        aero = (sam, w) -> sam.aero[w],
+        NamedTuple(q => ((sam, w) -> getproperty(point_loads!(sam).wings.states[w], q)) for q in WING_STATE_QUANTITIES)...,
+        NamedTuple(q => ((sam, w) -> getproperty(wing_angles(point_loads!(sam), w), q)) for q in WING_ANGLES)...,
     ),
     bodies = (;
         pos_w = (sam, b) -> last(wing_pose(sam, body_wing(sam, b))),
         vel_w = (sam, b) -> wing_velocity(sam, body_wing(sam, b)),
         R_b_to_w = (sam, b) -> first(wing_pose(sam, body_wing(sam, b))),
         Q_b_to_w = (sam, b) -> KiteGeometry.rotation_matrix_to_quaternion(first(wing_pose(sam, body_wing(sam, b)))),
+        NamedTuple(q => ((sam, b) -> getproperty(point_loads!(sam).wings.states[body_wing(sam, b)], q))
+                   for q in BODY_STATE_QUANTITIES)...,
     ),
 )
 
@@ -579,13 +609,20 @@ $(join(string.(':', keys(QUANTITIES.points)), ", ")), `:segments`, with one out 
 $(join(string.(':', keys(QUANTITIES.segments)), ", ")), `:pulleys`, with one out of
 $(join(string.(':', keys(QUANTITIES.pulleys)), ", ")), `:tethers`, with one out of
 $(join(string.(':', keys(QUANTITIES.tethers)), ", ")), `:winches`, with one out of
-$(join(string.(':', keys(QUANTITIES.winches)), ", ")), or `:wings` or `:bodies`, with one out of
-$(join(string.(':', keys(QUANTITIES.wings)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
+$(join(string.(':', keys(QUANTITIES.winches)), ", ")), `:spanwise_stations`, with one out of
+$(join(string.(':', keys(QUANTITIES.spanwise_stations)), ", ")), `:wings`, with one out of
+$(join(string.(':', keys(QUANTITIES.wings)), ", ")), or `:bodies`, with one out of
+$(join(string.(':', keys(QUANTITIES.bodies)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
 the length of rope in its first segment [m], and `vel` its rate [m/s].
 The `len` of a tether is its unstretched length [m]. The `vel` of a winch is its reel-out speed [m/s], `force` the negated
 sum of the spring forces of its tethers at its point [N], and `friction` a torque [Nm].
 For a wing and for its body, `pos_w` [m] and `vel_w` [m/s] are those of its origin, and `R_b_to_w` or `Q_b_to_w` turns a
-vector from its frame into that of the world, as a matrix or as a quaternion with the real part first.
+vector from its frame into that of the world, as a matrix or as a quaternion with the real part first. A name that ends
+with `_b` is a vector in the frame of the wing. `aero_force_b` [N] and `aero_moment_b` [Nm], about the origin, are those of
+its plates, `va_b` [m/s] is the apparent wind at the origin, and `aoa` its angle [rad] with the twist at the middle of the
+span. `heading` and `course` [rad] are the directions of its x-axis and of its velocity, 0 to a higher elevation, and
+positive to a higher azimuth. The base point of the transform of the wing is the origin of its `elevation` and `azimuth`
+[rad]. `turn_rate` [rad/s] is about axes with z away from there and x along the nose.
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)
@@ -616,12 +653,15 @@ For `:pulleys`, it can be `:len` [m] or `:vel` [m/s], only during a run and only
 For `:tethers`, it can be `:len` [m], the unstretched length, which its segments share equally. Their stiffness, damping
 and mass follow. It can be set also before `init!`, and later calls of `init!` keep it.
 
+For `:spanwise_stations`, it can be the `:twist` [rad], which steers a kite with plates. It can be set also before `init!`,
+and later calls of `init!` keep it.
+
 For `:winches`, it can be `:vel` [m/s], only during a run and only until the next `init!`, and `:set_value`, the torque of
 the motor [Nm], positive to reel out, `:brake`, `:speed_controlled`, `:gear_ratio`, `:drum_radius` [m],
 `:coulomb_friction` [N], `:viscous_coefficient` [Ns/m], `:inertia_total` [kg m²] or `:friction_epsilon` [rad/s]. A brake
 acts as that of a pulley. A `speed_controlled` winch keeps its `:vel`.
 
-All but the length of a tether and the position and the velocity of a point act from the next step on, until the next
+All but the length of a tether, the twist of a station and the position and the velocity of a point act from the next step on, until the next
 `init!`, which takes them from `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an
 error, because it follows from the others.
 """
@@ -641,6 +681,8 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
         error("segments $i: its rest_length follows from its tether; set the len of that instead")
     elseif collection === :tethers && quantity === :len
         set_tether_length!(sam, i, value)
+    elseif collection === :spanwise_stations && quantity === :twist
+        set_station_twist!(sam, i, value)
     elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
     elseif quantity === :body_frame_damping
@@ -665,7 +707,7 @@ end
 
 """The quantities of each collection that [`set_parameter!`](@ref) can set."""
 const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS,
-                      tethers = (), winches = WINCH_PARAMETERS, wings = (), bodies = ())
+                      tethers = (), winches = WINCH_PARAMETERS, spanwise_stations = (), wings = (), bodies = ())
 
 """
     set_unstretched_length!(sam::SymbolicAWEModel, tether, len)
@@ -759,6 +801,47 @@ function set_torques!(sam, torques)
     return nothing
 end
 
+"""Set the twist of station `s` [rad], now and for the next `init!`. A controller of a kite does so with each step: so it
+keeps the loads."""
+function set_station_twist!(sam, s, value)
+    twist = Float64(value)
+    isfinite(twist) || error("spanwise_stations $s: twist must be finite, not $value")
+    sam.station_twists[sam.definition.spanwise_stations[s].name] = twist
+    sam.integrator === nothing && return nothing
+    sam.loads === nothing || (sam.loads.wings.twists[s] = twist)
+    p = findfirst(==(s), sam.plate_stations)
+    p === nothing || write_plate!(sam, p, 2, twist)
+    return nothing
+end
+
+"""Take over changes of the `drag_corr` in `sam.aero`. Any other change there is an error, because the kernel has the rest."""
+function update_drag_corr!(sam)
+    for (p, s) in enumerate(sam.plate_stations)
+        w = sam.definition.spanwise_stations[s].wing
+        wing, mode, polars = sam.definition.wings[w], sam.aero[w], sam.plates.polars[sam.plates.wings[p]]
+        mode isa AeroPlate && (mode.calc_cl, mode.calc_cd) === polars ||
+            error("next_step!: the aerodynamic model of the wing $(wing.name) has changed, call init! again")
+        check_drag_corr(wing, mode)
+        write_plate!(sam, p, PLATE_ROWS, mode.drag_corr)
+    end
+    return nothing
+end
+
+"""Write the `value` in the `row` of plate `p`, see [`PLATE_ROWS`](@ref), into the integrator and the loads."""
+function write_plate!(sam, p, row, value)
+    plates = last(run_parameters(sam))
+    plates[row, p] == value && return nothing
+    plates[row, p] = value
+    sam.loads === nothing || (sam.loads.wings.values[row, p] = value)
+    # as in `next_step!`: the multistep methods must not restart
+    derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
+    return nothing
+end
+
+"""The `column` of station `s`, a vector in the frame of its wing, zero if it is not given."""
+station_vector(sam, s, column) =
+    SVector{3, Float64}(something(getproperty(sam.definition.spanwise_stations[s], column), zeros(3)))
+
 """Set the speed of winch `w` [m/s] now."""
 function set_winch_speed!(sam, w, value)
     sam.integrator === nothing &&
@@ -832,7 +915,7 @@ end
 """The [`kernel_parameters`](@ref) of the integrator of `sam`."""
 run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments),
                                         length(sam.definition.pulleys), length(sam.definition.winches),
-                                        length(plate_stations(sam)))
+                                        length(sam.plate_stations))
 
 """Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
 function write_pulley!(sam, p)

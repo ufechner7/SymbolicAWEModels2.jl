@@ -64,6 +64,7 @@ mutable struct PointLoads
     const forces::Vector{SVector{3, Float64}}
     const tensions::Vector{Float64}
     const pulls::Vector{SVector{3, Float64}}       # of the tethers of each winch at its point
+    const wings::WingLoads
 end
 
 """
@@ -84,6 +85,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
     const set::Union{Nothing, Settings}
     const aero::Vector{AbstractAeroModel}  # of each wing
+    const transforms::KiteGeometry.Rows{KiteGeometry.Transform}  # a copy; the elevation of a wing counts from its base point
     am::Union{Nothing, AtmosphericModel}  # `init!` takes it from the settings again
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
@@ -91,6 +93,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     # of the tethers whose length was set, by their name, because the definition can change [m]; the others have that of the
     # definition
     const tether_lengths::Dict{Symbol, Float64}
+    const station_twists::Dict{Symbol, Float64}  # of the stations whose twist was set, by their name [rad]
     # what `set_run_value!` changed since `init!`, by collection, index and quantity
     const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
     # of each pulley, then of each winch [m/s]: with which the rope moves on when the brake is released; NaN: not braked
@@ -105,6 +108,8 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const reel_limits::Vector{Float64}  # of each winch: the least length that it can have reeled out [m], negative
     # the tether of each segment and the `start_length` of each tether, only inside of `with_tether_index`
     tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
+    plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
+    plate_stations::Vector{Int}  # of these plates
 end
 
 """
@@ -134,11 +139,13 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                              SMatrix{3, 3, Float64, 9}[KiteGeometry.quaternion_to_rotation_matrix(body.Q_KA2ENU)
                                                        for body in definition.bodies])
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
-    return SymbolicAWEModel(copy(definition), set, models, set === nothing ? nothing : AtmosphericModel(set),
+    return SymbolicAWEModel(copy(definition), set, models,
+                            KiteGeometry.Rows{KiteGeometry.Transform}(map(copy, transforms)), set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
+                            Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
-                            nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing)
+                            nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
+                            nothing, Int[])
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -359,8 +366,8 @@ const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
-positions and velocities, as the start of these points, and the lengths of the tethers, and drops the
-others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
+positions and velocities, as the start of these points, the lengths of the tethers and the twists of the stations, and
+drops the others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
 print the name of the model. Returns the integrator.
 """
 function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
@@ -384,6 +391,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
+    sam.plates, sam.plate_stations = kernel.wings, plate_stations(sam)
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)
     integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
@@ -402,8 +410,8 @@ end
     next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
 Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors of all winches, positive to reel out.
-`nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
-step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
+`nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set`,
+or of the `drag_corr` of an [`AeroPlate`](@ref) in `sam.aero`, acts from this step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect: it is for
 aerodynamic models that are not supported yet.
@@ -414,6 +422,7 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 
     profile_settings(sam.set) == sam.profile_settings ||
         error("next_step!: the wind profile has changed, call init! again")
     set_values === nothing || set_torques!(sam, set_values)
+    update_drag_corr!(sam)
     wind = reference_wind(sam.set)
     if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
        sam.cd_tether != sam.set.cd_tether

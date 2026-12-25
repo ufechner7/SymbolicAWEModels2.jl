@@ -90,13 +90,14 @@ weighted means and have no plate, for two wings, and without wind; when the forc
 within a relative error of 1e-10 at the same state, after a correction for its approximate exponential function in the
 density of the air (1.5e-7); and when all six solvers give the same result.
 
-### Step 3: API and tests
+### Step 3: API and tests (done)
 
 - `run_value` for wings: `aero_force_b`, `aero_moment_b`, `va_b`, `aoa`, `heading`, `course`, `elevation`, `azimuth` and
   `turn_rate`; for stations: `twist`, `area`, `chord` and `y_airf`; for points: `aero_force_b`. Their `force` includes that of
   the plate.
 - `set_run_value!` for the `twist` of a station, which is how the kite is steered, and a change of `sam.aero[i].drag_corr`.
   Both act from the next step on, and the multistep methods must not restart.
+- Found on the way: segments between two points of stations have no air drag in the original.
 - `SysState`: the orientation, `v_app`, `AoA`, `side_slip`, `vel_kite` and the angles of the wing. As in the original, the
   positions get four corners for each plate and one point for each body after the points.
 - Copy the tests of `test_plate_aero.jl` (bounded forces, the yaw moment changes its sign with the twist, own polars, a
