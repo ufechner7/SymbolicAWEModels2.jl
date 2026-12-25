@@ -208,7 +208,7 @@ julia --project test/runtests.jl test_wind test_log
 | `bin/bench` | Benchmark the saddle form for several grid sizes and solvers, with the normal settings or as benchmark problem (`PROBLEM=bench`); see `bin/bench --help` |
 | `bin/precompile_time` | Measure how long it takes to precompile the package, without its dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
-| `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
+| `bin/update_default_manifests` | Update the dependencies for Julia 1.13 and 1.14, run the tests and, if they pass, commit the new `.default` manifests |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
 | `bin/jetls` | Check the code in `src/` with JETLS |
 

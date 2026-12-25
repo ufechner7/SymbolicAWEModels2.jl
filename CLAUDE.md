@@ -23,7 +23,7 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 
 ## Dependencies
 
-`examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`. GLMakie belongs in `examples/Project.toml` only.
+`examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`, which runs the tests and commits them. GLMakie belongs in `examples/Project.toml` only.
 
 ## Architecture
 

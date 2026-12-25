@@ -2,6 +2,77 @@
 # SPDX-FileCopyrightText: 2026 Bart van de Lint
 # SPDX-License-Identifier: LGPL-3.0-only
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."  # works from any folder
-./bin/install --update --no-precompile --version 1.13
-./bin/install --update --no-precompile --version 1.14
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."  # works from any folder
+
+print_usage() {
+    cat <<'USAGE'
+Usage: bin/update_default_manifests [-h | --help]
+
+For developers, before a release: update all packages to their latest versions,
+separately for each Julia version that has a Manifest-v<version>.toml.default, and
+run the tests with it. Only if all tests pass, the new default manifests are
+committed to the current branch. Otherwise the script stops with an error and
+restores the default manifests. The local Manifest-v<version>.toml then still has
+the new versions, to look for the cause; bin/install sets it back.
+
+Each of these Julia versions must be installed with juliaup, as channel X.Y or
+X.Y+opt.
+
+  -h, --help  show this message
+USAGE
+}
+
+case "${1:-}" in
+    -h|--help) print_usage; exit 0 ;;
+    "") ;;
+    *) echo "bin/update_default_manifests: unknown option $1" >&2; print_usage >&2; exit 1 ;;
+esac
+
+defaults=(Manifest-v*.toml.default)
+[ -f "${defaults[0]}" ] || { echo "bin/update_default_manifests: no default manifests found" >&2; exit 1; }
+
+# The installed channel of a Julia version: X.Y, or else X.Y+opt, as in bin/install
+channel_of() {
+    local channel
+    for channel in "$1" "$1+opt"; do
+        if julia "+$channel" --version &> /dev/null; then
+            echo "$channel"
+            return 0
+        fi
+    done
+    echo "bin/update_default_manifests: Julia $1 is not installed. Install it with: juliaup add $1" >&2
+    return 1
+}
+
+channels=()
+for default in "${defaults[@]}"; do
+    version=${default#Manifest-v}
+    channel=$(channel_of "${version%.toml.default}")
+    channels+=("$channel")
+done
+
+# bin/install --update overwrites the default manifests before the tests: restore them after an error
+backup=$(mktemp -d)
+cp -p "${defaults[@]}" "$backup"
+passed=false
+finish() {
+    if ! $passed; then
+        cp -p "$backup"/* .
+        echo "bin/update_default_manifests: failed, the default manifests are unchanged." >&2
+    fi
+    rm -rf "$backup"
+}
+trap finish EXIT
+
+for channel in "${channels[@]}"; do
+    ./bin/install --update --no-precompile --version "$channel"
+    echo "Running the tests with Julia $channel ..."
+    julia "+$channel" --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+done
+passed=true
+
+if git diff --quiet HEAD -- "${defaults[@]}"; then
+    echo "The default manifests are already up to date."
+else
+    git commit -m "Update the default manifests" -- "${defaults[@]}"
+fi
