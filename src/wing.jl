@@ -124,8 +124,8 @@ struct AeroNone <: AbstractAeroModel end
 
 A wing of flat plates, one for each of its stations: `calc_cl` and `calc_cd` give the lift and the drag coefficient as
 functions of the angle of attack in degrees, and the drag is multiplied by `drag_corr`. Without them, they come from the
-settings, and `drag_corr` is 0.93. A `drag_corr` in the row of the wing counts first. So far, a model with it can be built
-and read, but not simulated.
+settings, see [`create_plate_interpolations`](@ref), and `drag_corr` is 0.93. A `drag_corr` in the row of the wing counts
+first. They must be valid for all angles that occur, from -180 to 180.
 """
 mutable struct AeroPlate{CL, CD} <: AbstractAeroModel
     calc_cl::CL
@@ -136,9 +136,14 @@ AeroPlate(calc_cl, calc_cd; drag_corr = 1.0) = AeroPlate(calc_cl, calc_cd, Float
 AeroPlate() = AeroPlate(nothing, nothing; drag_corr = 0.93)
 
 """The aerodynamic model of `wing` for a run, an own one for each: that of `aero` with its name, or that of its row."""
-wing_aero(wing, aero) = run_aero(wing_aero_mode(wing, aero), wing)
-run_aero(mode::AbstractAeroModel, _wing) = mode
-run_aero(mode::AeroPlate, wing) = AeroPlate(mode.calc_cl, mode.calc_cd, something(wing.drag_corr, mode.drag_corr))
+wing_aero(wing, aero, set) = run_aero(wing_aero_mode(wing, aero), wing, set)
+run_aero(mode::AbstractAeroModel, _wing, _set) = mode
+function run_aero(mode::AeroPlate, wing, set)
+    drag_corr = something(wing.drag_corr, mode.drag_corr)
+    mode.calc_cl === nothing && set !== nothing || return AeroPlate(mode.calc_cl, mode.calc_cd, drag_corr)
+    polars = create_plate_interpolations(set.alpha_cl, set.cl_list, set.cd_list; set.alpha_cd)
+    return AeroPlate(polars...; drag_corr)
+end
 
 function wing_aero_mode(wing, aero)
     wing.model isa WingModel || error("wing $(wing.name): it needs a WingModel")
@@ -265,3 +270,29 @@ wing_velocity(sam, w) =
 
 """The wing of body `b`."""
 body_wing(sam, b) = findfirst(wing -> wing.body == b, sam.definition.wings)::Int
+
+"""The numbers of the stations that are plates."""
+plate_stations(sam) = [s for (s, station) in enumerate(sam.definition.spanwise_stations)
+                       if sam.aero[station.wing] isa AeroPlate]
+
+"""The values of the plate of station `s`, see [`PLATE_ROWS`](@ref)."""
+function plate_values(sam, s)
+    station = sam.definition.spanwise_stations[s]
+    return Float64[station.area; something(station.twist, 0.0); station.chord; station.y_airf;
+                   sam.aero[station.wing].drag_corr]
+end
+
+"""The wings of `sam` with plates for its kernel, `nothing` if there are none."""
+function plate_wings(sam)
+    stations = plate_stations(sam)
+    isempty(stations) && return nothing
+    (; wings, spanwise_stations) = sam.definition
+    used = unique(Int(spanwise_stations[s].wing) for s in stations)
+    direction((from, to)) = [[i => -weight for (i, weight) in from]; [i => weight for (i, weight) in to]]
+    frames = [wing_frame_points(wings[w]) for w in used]
+    return PlateWings([Int(only(spanwise_stations[s].points)) for s in stations],
+                      [findfirst(==(spanwise_stations[s].wing), used)::Int for s in stations],
+                      [direction(frame.z_ref_points) for frame in frames], [direction(frame.y_ref_points) for frame in frames],
+                      [(sam.aero[w].calc_cl, sam.aero[w].calc_cd) for w in used],
+                      stack(s -> plate_values(sam, s), stations))
+end

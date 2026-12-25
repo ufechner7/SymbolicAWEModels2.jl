@@ -127,7 +127,7 @@ function system_definition(name::AbstractString, set; points = KiteGeometry.Poin
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [], aero = Dict())
-    models = AbstractAeroModel[wing_aero(wing, aero) for wing in definition.wings]
+    models = AbstractAeroModel[wing_aero(wing, aero, set) for wing in definition.wings]
     check_supported(definition, models)
     pose = KiteGeometry.Pose([SVector{3, Float64}(point.pos_ENU) for point in definition.points],
                              [SVector{3, Float64}(body.pos_ENU) for body in definition.bodies],
@@ -204,7 +204,7 @@ end
 start_position(sam, i) =
     something(sam.start_positions[i], SVector{3, Float64}(sam.definition.points[i].pos_ENU))
 
-"""The kernel of the points, segments, pulleys and winches of `sam`, with their present parameters."""
+"""The kernel of the points, segments, pulleys, winches and wings of `sam`, with their present parameters."""
 point_kernel(sam::SymbolicAWEModel) = with_tether_index(() -> make_kernel(sam), sam)
 
 function make_kernel(sam)
@@ -230,7 +230,8 @@ function make_kernel(sam)
                       Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
                       column(3), column(1), column(2))
     law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
-    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam))
+    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
+                        plate_wings(sam))
 end
 
 """The pulleys of `sam` for its kernel, `nothing` if there are none."""
@@ -366,8 +367,6 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
     check_supported(sam.definition, sam.aero)  # it can have changed
-    any(mode -> mode isa AeroPlate, sam.aero) &&
-        error("init!: the forces of AeroPlate are not supported yet, only AeroNone")
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)

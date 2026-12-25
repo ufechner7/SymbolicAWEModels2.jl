@@ -745,7 +745,7 @@ function set_torques!(sam, torques)
     # all of them before the first one is written, and as the numbers that are written: another type can have a larger range
     all(torque -> torque isa Real && isfinite(Float64(torque)), torques) ||
         error("next_step!: the set_values must be finite real numbers, not $torques")
-    values, changed = last(run_parameters(sam)).values, false
+    values, changed = run_parameters(sam)[4].values, false
     for (w, number) in enumerate(torques)
         torque = Float64(number)
         values[1, w] == torque && continue
@@ -817,10 +817,10 @@ function set_parameter!(sam, collection, i, quantity, value)
         quantity === :brake && hold_rope!(sam, pulley, number == 1)
     end
     if collection === :winches
-        last(run_parameters(sam)).values[:, i] .= winch_values(sam, i)
+        run_parameters(sam)[4].values[:, i] .= winch_values(sam, i)
         quantity === :brake && hold_rope!(sam, length(sam.definition.pulleys) + i, number == 1)
     elseif collection === :segments && !isempty(sam.definition.winches)
-        last(run_parameters(sam)).masses .= last.(winch_reels(sam))
+        run_parameters(sam)[4].masses .= last.(winch_reels(sam))
     end
     foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)
@@ -831,7 +831,8 @@ end
 
 """The [`kernel_parameters`](@ref) of the integrator of `sam`."""
 run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments),
-                                        length(sam.definition.pulleys), length(sam.definition.winches))
+                                        length(sam.definition.pulleys), length(sam.definition.winches),
+                                        length(plate_stations(sam)))
 
 """Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
 function write_pulley!(sam, p)

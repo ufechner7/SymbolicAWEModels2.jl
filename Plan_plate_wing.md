@@ -79,7 +79,7 @@ nodes. Step 4 decides if `Lanes` are worth it here.
 Done when KPS4 with `AeroNone` runs, gives the same result as the same points and segments without a wing, and starts with
 the same positions and the same frame as in the original.
 
-### Step 2: Plates in the kernel and in the Jacobian
+### Step 2: Plates in the kernel and in the Jacobian (done)
 
 - The splines, the force on a plate, the parameters and the derivatives as above.
 - The pattern of the Jacobian gets complete blocks of 3 × 3 numbers for each plate with each reference point.
@@ -87,7 +87,8 @@ the same positions and the same frame as in the original.
 
 Done when the Jacobian agrees with ForwardDiff on the whole right-hand side for KPS4, for a wing whose reference points are
 weighted means and have no plate, for two wings, and without wind; when the force on each plate is that of the original
-within a relative error of 1e-10 at the same state; and when all six solvers give the same result.
+within a relative error of 1e-10 at the same state, after a correction for its approximate exponential function in the
+density of the air (1.5e-7); and when all six solvers give the same result.
 
 ### Step 3: API and tests
 

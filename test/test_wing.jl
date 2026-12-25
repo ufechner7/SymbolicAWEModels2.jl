@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Wings of points: their definition, their frame, and what is not supported. The forces of the plates are not
-# implemented yet, so the simulations here use AeroNone.
+# Wings of points: their definition, their frame, and what is not supported. The simulations here use AeroNone; those with
+# plates are in test_plate.jl.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -108,7 +108,7 @@ end
     sam = SymbolicAWEModel(set, definition)
     @test only(sam.aero) isa AeroPlate
     @test only(sam.aero).drag_corr ≈ 0.93 * (1 - 0.306)
-    @test_throws "AeroPlate are not supported yet" init!(sam; prn = false)
+    @test only(sam.aero).calc_cl(20.0) ≈ 1.0
     aero = Dict(:plate_wing => AeroPlate(identity, abs; drag_corr = 0.5))
     first_sam, second_sam = (SymbolicAWEModel(set, definition; aero) for _ in 1:2)
     @test only(first_sam.aero) !== only(second_sam.aero)

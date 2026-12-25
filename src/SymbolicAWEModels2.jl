@@ -42,7 +42,7 @@ export system_definition, Point, Pulley, PulleyModel, pulley_type
 export Winch, WinchModel, TorqueWinch, Tether, TetherModel, set_unstretched_length!, unstretched_length, tether_length
 export winch_force, calc_steady_torque
 export Wing, WingModel, WingType, RIGID_DYNAMICS, PARTICLE_DYNAMICS, SpanwiseStation, StationModel, station_type
-export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate
+export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate, create_plate_interpolations
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
@@ -51,6 +51,7 @@ include("jet_profile.jl")
 include("kernel.jl")
 include("pulley.jl")
 include("winch.jl")
+include("plate.jl")
 include("jacobian.jl")
 include("schur_klu.jl")
 include("schur_lu.jl")

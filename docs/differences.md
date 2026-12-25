@@ -1,7 +1,7 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points without aerodynamic forces: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points with flat plates: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
 `winch_force` and `calc_steady_torque`. A script that uses only these
@@ -52,13 +52,17 @@ solver restarts with the next step. The other values of a winch, also the `set_v
 `next_step!`, hold until the next `init!`, after which the torque is 0. The original
 keeps the torque. After `init!`, a winch starts with its `init_vel`.
 
+A wing with `AeroPlate` has the plates of the original: one force on the point of each station, from the wind at this
+point and the same tables. At the same state, the forces agree within a relative error of 1e-10, apart from the density of
+the air: the original approximates the exponential function in it, which gives 1.5e-7 less at a height of 150 m. The
+`force` of a point in `run_value` and `SysState` does not include the force of its plate yet.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
 - a definition with tubes, canopy faces, bodies without a wing, or with a block of an unknown name
-- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone` and `AeroPlate`. With `AeroPlate`, a model can be
-  built and read, but `init!` is an error, because the forces of the plates are not implemented yet
+- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone` and `AeroPlate`
 - wings without a body, or without reference points that give two different directions
 - a body of a wing that is `fixed`, or has a mass, a force or a damping: it follows the points of its wing. The original
   ignores these values
