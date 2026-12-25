@@ -48,7 +48,7 @@ jobs:
       # the package versions of the committed manifest, as bin/install
       - name: Install the dependencies
         run: |
-          lscpu | grep 'Model name'
+          echo "CPU: $(lscpu | sed -n 's/^Model name: *//p'), $(nproc) threads"
           cp "Manifest-v${{ matrix.version }}.toml.default" "Manifest-v${{ matrix.version }}.toml"
           julia --project=test -e 'using Pkg; Pkg.instantiate()'
 
