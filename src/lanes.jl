@@ -4,7 +4,8 @@
 # A number that holds one value for each of several springs, so that the processor calculates them
 # at once (SIMD). It is a `Real`, so ForwardDiff differentiates with it as with a Float64.
 
-"""How many springs [`Lanes`](@ref) holds: more were not faster, even with registers for eight."""
+"""How many springs [`Lanes`](@ref) holds. Eight fill an AVX-512 register, but on a Ryzen 9 7950X (Zen 4) the
+Jacobian took 15 to 30 % longer with them: this processor calculates 512 bits in two halves."""
 const LANES = 4
 
 """The values of `LANES` springs, as one number. It has only the operations that `spring_forces` needs."""

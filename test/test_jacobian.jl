@@ -5,9 +5,9 @@ include("saddle_setup.jl")
 using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays
 using LinearSolve: ReturnCode
 
-# The Jacobian takes the springs in blocks of 4: also test with 34 springs, not a multiple of 4.
+# The Jacobian takes the springs in blocks of `LANES`: test with 32 springs, full blocks of 4 or 8, and with 34.
 # With only 6 springs, some free nodes have none
-@testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 30)
+@testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 4, 30)
     model = load_model(data; bench)
     mesh = model.mesh
     for values in (mesh.springs, mesh.rest, mesh.stiffness, mesh.damping)
