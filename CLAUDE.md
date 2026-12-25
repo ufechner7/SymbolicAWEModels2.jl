@@ -58,4 +58,5 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 - Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).
 - `casadi/saddle_form.py` is the same model in Python. A change of the spring law in `kernel.jl` or of `load_model` must be made there too. `casadi/symawe_casadi` is copied code: do not edit it.
 - `bench_all` compares the packages; `examples/bench_all.jl` reads the numbers from what the simulation scripts print, so keep the format of their reports in step with `result_row` there.
+- `bench_pulley.jl` runs `pulley_speed.jl` in new processes, with this package and in the project of SymbolicAWEModels.jl: that file must work with both packages.
 - `bench_saddle` calls `bin/bench`, which uses a new process, one thread and one core for each case. Do not time solvers inside the menu session.

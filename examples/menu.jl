@@ -43,6 +43,9 @@ end
 show_bench_table."""
 bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
 
+"""Compare the speed of this package and of SymbolicAWEModels.jl for pulleys, in new processes."""
+bench_pulley() = include(joinpath(@__DIR__, "bench_pulley.jl"))
+
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
     body { font-family: system-ui, sans-serif; margin: 2rem; }
@@ -78,19 +81,19 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bench_saddle, bench_all or bin/bench in the web browser, or here if
+"""Show the newest table of bench_saddle, bench_all, bench_pulley or bin/bench in the web browser, or here if
 there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
-        println("No results in output/bench yet: run bench_saddle or bench_all first.")
+        println("No results in output/bench yet: run bench_saddle, bench_all or bench_pulley first.")
         return nothing
     end
     newest = first(splitext(maximum(files)))  # the names are timestamps
     table = Markdown.parse_file(joinpath(directory, "$newest.md"))
     page = joinpath(directory, "$newest.html")
-    write_page(page, "Saddle form benchmark $newest", table)
+    write_page(page, "Benchmark $newest", table)
     if open_browser(page)
         println("Opened output/bench/$newest.html in the web browser.")
     else
@@ -225,6 +228,7 @@ function saddle_menu()
                "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
+               "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
                "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line,

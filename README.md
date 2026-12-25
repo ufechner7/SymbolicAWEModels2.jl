@@ -182,7 +182,11 @@ core (2, or that of the environment variable `CORE`), and saves a table of their
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
 The times of the runs include logging, also in the reports of the simulations: collecting the states at each sample in
 memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
-`show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
+`show_bench_table` shows the newest table there, whether of `bench_all`, `bench_pulley` or `bench_saddle`.
+
+The entry `bench_pulley`, or the script `examples/bench_pulley.jl`, compares this package with both backends of
+SymbolicAWEModels.jl for systems with 1 and 10 pulleys. It needs an installed checkout of SymbolicAWEModels.jl next to
+this repository. Its settings are environment variables, listed at the start of the script.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
 in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or
