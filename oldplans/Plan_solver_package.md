@@ -6,7 +6,7 @@ of the simulation must not change.
 
 ## Status
 
-Steps 1 to 6 are done on the branch `solver-package`; the package is not registered. Results, with Julia 1.14.0-rc1 on a
+Steps 1 to 6 are done and merged with pull request 8; the package is not registered. Results, with Julia 1.14.0-rc1 on a
 Ryzen 7 7840U, one process at a time:
 
 - `Pkg.add(url = ...)` and `Pkg.develop` find the sub-package, with Julia 1.13 and 1.14.
