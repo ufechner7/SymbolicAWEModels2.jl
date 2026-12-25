@@ -23,8 +23,9 @@ Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called 
 | `set_run_value!` of `len` or `vel` of a pulley | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | Allowed only after `init!`: the rope moves at once, and the solver restarts with the next step. |
 | Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
-| Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`. The model is built anew each time, and not saved to a file. |
-| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect: the forces of flat plates are always up to date. |
+| Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`, `remake_vsm` and `vsm_min_wind`. The model is built anew each time, and not saved to a file. |
+| Start of the circulation with `init!` (`ContinuousAero`) | From the last one of the run. | From the VSM settings, as in the first run. |
+| `vsm_interval` of `next_step!` | Counts all steps of the model. | Counts the steps since `init!`. It has no effect on flat plates, whose forces are always up to date. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
 
 To continue a run from its current state in this package, do not call `init!`. To start a new run from the state of
@@ -64,7 +65,9 @@ points four corners for each plate, then the origin of each wing.
 
 The model of a wing with `ContinuousAero` has the same sections and panels as in the original, in `vsm_wing`, `vsm_aero` and
 `vsm_solver` of `sam.aero[w]`. It does not change the `vsm_set` that it is made from, while the original writes the path of
-the geometry file into it. The initial pose of the wing follows from its reference points, in the original from its body;
+the geometry file into it. At the same state, circulation, induced velocity
+and `chord_weight` agree within a relative error of 1e-12. If the wing in the definition has changed, `init!` needs
+`remake_vsm = true`, else it is an error. The initial pose of the wing follows from its reference points, in the original from its body;
 both are the same after `load_authoring`.
 
 ## Not supported yet
@@ -73,8 +76,8 @@ These are errors, and never ignored silently:
 
 - a definition with tubes, bodies without a wing, or with a block of an unknown name
 - wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone`, `AeroPlate` and `ContinuousAero`
-- the simulation of a wing with `ContinuousAero`: so far a `SymbolicAWEModel` has only the geometry of such a wing, and
-  `init!` is an error
+- the simulation of a wing with `ContinuousAero`: so far a `SymbolicAWEModel` has only the geometry and the circulation of
+  such a wing, and `init!` is an error
 - with `ContinuousAero`: the unsteady corrections (`UnsteadyAero`), a wing from an `.obj` file, stations with other than two
   points, less than two stations, VSM settings with several wings, and the settings `flow_curvature`, `correct_aoa`,
   `is_with_viscous_drag_correction` and `is_with_attached_trailed_force`. The original ignores the last three, and all but

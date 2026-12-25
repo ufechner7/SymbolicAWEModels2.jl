@@ -111,6 +111,8 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
     plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
     plate_stations::Vector{Int}  # of these plates
+    vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
+    steps::Int  # calls of `next_step!` since `init!`
 end
 
 """
@@ -149,7 +151,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[])
+                            nothing, Int[], vsm_set, 0)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -365,18 +367,23 @@ end
 const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer than any run
 
 """
-    init!(sam::SymbolicAWEModel; prn = true)
+    init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, vsm_min_wind = 0.5)
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
 positions and velocities, as the start of these points, the lengths of the tethers and the twists of the stations, and
 drops the others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
 print the name of the model. Returns the integrator.
+
+For wings with [`ContinuousAero`](@ref), it also solves the first circulation, see [`refresh_aero!`](@ref) for
+`vsm_min_wind`. With `remake_vsm`, it reads the files of VortexStepMethod.jl again and uses the present `sam.vsm_set`, which is
+needed after a change of them or of the wing in the definition.
 """
-function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
+function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, vsm_min_wind = 0.5)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
     check_supported(sam.definition, sam.aero)  # it can have changed
+    start_engines!(sam, remake_vsm)
     check_forces(sam)
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
@@ -407,20 +414,25 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     sam.integrator = integrator
     resize!(sam.reel_limits, length(winches))
     foreach(w -> set_reel_limit!(sam, w), eachindex(winches))
+    sam.steps = 0
+    refresh_aero!(sam; vsm_min_wind)
     return integrator
 end
 
 """
-    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
+               vsm_min_wind = 0.5, vsm_warn_on_fail = false)
 
 Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors of all winches, positive to reel out.
 `nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set`,
 or of the `drag_corr` of an [`AeroPlate`](@ref) in `sam.aero`, acts from this step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
-`vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect: it is for
-aerodynamic models that are not supported yet.
+
+The `vsm` options are only for wings with [`ContinuousAero`](@ref): at the end of each `vsm_interval`-th step since `init!`,
+the circulation is solved, never if it is 0. See [`refresh_aero!`](@ref) for the other two.
 """
-function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
+                              vsm_min_wind = 0.5, vsm_warn_on_fail = false)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
     profile_settings(sam.set) == sam.profile_settings ||
@@ -450,6 +462,8 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 
     end
     code = SciMLBase.check_error(integrator)
     code == SciMLBase.ReturnCode.Success || error("Solver unstable at t = $(round(integrator.t; digits = 4)): $code")
+    sam.steps += 1
+    vsm_interval != 0 && sam.steps % vsm_interval == 0 && refresh_aero!(sam; vsm_min_wind, vsm_warn_on_fail)
     return nothing
 end
 

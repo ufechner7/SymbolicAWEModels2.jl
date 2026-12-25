@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # The wing of the vortex step method (VSM) for `ContinuousAero`: read from the files of the project, brought into the frame
-# of the wing and onto its struts. The steps and their order are those of SymbolicAWEModels.jl, so that both have the same
-# sections. So far only the geometry: the circulation and the forces are not calculated yet, see `check_forces`.
+# of the wing and onto its struts, and its circulation. The steps and their order are those of SymbolicAWEModels.jl, so that
+# both have the same sections and circulation. The forces are not calculated yet, see `check_forces`.
 
 """
 What a wing with [`ContinuousAero`](@ref) has of VortexStepMethod.jl, and where its sections are. A strut is the line
 from the leading to the trailing edge point (LE, TE) of a station. Section `s` lies on the straight line between two
 struts, at `section_left_weight[s]` × strut `section_left_strut[s]` + the rest × the next one, plus the offsets of its
 edges for the billowing of the canopy, which are fixed in the frame of the wing.
+
+The last three fields are the results of the last solve, see [`refresh_aero!`](@ref). In between they do not change.
 """
 struct VSMEngine{W, A, S}
     vsm_wing::W
@@ -21,6 +23,10 @@ struct VSMEngine{W, A, S}
     section_left_weight::Vector{Float64}
     section_le_offset::Matrix{Float64}      # 3 × sections [m]
     section_te_offset::Matrix{Float64}      # 3 × sections [m]
+    strut_points::Vector{SVector{3, Float64}}  # the LE and the TE of each strut in the definition, in the wing frame [m]
+    gamma::Vector{Float64}                  # the circulation of each panel [m²/s], with which the next solve starts
+    v_ind::Matrix{Float64}                  # 3 × panels: the induced velocity in the frame of the wing [m/s]
+    chord_weight::Vector{Float64}           # of the first section of each panel in the direction of its chord
 end
 
 """
@@ -31,7 +37,8 @@ leading and a trailing edge point, from +y to -y in the frame of the wing. The V
 `spanwise_panel_distribution` `BILLOWING`. `sam.aero[w]` of a run has the `vsm_wing`, `vsm_aero` and `vsm_solver` of
 VortexStepMethod.jl.
 
-So far a model has only the geometry of such a wing: [`init!`](@ref) is an error.
+The circulation of the panels is solved by [`refresh_aero!`](@ref). The forces are not supported yet, so [`init!`](@ref) is
+an error.
 """
 struct ContinuousAero{E <: Union{Nothing, VSMEngine}} <: AbstractAeroModel
     engine::E  # nothing: only the choice of this model for a wing, or a model without settings
@@ -72,20 +79,131 @@ function with_engine(::ContinuousAero, definition, w, set, vsm_set)
     vsm_set === nothing && error("wing $(wing.name): ContinuousAero needs a vsm_set, or a project file that names its " *
                                  "vsm_settings")
     check_vsm_settings(wing, vsm_set)
-    stations = [station for station in definition.spanwise_stations if station.wing == w]
+    stations = wing_stations(definition, w)
     vsm_wing = create_vsm_wing(wing, set, vsm_set)
     vsm_aero = VortexStepMethod.BodyAerodynamics([vsm_wing])
     vsm_solver = build_vsm_solver(vsm_aero, vsm_set, length(stations))
-    # the initial pose of the wing
-    positions = KiteGeometry.Positions(definition.points)
-    R_b_to_w, origin = KiteGeometry.wing_frame(positions, wing_frame_points(wing))
-    points_b = [SVector{3, Float64}(R_b_to_w' * (position - origin)) for position in positions]
+    R_b_to_w, origin = initial_pose(definition, w)
+    points_b = initial_points_b(definition, w)
     wing_segments = identify_wing_segments(stations, points_b)
     move_sections_to_body!(vsm_wing, wing, R_b_to_w, origin)
     match_sections_to_struts!(vsm_wing, wing, wing_segments, points_b)
     VortexStepMethod.reinit!(vsm_aero)
+    n = length(vsm_aero.panels)
     return ContinuousAero(VSMEngine(vsm_wing, vsm_aero, vsm_solver, wing_segments, something(wing.aero_scale_chord, 0.0),
-                                    build_section_interp(vsm_wing)...))
+                                    build_section_interp(vsm_wing)..., strut_points(wing_segments, points_b), zeros(n),
+                                    zeros(3, n), fill(0.5, n)))
+end
+
+"""The stations of wing `w`."""
+wing_stations(definition, w) = [station for station in definition.spanwise_stations if station.wing == w]
+
+"""The rotation matrix of wing `w` from its own frame to that of the world in the definition, and its origin [m]."""
+initial_pose(definition, w) =
+    KiteGeometry.wing_frame(KiteGeometry.Positions(definition.points), wing_frame_points(definition.wings[w]))
+
+"""The positions of all points of the definition in the frame of wing `w` [m]."""
+function initial_points_b(definition, w)
+    R_b_to_w, origin = initial_pose(definition, w)
+    return [SVector{3, Float64}(R_b_to_w' * (position - origin)) for position in KiteGeometry.Positions(definition.points)]
+end
+
+strut_points(wing_segments, points_b) = [points_b[i] for segment in wing_segments for i in segment]
+
+"""Prepare the engines of `sam` for a new run, without circulation. With `remake_vsm`, or if there is none yet, make them
+from the files and the settings. An error if a wing has changed since then, because its sections would be wrong."""
+function start_engines!(sam, remake_vsm)
+    (; definition, set, aero) = sam
+    any(mode -> mode isa ContinuousAero, aero) || return nothing
+    sam.vsm_set = model_vsm_set(sam.vsm_set, aero, set)
+    for (w, mode) in enumerate(aero)
+        mode isa ContinuousAero || continue
+        if remake_vsm || mode.engine === nothing
+            aero[w] = with_engine(mode, definition, w, set, sam.vsm_set)
+            continue
+        end
+        wing, points_b = definition.wings[w], initial_points_b(definition, w)
+        segments = identify_wing_segments(wing_stations(definition, w), points_b)
+        segments == mode.wing_segments && something(wing.aero_scale_chord, 0.0) == mode.aero_scale_chord &&
+            isapprox(strut_points(segments, points_b), mode.strut_points; rtol = 0, atol = 1e-8) ||
+            error("init!: the wing $(wing.name) has changed, use remake_vsm = true")
+        fill!(mode.gamma, 0.0)
+        fill!(mode.v_ind, 0.0)
+        fill!(mode.chord_weight, 0.5)
+    end
+    return nothing
+end
+
+"""
+    refresh_aero!(sam::SymbolicAWEModel; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
+
+Solve the circulation of each wing with [`ContinuousAero`](@ref) at the present state of `sam`, starting from the last one,
+and keep the induced velocity `v_ind` and the `chord_weight` of its panels until the next call. [`init!`](@ref) and
+[`next_step!`](@ref) call it. If the apparent wind of the wing is less than `vsm_min_wind` [m/s], the induced velocity is
+set to zero instead. A solve that fails is an error, or with `vsm_warn_on_fail` a warning, and then the last values stay.
+"""
+function refresh_aero!(sam; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
+    for (w, mode) in enumerate(sam.aero)
+        mode isa ContinuousAero || continue
+        (; name) = sam.definition.wings[w]
+        mode.engine === nothing && error("wing $name: it has no VSM wing yet, call init! first")
+        try
+            solve_circulation!(mode.engine, sam, w, vsm_min_wind)
+        catch failure
+            vsm_warn_on_fail && failure isa VortexStepMethod.SolveFailure || rethrow()
+            @warn "wing $name: $(failure.msg) The last induced velocity stays."
+        end
+    end
+    return nothing
+end
+
+"""Solve the circulation of wing `w` of `sam` with its `engine`, see [`refresh_aero!`](@ref)."""
+function solve_circulation!(engine, sam, w, min_wind)
+    (; vsm_wing, vsm_aero, vsm_solver, wing_segments, gamma, v_ind, chord_weight) = engine
+    R_b_to_w, origin = wing_pose(sam, w)
+    wind, profile = run_wind(sam)
+    apparent_wind(height, velocity) = R_b_to_w' * (SVector{3, Float64}(wind_at(profile, height, wind)) - velocity)
+    vsm_solver.density = calc_rho(sam.am, max(0.0, origin[3]))
+    if norm(apparent_wind(origin[3], wing_velocity(sam, w))) < min_wind
+        fill!(v_ind, 0.0)
+        return nothing
+    end
+    # the present struts, and between them the sections with the same weights as before
+    for (section, (le, te)) in zip(vsm_wing.unrefined_sections, wing_segments)
+        section.LE_point .= R_b_to_w' * (point_state(sam, le) - origin)
+        section.TE_point .= R_b_to_w' * (point_state(sam, te) - origin)
+    end
+    check_span_order(vsm_wing, sam.definition.wings[w])
+    VortexStepMethod.refine!(vsm_wing; recompute_mapping = false, sort_sections = false)
+    VortexStepMethod.reinit!(vsm_aero)
+    point_wind_b(i) = apparent_wind(point_state(sam, i)[3], point_state(sam, i; velocity = true))
+    strut_winds = [LE_WIND_SHARE * point_wind_b(le) + (1 - LE_WIND_SHARE) * point_wind_b(te) for (le, te) in wing_segments]
+    VortexStepMethod.set_va!(vsm_aero, panel_winds(engine, strut_winds))
+    # as in the original, without a circulation the settings say where the solver starts
+    start = all(iszero, gamma) ? nothing : copy(gamma)
+    VortexStepMethod.solve!(vsm_solver, vsm_aero, start; throw_on_fail = true)
+    # only now: after an error, the last values stay
+    gamma .= vsm_solver.sol.gamma_distribution
+    for k in 1:3
+        v_ind[k, :] .= view(vsm_aero.AIC, :, :, k) * gamma
+    end
+    widths = [panel.width for panel in vsm_aero.panels]
+    neighbor(i) = checkbounds(Bool, widths, i) ? widths[i] : nothing
+    for i in eachindex(chord_weight)
+        chord_weight[i] = VortexStepMethod.panel_chord_weight(neighbor(i - 1), widths[i], neighbor(i + 1))
+    end
+    return nothing
+end
+
+"""The share of the leading edge in the apparent wind of a strut. That of the trailing edge is the rest, so this is the wind
+at 3/4 of the chord."""
+const LE_WIND_SHARE = 0.25
+
+"""The apparent wind of each panel, panels × 3, from that of the struts: the mean of its two sections."""
+function panel_winds((; section_left_strut, section_left_weight), strut_winds)
+    winds = [weight * strut_winds[left] + (1 - weight) * strut_winds[left + 1]
+             for (left, weight) in zip(section_left_strut, section_left_weight)]
+    return [(winds[i][k] + winds[i + 1][k]) / 2 for i in 1:length(winds)-1, k in 1:3]
 end
 
 """An error if the `vsm_set` for `wing` has something that is not supported."""
@@ -201,8 +319,7 @@ end
 function check_forces(sam)
     for (wing, mode) in zip(sam.definition.wings, sam.aero)
         mode isa ContinuousAero &&
-            error("wing $(wing.name): a model with ContinuousAero has only its geometry so far, its forces are not " *
-                  "supported yet")
+            error("wing $(wing.name): the forces of ContinuousAero are not supported yet, only its geometry and circulation")
     end
     return nothing
 end

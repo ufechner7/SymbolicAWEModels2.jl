@@ -92,8 +92,8 @@ also outside of the table and with `alpha_window`. Only the type `POLAR_VECTORS`
 
 ### VortexStepMethod.jl becomes a dependency
 
-It adds 0.3 s to the time to load the package (1.2 s in the environment of the original). An extension would avoid this for systems without such a wing, but then a
-script would need `using VortexStepMethod`, which the original does not. Decision: a normal dependency. Its `Wing`
+It adds 0.3 s to the time to load the package (1.2 s in the environment of the original). An extension would avoid this for
+systems without such a wing, but then a script would need `using VortexStepMethod`, which the original does not. Decision: a normal dependency. Its `Wing`
 has the same name as that of KiteGeometry.jl, so import the module only, not its names.
 
 ### Files
@@ -131,6 +131,12 @@ Done when both test kites give the same sections, weights and offsets as the ori
   solve from the last circulation, then the induced velocity and the `chord_weight` into the parameters.
 - Call it in `init!` and in `next_step!`. The options `vsm_interval` (0: never), `vsm_min_wind` and `vsm_warn_on_fail`, and
   `remake_vsm` of `init!`.
+
+State: done, except that the solve keeps its results in the engine: step 3 must write them into the parameters, and call
+`derivative_discontinuity!` for `Rodas5P`. The calls in `init!` and `next_step!` are there, but cannot run before step 3,
+because `init!` is an error without the forces. After two solves at two moved states, circulation, induced velocity and
+`chord_weight` agree with the original within a relative error of 2e-13, for `2plate_kite` (`test/test_circulation.jl`) and
+for the V3 (not in the tests).
 
 Done when, at the same state, circulation and induced velocity are those of the original within a relative error of 1e-8.
 Both use the same solver, so larger differences mean different inputs.
