@@ -185,8 +185,9 @@ memory, but not writing the log file. The tables in `docs/` were made before tha
 `show_bench_table` shows the newest table there, whether of `bench_all`, `bench_pulley` or `bench_saddle`.
 
 The entry `bench_pulley`, or the script `examples/bench_pulley.jl`, compares this package with both backends of
-SymbolicAWEModels.jl for systems with 1 and 10 pulleys. It needs an installed checkout of SymbolicAWEModels.jl next to
-this repository. Its settings are environment variables, listed at the start of the script.
+SymbolicAWEModels.jl for systems with 1 and 10 pulleys. The tolerances are adjusted so that all errors are equal, up to
+10 %. It needs an installed checkout of SymbolicAWEModels.jl next to this repository. Its settings are environment
+variables, listed at the start of the script.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
 in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or
