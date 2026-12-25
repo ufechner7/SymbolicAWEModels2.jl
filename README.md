@@ -6,7 +6,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs in a uniform wind, without winches or wings. The API will change.
+> and springs in the wind, with pulleys, tethers and winches, but without wings. The API will change.
 > For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl).
 
@@ -66,7 +66,7 @@ run_value(sam, :points, :lamp, :pos_w)
 ```
 
 This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments, pulleys and tethers, without winches or wings. The length of a tether can change during a run, with
+segments, pulleys, tethers and torque-controlled winches, without wings. The length of a tether can change during a run, with
 `set_unstretched_length!(sam, :name, length)`. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0.

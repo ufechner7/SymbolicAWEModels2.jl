@@ -8,7 +8,6 @@ end
 
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 using LinearAlgebra: norm
-using SymbolicAWEModels2: current_kernel, point_kernel, wind_values
 
 """Two fixed points and three free ones with six segments, one of them slack, so that a block of `LANES` springs
 is full and another one is not."""
@@ -46,20 +45,6 @@ function small_net(; solver = "FBDF", law = 0, g_earth = 9.81, v_wind = 10.0, to
 end
 
 steps!(sam, n; dt = 0.02) = foreach(_ -> next_step!(sam; dt, vsm_interval = 0), 1:n)
-
-"""Test the Jacobian and the right-hand side with the present parameters of the integrator."""
-function test_derivatives(sam)
-    integrator = sam.integrator
-    p, n = integrator.p, length(integrator.u) ÷ 2
-    kernel, wind, gravity = current_kernel(point_kernel(sam), p), wind_values(p), sam.set.g_earth
-    rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind, gravity))]
-    u = integrator.u .+ 0.3 .* sin.(1:2n)
-    J, du = similar(integrator.f.jac_prototype), similar(u)
-    integrator.f.jac(J, u, p, 0.0)
-    @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
-    integrator.f(du, u, p, 0.0)
-    @test du ≈ rhs(u)
-end
 
 @testset "the Jacobian with segments, profile law $law" for law in (0, 1, 2, 3, 6)
     sam = small_net(; law)

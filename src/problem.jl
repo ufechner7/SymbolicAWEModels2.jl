@@ -15,10 +15,12 @@ function build_problem(kernel::SpringKernel, duration, solver; velocities)
     tgrad(dT, _u, _p, _t) = (fill!(dT, 0.0); nothing)  # the system is autonomous
     f = ODEFunction{true}(generated.f; jac, tgrad, jac_prototype = jac.pattern,
                           sys = generated.sys, observed = generated.observed)
-    # each pulley starts with the rest length of its first segment, and at rest
-    ropes = kernel.pulleys === nothing ? Float64[] :
-            reduce(vcat, [m.rest[first(legs)], 0.0, 0.0] for legs in kernel.pulleys.segments)
-    u0 = [reduce(vcat, m.start[m.free .> 0]); ropes; velocities; zero(ropes)]
+    # each pulley starts with the rest length of its first segment, and at rest, each winch with nothing reeled out
+    columns(numbers) = Float64[c == 1 ? number : 0.0 for number in numbers for c in 1:3]
+    lengths = kernel.pulleys === nothing ? Float64[] : [m.rest[first(legs)] for legs in kernel.pulleys.segments]
+    speeds = kernel.winches === nothing ? Float64[] : kernel.winches.start_speeds
+    u0 = [reduce(vcat, m.start[m.free .> 0]); columns(lengths); columns(zero(speeds))
+          velocities; columns(zero(lengths)); columns(speeds)]
     prob = ODEProblem(f, u0, (0.0, duration), ModelingToolkit.MTKParameters(sys, []))
     return startswith(solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
 end

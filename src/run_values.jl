@@ -44,14 +44,20 @@ end
 """The numbers of the two segments of pulley `p`."""
 pulley_segments(sam, p) = Int.(sam.definition.pulleys[p].segments)
 
-"""The places of the length of pulley `p` and of its rate in the state. The pulleys follow the free points."""
+"""The places of the length of pulley `p` and of its rate in the state. The pulleys follow the free points, and the
+winches follow the pulleys: that of winch `w` is `p = length(pulleys) + w`, here and in the next functions."""
 function rope_places(sam, p)
     place = 3 * (maximum(sam.free) + p) - 2
     return place, place + length(sam.integrator.u) ÷ 2
 end
 
-"""The length of rope in the first segment of pulley `p` [m], and its rate [m/s]."""
+"""The length of rope in the first segment of pulley `p` [m], and its rate [m/s]. For a winch, the length that it has
+reeled out since the start."""
 function rope_state(sam, p)
+    w = p - length(sam.definition.pulleys)
+    if sam.integrator === nothing && w > 0
+        return 0.0, winch_parameter(sam, w, :brake) ? 0.0 : winch_parameter(sam, w, :init_vel)
+    end
     sam.integrator === nothing &&
         return segment_parameter(sam, first(pulley_segments(sam, p)), :rest_length), 0.0
     len, rate = rope_places(sam, p)
@@ -80,10 +86,30 @@ tether_segments(sam, i) = Int.(sam.definition.tethers[i].segments)
 """The tether of segment `k`, 0 if there is none."""
 segment_tether(sam, k) = something(findfirst(tether -> k in tether.segments, sam.definition.tethers), 0)
 
-"""The unstretched length of tether `i` [m], as set, or the sum of the rest lengths of its segments in the definition."""
-unstretched_length(sam, i) = get(sam.tether_lengths, i) do
-    sum(k -> something(sam.definition.segments[k].rest_length, 0.0), tether_segments(sam, i))
+"""The winch of tether `i`, 0 if there is none."""
+tether_winch(sam, i) = something(findfirst(winch -> i in winch.tethers, sam.definition.winches), 0)
+
+"""The unstretched length of tether `i` [m] without what its winch has reeled out, as set, or the sum of the rest lengths
+of its segments in the definition. The parameter `:len` counts only until the next `init!`."""
+function start_length(sam, i)
+    len = get(sam.parameters, (:tethers, i, :len), nothing)
+    len === nothing || return len::Float64
+    return get(sam.tether_lengths, i) do
+        sum(k -> something(sam.definition.segments[k].rest_length, 0.0), tether_segments(sam, i))
+    end
 end
+
+"""The present unstretched length of tether `i` [m]."""
+function unstretched_length(sam, i)
+    w = tether_winch(sam, i)
+    return start_length(sam, i) + (w == 0 ? 0.0 : first(rope_state(sam, length(sam.definition.pulleys) + w)))
+end
+
+"""Each segment on a winch, with its winch, its share of the length that this reels out, and half of the mass of a meter of
+it [kg/m]. Those of the first winch come first."""
+winch_reels(sam) = Tuple{Int, Int, Float64, Float64}[
+    (k, w, 1 / length(sam.definition.tethers[i].segments), rope_mass(sam, k))
+    for (w, winch) in enumerate(sam.definition.winches) for i in winch.tethers for k in tether_segments(sam, i)]
 
 """
     unstretched_length(sam::SymbolicAWEModel)
@@ -104,6 +130,13 @@ tether_length(sam::SymbolicAWEModel) = [stretched_length(sam, i) for i in eachin
 
 """The present rest length of segment `k` [m], and the rate at which it grows [m/s]: that of a pulley changes."""
 function live_rest_length(sam, k)
+    i = segment_tether(sam, k)
+    w = i == 0 ? 0 : tether_winch(sam, i)
+    if w > 0
+        len, rate = rope_state(sam, length(sam.definition.pulleys) + w)
+        share = 1 / length(sam.definition.tethers[i].segments)
+        return segment_parameter(sam, k, :rest_length) + share * len, share * rate
+    end
     p, side = segment_pulley(sam, k)
     p == 0 && return segment_parameter(sam, k, :rest_length), 0.0
     len, rate = rope_state(sam, p)
@@ -129,7 +162,7 @@ parameter changes, because it takes much longer to collect the parameters than t
 function collect_loads(sam)
     sam.loads === nothing || return sam.loads
     points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
-    pulleys = eachindex(sam.definition.pulleys)
+    pulleys, tethers = eachindex(sam.definition.pulleys), eachindex(sam.definition.tethers)
     constants, masses = [segment_constants(sam, k) for k in segments], total_masses(sam)
     wind, profile = run_wind(sam)
     (; rho0, height_gnd) = sam.am
@@ -141,9 +174,11 @@ function collect_loads(sam)
                        SegmentLaw(rho0, height_gnd, profile, Float64[], Float64[], Float64[]),
                        [pulley_segments(sam, p) for p in pulleys],
                        [map(k -> rope_mass(sam, k), pulley_segments(sam, p)) for p in pulleys],
-                       unstretched_length(sam),
-                       0.0, sam.set.g_earth, wind, vectors(), vectors(), [rope_state(sam, p) for p in pulleys],
-                       copy(constants), copy(masses), zeros(length(segments)),
+                       [start_length(sam, i) for i in tethers], [tether_winch(sam, i) for i in tethers], winch_reels(sam),
+                       0.0, sam.set.g_earth, wind, vectors(), vectors(),
+                       [rope_state(sam, p) for p in 1:length(pulleys)+length(sam.definition.winches)],
+                       unstretched_length(sam), copy(constants), copy(masses),
+                       [last(live_rest_length(sam, k)) for k in segments],
                        vectors(), vectors(), zeros(length(segments)))
     # before `init!`, the definition and the settings can still change
     sam.integrator === nothing || (sam.loads = loads)
@@ -170,12 +205,12 @@ function read_integrator!(loads, free, integrator)
         loads.positions[i] = f == 0 ? loads.starts[i] : node(f, 0)
         loads.velocities[i] = f == 0 ? zero(SVector{3, Float64}) : node(f, half)
     end
-    isempty(loads.pulleys) || read_ropes!(loads, state, half, 3 * maximum(free))
+    isempty(loads.ropes) || read_ropes!(loads, state, half, 3 * maximum(free))
     return nothing
 end
 
-"""Write the present state of the pulleys into `loads`, and the constants and masses that depend on it. The `state` of the
-first one follows the places `first`, and that of its rate `half` places later."""
+"""Write the present state of the pulleys and of the winches into `loads`, and the constants and masses that
+depend on it. The `state` of the first one follows the places `first`, and that of its rate `half` places later."""
 function read_ropes!(loads, state, half, first)
     (; ends, constants, live_constants, live_masses, rest_rates, ropes) = loads
     copyto!(live_masses, loads.masses)
@@ -190,6 +225,22 @@ function read_ropes!(loads, state, half, first)
                 live_masses[i] += share * change
             end
         end
+    end
+    npulleys = length(loads.pulleys)
+    for p in npulleys+1:length(ropes)
+        place = first + 3 * p - 2
+        ropes[p] = (state[place], state[half + place])
+    end
+    for (k, w, share, mass) in loads.reels
+        len, rate = ropes[npulleys + w]
+        live_constants[k] = with_rest_length(constants[k], constants[k][3] + share * len)
+        rest_rates[k] = share * rate
+        for i in ends[k]
+            live_masses[i] += mass * share * len
+        end
+    end
+    for (i, w) in enumerate(loads.tether_winches)
+        w == 0 || (loads.tether_lengths[i] = loads.start_lengths[i] + ropes[npulleys + w][1])
     end
     return nothing
 end
@@ -245,7 +296,7 @@ function total_masses(sam)
 end
 
 """The mass of point `i` [kg] with the rest lengths of the definition. With `half_mass = live_half_mass`, it is the
-present one, which differs if one of its segments runs over a pulley."""
+present one, which differs if one of its segments runs over a pulley or is on a winch."""
 point_mass(sam, i; half_mass = segment_half_mass) =
     point_parameter(sam, i, :extra_mass) +
     sum(k -> half_mass(sam, k), Iterators.filter(k -> i in segment_points(sam, k),
@@ -261,13 +312,13 @@ point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) 
 end
 
 """The `quantity` of segment `k`, one of [`SEGMENT_PARAMETERS`](@ref), as set since `init!`, or as in the
-definition. The segments of a tether share its length equally, also if their rest lengths differ in the definition, as in
-SymbolicAWEModels.jl."""
+definition. The `:rest_length` is without what a winch has reeled out. The segments of a tether share its length equally,
+also if their rest lengths differ in the definition, as in SymbolicAWEModels.jl."""
 segment_parameter(sam, k, quantity) = get(sam.parameters, (:segments, k, quantity)) do
     segment = sam.definition.segments[k]
     if quantity === :rest_length
         i = segment_tether(sam, k)
-        i > 0 && return unstretched_length(sam, i) / length(sam.definition.tethers[i].segments)
+        i > 0 && return start_length(sam, i) / length(sam.definition.tethers[i].segments)
         return something(segment.rest_length, 0.0)
     end
     quantity === :compression_frac && return something(segment.compression_frac, 0.1)
@@ -332,11 +383,68 @@ function check_rope_mass(sam, p)
     return nothing
 end
 
-"""The quantities of a point, of a segment and of a pulley that can be set during a run, besides the state."""
+"""The `quantity` of winch `w`, one of [`WINCH_PARAMETERS`](@ref) or `:init_vel`, as set since `init!`, or as in the
+definition, or else as in the settings."""
+winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity)) do
+    winch = sam.definition.winches[w]
+    quantity === :set_value && return 0.0
+    quantity === :init_vel && return something(winch.init_vel, 0.0)
+    quantity === :brake && return something(winch.brake, 0.0) > 0.5
+    quantity === :speed_controlled && return something(winch.speed_controlled, false)
+    if quantity === :friction_epsilon
+        winch.dynamics === nothing || return Float64(get(winch.dynamics, "friction_epsilon", 6.0))
+        return something(winch.friction_epsilon, 6.0)
+    end
+    value = getproperty(winch, quantity)
+    value === nothing || return value
+    sam.set === nothing && return NaN
+    return Float64(quantity === :coulomb_friction ? sam.set.f_coulomb :
+                   quantity === :viscous_coefficient ? sam.set.c_vf : getproperty(sam.set, quantity))
+end
+
+"""The values of winch `w` for [`winch_rates`](@ref), see [`WINCH_ROWS`](@ref)."""
+winch_values(sam, w) = map(quantity -> Float64(winch_parameter(sam, w, quantity)), WINCH_PARAMETERS)
+
+"""The speed of winch `w` [m/s], also while it is braked, see [`shown_speed`](@ref)."""
+function winch_speed(sam, w)
+    p = length(sam.definition.pulleys) + w
+    sam.integrator === nothing && return winch_parameter(sam, w, :init_vel)
+    return shown_speed(sam, p, last(rope_state(sam, p)))
+end
+
+"""The sum of the spring forces of the tethers of winch `w` at its point [N], negated as in SymbolicAWEModels.jl."""
+function winch_force_vector(sam, w)
+    (; tensions, positions, ends, reels) = point_loads!(sam)
+    winch_point = sam.definition.winches[w].winch_point
+    force = zero(SVector{3, Float64})
+    for (k, winch, _, _) in reels
+        winch == w && winch_point in ends[k] || continue
+        a, b = ends[k]
+        away = a == winch_point ? positions[b] - positions[a] : positions[a] - positions[b]
+        force -= tensions[k] * away / norm(away)
+    end
+    return force
+end
+
+"""The friction torque [Nm] and the acceleration [m/s²] of winch `w`."""
+present_winch_rates(sam, w) = winch_rates(winch_values(sam, w), winch_speed(sam, w), winch_force_vector(sam, w))
+
+"""The quantities of a point, of a segment, of a pulley and of a winch that can be set during a run, besides the state."""
 const POINT_PARAMETERS = (:extra_mass, :area, :drag_coeff, :world_frame_damping)
 const SEGMENT_PARAMETERS = (:unit_stiffness, :unit_damping, :rest_length, :diameter, :density, :compression_frac,
                             :compression_damping_frac)
 const PULLEY_PARAMETERS = (:efficiency, :damping, :brake, :friction_epsilon)  # in the order of `PULLEY_ROWS`
+const WINCH_PARAMETERS = (:set_value, :brake, :speed_controlled, :gear_ratio, :drum_radius, :coulomb_friction,
+                          :viscous_coefficient, :inertia_total, :friction_epsilon)  # in the order of `WINCH_ROWS`
+
+"""What the `value` of the `quantity` of a winch must be, or `nothing` if it is right."""
+function winch_problem(quantity, value)
+    isfinite(value) || return "a finite number, not $value"
+    quantity in (:set_value, :init_vel) && return nothing
+    quantity in (:brake, :speed_controlled) && return value in (0, 1) ? nothing : "true or false, not $value"
+    quantity in (:coulomb_friction, :viscous_coefficient) && return value >= 0 ? nothing : "zero or positive, not $value"
+    return value > 0 ? nothing : "positive, not $value"
+end
 
 """What the `value` of the `quantity` of a pulley must be, or `nothing` if it is right."""
 function pulley_problem(quantity, value)
@@ -384,6 +492,15 @@ const QUANTITIES = (
         NamedTuple(q => ((sam, p) -> pulley_parameter(sam, p, q)) for q in PULLEY_PARAMETERS)...,
     ),
     tethers = (; len = unstretched_length, stretched_len = stretched_length),
+    winches = (;
+        vel = winch_speed,
+        force = winch_force_vector,
+        friction = (sam, w) -> first(present_winch_rates(sam, w)),
+        acc = (sam, w) -> last(present_winch_rates(sam, w)),
+        init_vel = (sam, w) -> winch_parameter(sam, w, :init_vel),
+        model = (sam, w) -> sam.definition.winches[w].model,
+        NamedTuple(q => ((sam, w) -> winch_parameter(sam, w, q)) for q in WINCH_PARAMETERS)...,
+    ),
 )
 
 """The index of the item `id`, a name or an index, of the `collection`, after a check that it exists and has the
@@ -405,10 +522,12 @@ The value of `quantity` of the item `id`, a name or an index, of `collection`, a
 So far, `collection` must be `:points`, with a `quantity` out of
 $(join(string.(':', keys(QUANTITIES.points)), ", ")), `:segments`, with one out of
 $(join(string.(':', keys(QUANTITIES.segments)), ", ")), `:pulleys`, with one out of
-$(join(string.(':', keys(QUANTITIES.pulleys)), ", ")), or `:tethers`, with one out of
-$(join(string.(':', keys(QUANTITIES.tethers)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
+$(join(string.(':', keys(QUANTITIES.pulleys)), ", ")), `:tethers`, with one out of
+$(join(string.(':', keys(QUANTITIES.tethers)), ", ")), or `:winches`, with one out of
+$(join(string.(':', keys(QUANTITIES.winches)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
 the length of rope in its first segment [m], and `vel` its rate [m/s].
-The `len` of a tether is its unstretched length [m].
+The `len` of a tether is its unstretched length [m]. The `vel` of a winch is its reel-out speed [m/s], `force` the negated
+sum of the spring forces of its tethers at its point [N], and `friction` a torque [Nm].
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)
@@ -439,9 +558,14 @@ For `:pulleys`, it can be `:len` [m] or `:vel` [m/s], only during a run and only
 For `:tethers`, it can be `:len` [m], the unstretched length, which its segments share equally. Their stiffness, damping
 and mass follow. It can be set also before `init!`, and later calls of `init!` keep it.
 
+For `:winches`, it can be `:vel` [m/s], only during a run and only until the next `init!`, and `:set_value`, the torque of
+the motor [Nm], positive to reel out, `:brake`, `:speed_controlled`, `:gear_ratio`, `:drum_radius` [m],
+`:coulomb_friction` [N], `:viscous_coefficient` [Ns/m], `:inertia_total` [kg m²] or `:friction_epsilon` [rad/s]. A brake
+acts as that of a pulley. A `speed_controlled` winch keeps its `:vel`.
+
 All but the length of a tether and the position and the velocity of a point act from the next step on, until the next
-`init!`, which takes them from `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an error, because it follows
-from the others.
+`init!`, which takes them from `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an
+error, because it follows from the others.
 """
 function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol, value)
     i = item_index(sam, collection, id, quantity, "set_run_value!")
@@ -451,6 +575,8 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
         set_point_state!(sam, i, quantity === :vel_w, value)
     elseif collection === :pulleys && quantity in (:len, :vel)
         set_rope_state!(sam, i, quantity, value)
+    elseif collection === :winches && quantity === :vel
+        set_winch_speed!(sam, i, value)
     elseif collection === :segments && quantity === :rest_length && first(segment_pulley(sam, i)) > 0
         error("segments $i: its rest_length follows from its pulley; set the len of that instead")
     elseif collection === :segments && quantity === :rest_length && segment_tether(sam, i) > 0
@@ -481,7 +607,7 @@ end
 
 """The quantities of each collection that [`set_parameter!`](@ref) can set."""
 const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS,
-                      tethers = ())
+                      tethers = (), winches = WINCH_PARAMETERS)
 
 """
     set_unstretched_length!(sam::SymbolicAWEModel, tether, len)
@@ -498,13 +624,26 @@ end
 function set_tether_length!(sam, i, value)
     isfinite(value) && value > 0 ||
         error("tether $(sam.definition.tethers[i].name): its length must be positive and finite, not $value")
-    sam.tether_lengths[i] = value
     integrator = sam.integrator
+    sam.tether_lengths[i] = value
     integrator === nothing && return nothing
     sam.loads = nothing
-    nodes, _, _ = run_parameters(sam)
+    w = tether_winch(sam, i)
+    changed = [i]
+    if w > 0
+        # what the winch has reeled out so far belongs to the start length of its tethers from now on
+        changed = Int.(sam.definition.winches[w].tethers)
+        lengths = [j == i ? Float64(value) : unstretched_length(sam, j) for j in changed]
+        foreach((j, len) -> (sam.parameters[(:tethers, j, :len)] = len), changed, lengths)
+        place, _ = rope_places(sam, length(sam.definition.pulleys) + w)
+        if integrator.u[place] != 0
+            integrator.u[place] = 0.0
+            sam.state_changed = true
+        end
+    end
+    nodes = first(run_parameters(sam))
     masses = total_masses(sam)
-    for k in tether_segments(sam, i)
+    for j in changed, k in tether_segments(sam, j)
         write_segment!(sam, k)
         for point in segment_points(sam, k)
             free = sam.free[point]
@@ -536,6 +675,21 @@ function set_rope_state!(sam, p, quantity, value)
     return nothing
 end
 
+"""Set the speed of winch `w` [m/s] now."""
+function set_winch_speed!(sam, w, value)
+    sam.integrator === nothing &&
+        error("winches $w: vel can be set only after init!; before, set init_vel in the definition")
+    isfinite(value) || error("winches $w: vel must be finite, not $value")
+    p = length(sam.definition.pulleys) + w
+    if !isnan(sam.held_speeds[p])  # braked: the tether stays at rest
+        sam.held_speeds[p] = value
+        return nothing
+    end
+    sam.integrator.u[last(rope_places(sam, p))] = value
+    sam.state_changed = true
+    return nothing
+end
+
 """Stop the rope of pulley `p` if it is now `braked`, and let it move on with its speed from before if not."""
 function hold_rope!(sam, p, braked)
     held = sam.held_speeds[p]
@@ -556,11 +710,12 @@ function set_parameter!(sam, collection, i, quantity, value)
     all(isfinite, number) || error("$collection $i: $quantity must be finite, not $value")
     problem = collection === :segments ? segment_problem(quantity, number) :
               collection === :pulleys ? pulley_problem(quantity, number) :
+              collection === :winches ? winch_problem(quantity, number) :
               point_problem(quantity, number)
     problem === nothing || error("$collection $i: $quantity must be $problem")
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)
-    sam.parameters[key] = quantity === :brake ? number == 1 : number
+    sam.parameters[key] = quantity in (:brake, :speed_controlled) ? number == 1 : number
     sam.loads = nothing
     points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) :
                                           collection === :segments ? segment_points(sam, i) : ())
@@ -577,6 +732,12 @@ function set_parameter!(sam, collection, i, quantity, value)
         write_pulley!(sam, pulley)
         quantity === :brake && hold_rope!(sam, pulley, number == 1)
     end
+    if collection === :winches
+        last(run_parameters(sam)).values[:, i] .= winch_values(sam, i)
+        quantity === :brake && hold_rope!(sam, length(sam.definition.pulleys) + i, number == 1)
+    elseif collection === :segments && !isempty(sam.definition.winches)
+        last(run_parameters(sam)).masses .= last.(winch_reels(sam))
+    end
     foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)
     # as in `next_step!`: the multistep methods must not restart
@@ -585,18 +746,19 @@ function set_parameter!(sam, collection, i, quantity, value)
 end
 
 """The [`kernel_parameters`](@ref) of the integrator of `sam`."""
-run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments))
+run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments),
+                                        length(sam.definition.pulleys), length(sam.definition.winches))
 
 """Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
 function write_pulley!(sam, p)
-    _, _, ropes = run_parameters(sam)
+    ropes = run_parameters(sam)[3]
     ropes[:, p] .= pulley_values(sam, p)
     return nothing
 end
 
 """Write the values of the free point `i` into the parameters of the integrator, see [`NODE_ROWS`](@ref)."""
 function write_point!(sam, i)
-    nodes, _, _ = run_parameters(sam)
+    nodes = first(run_parameters(sam))
     column = view(nodes, :, sam.free[i])
     column[1] = point_mass(sam, i)
     column[2:4] .= point_parameter(sam, i, :world_frame_damping)
@@ -606,7 +768,7 @@ end
 
 """Write the values of segment `k` into the parameters of the integrator, see [`SEGMENT_ROWS`](@ref)."""
 function write_segment!(sam, k)
-    _, segments, _ = run_parameters(sam)
+    segments = run_parameters(sam)[2]
     segments[:, k] .= segment_constants(sam, k)
     return nothing
 end

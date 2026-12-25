@@ -1,10 +1,10 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys and tethers without a winch: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers and winches: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length` and `tether_length`. A script that uses only these
-functions, with free and fixed points, segments, pulleys and tethers without a winch, should need no
+functions, with free and fixed points, segments, pulleys, tethers and winches, should need no
 change except the name of the package, unless one of the differences below matters to it.
 
 Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
@@ -44,23 +44,35 @@ A tether without a winch has the same model as in the original: its segments sha
 stiffness, damping and mass of each segment follow. The `len` of a tether can be set before and after `init!`, and later
 calls of `init!` keep it. To set the `rest_length` of one of its segments is an error.
 
+A winch has the model of the `TorqueWinch` of the original, and reels all its tethers with the same speed. At a tolerance
+of 1e-8, two winches with three tethers, one of them braked for a while, gave the same positions as in the original within
+1e-6 m after 2 s. `set_run_value!` of the `vel` of a winch, and of the `len` of a tether on a winch, acts at once, and the
+solver restarts with the next step. The other values of a winch, also `set_value`, hold until the next `init!`, after
+which a winch starts with its `init_vel`.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
-- a definition with winches, wings, bodies or tubes, or with a block of an unknown name
+- a definition with wings, bodies or tubes, or with a block of an unknown name
 - points with a negative `area` or `drag_coeff`
 - points with `fix_sphere`, `fix_static` or an `apparent_mass`
 - free points without any mass, neither an `extra_mass` nor a segment with a density
 - segments with a force law, that is a function as `unit_stiffness`
 - pulleys of another type than `DYNAMIC`, two pulleys that share a segment, and a rope over a pulley without any mass
 - a tether without segments, and a segment that is in two tethers, or in a tether and a pulley
+- a winch with other dynamics than `TorqueWinch`, with a `winch_point` that is not fixed, or where one of its tethers does
+  not start or end, and a tether on two winches
+- a tether that is reeled in completely
 - segments without a diameter or with a rest length of zero
 - `profile_law` 4 and 5 (`CUSTOM_LOG` and `CUSTOM_EXP`), if there is wind
 - a change of the wind profile during a run, that is of `profile_law`, `h_ref`, `alpha` or `z0`, and for the law 6 of
   `heights` or `speeds`: call `init!` again. The wind itself and `g_earth` can change during a run.
 
-These functions and options of the original do not exist here, among others: `update_from_sysstate!`, `place!`,
+`SysState` has no values of the winches yet, such as `v_reelout` and `winch_force`: read them with `run_value`.
+
+These functions and options of the original do not exist here, among others: `set_values` of `next_step!` (use
+`set_run_value!` of the `set_value` of each winch), `winch_force`, `calc_steady_torque`, `update_from_sysstate!`, `place!`,
 `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `PerPointWind`, the external force on a point (`ext_force_w`),
 and the choice of a backend.
 

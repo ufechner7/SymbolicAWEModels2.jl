@@ -50,9 +50,10 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
         error("the SysState has $(length(state.X)) positions, but the model $(length(positions)) points")
     length(state.spring_force) == length(tensions) ||
         error("the SysState has $(length(state.spring_force)) segments, but the model $(length(tensions))")
-    length(state.pulley_len) == length(loads.ropes) ||
-        error("the SysState has $(length(state.pulley_len)) pulleys, but the model $(length(loads.ropes))")
-    for (p, (len, rate)) in enumerate(loads.ropes)
+    length(state.pulley_len) == length(loads.pulleys) ||
+        error("the SysState has $(length(state.pulley_len)) pulleys, but the model $(length(loads.pulleys))")
+    for p in eachindex(loads.pulleys)
+        len, rate = loads.ropes[p]
         state.pulley_len[p], state.pulley_vel[p] = len, shown_speed(sam, p, rate)
     end
     length(state.l_tether) == length(loads.tether_lengths) ||

@@ -74,7 +74,9 @@ segments, which are parameters already.
 Done when the test "Tether without winch" of the original passes, and a change of `len` during a run gives the same
 result as setting the rest length of each segment.
 
-### Step 2: Winch in the kernel and the Jacobian
+### Step 2: Winch in the kernel and the Jacobian (done)
+
+`run_value` and `set_run_value!` for winches, from step 3, are done too.
 
 - `WinchModel` with the columns of the original, registered as `sam_winch`; missing values come from the settings.
 - Kernel, parameters and Jacobian as above. The brake keeps the speed for the release, as the pulleys do (`held_speeds`).

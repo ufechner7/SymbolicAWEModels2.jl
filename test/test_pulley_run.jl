@@ -8,7 +8,6 @@ end
 
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 using LinearAlgebra: norm
-using SymbolicAWEModels2: current_kernel, point_kernel, wind_values
 
 """A bridle of two pulleys, one above the other, with free points at all ends but one, and ropes of different materials,
 so that the masses of the points change when the ropes move."""
@@ -35,21 +34,6 @@ function bridle(; solver = "FBDF", law = 0, v_wind = 10.0, tol = 1e-8, efficienc
 end
 
 steps!(sam, n; dt = 0.02) = foreach(_ -> next_step!(sam; dt), 1:n)
-
-"""Test the Jacobian and the right-hand side with the present parameters of the integrator."""
-function test_derivatives(sam)
-    integrator = sam.integrator
-    p, n = integrator.p, length(integrator.u) ÷ 2
-    kernel, wind = current_kernel(point_kernel(sam), p), wind_values(p)
-    rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind, sam.set.g_earth))]
-    u = integrator.u .+ 0.2 .* sin.(1:2n)
-    J, du = similar(integrator.f.jac_prototype), similar(u)
-    integrator.f.jac(J, u, p, 0.0)
-    @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
-    integrator.f(du, u, p, 0.0)
-    @test du ≈ rhs(u)
-    return nothing
-end
 
 @testset "the Jacobian with pulleys, profile law $law" for law in (0, 3)
     sam = bridle(; law)

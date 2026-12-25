@@ -4,27 +4,6 @@
 # Pulleys: a rope runs over a sheave, so that its two segments trade length. The state of each pulley is the length of
 # rope in its first segment and its rate, see `SpringKernel`. The physics is that of SymbolicAWEModels.jl.
 
-"""The `constants` of a segment, see [`constant_columns`](@ref), if its rest length is `rest` [m]: the stiffness and the
-damping are for its present rest length."""
-@inline function with_rest_length((stiffness, damping, own_rest, compression, compression_damping, drag_width), rest)
-    ratio = own_rest / rest
-    return (stiffness * ratio, damping * ratio, rest, compression, compression_damping, drag_width)
-end
-
-"""The forces [N] on the two ends of a segment of a pulley, as [`spring_forces`](@ref), and its tension [N]. The damper
-acts on the extension, so it also depends on the `rest_rate` [m/s], at which the rest length `rest` [m] grows."""
-@inline function leg_forces(constants, law::SegmentLaw, inputs, rest, rest_rate, wind)
-    pos_a, pos_b, vel_a, vel_b = map(j -> SVector(inputs[j+1], inputs[j+2], inputs[j+3]), (0, 3, 6, 9))
-    delta = map3(-, pos_b, pos_a)
-    len = sqrt(dot3(delta, delta))
-    unit = map3(d -> d / len, delta)
-    live = with_rest_length(constants, rest)
-    tension = spring_tension(live, len, dot3(map3(-, vel_b, vel_a), unit) - rest_rate)
-    pull = scaled(unit, tension)
-    half_drag = scaled(drag_force(law, live, pos_a, pos_b, vel_a, vel_b, wind, len, unit), 0.5)
-    return vcat(map3(+, half_drag, pull), map3(-, half_drag, pull)), tension
-end
-
 """
     pulley_friction_force(pulley, vel, line_tension)
 
@@ -109,7 +88,8 @@ end
 
 """The places of the derivatives of [`pulley_rates`](@ref) in the matrix: [rate, input, pulley], 0 for a fixed node.
 `place(row, column)` is the place of an entry."""
-function pulley_places(k, pulleys, place)
+pulley_places(_k, ::Nothing, _place) = zeros(Int, 0, 0, 0)
+function pulley_places(k, pulleys::RopePulleys, place)
     count = moving_count(k)
     places = zeros(Int, 13, 26, pulley_count(pulleys))
     for p in axes(places, 3)
@@ -128,26 +108,28 @@ function pulley_places(k, pulleys, place)
     return places
 end
 
-"""The entries (row, column) of the Jacobian that the pulleys need besides those of the segments: complete blocks of
-3 × 3 numbers for each pulley with each of its nodes."""
-pulley_entries(_k, ::Nothing) = Tuple{Int, Int}[]
-function pulley_entries(k, pulleys::RopePulleys)
+"""The entries (row, column) of the Jacobian that couple each of the `pairs` of columns of the positions, such as that of
+a node and that of a pulley: complete blocks of 3 × 3 numbers."""
+function coupling_entries(k, pairs)
     count, entries = moving_count(k), Tuple{Int, Int}[]
-    for p in eachindex(pulleys.segments), f in pulley_ends(k, pulleys, p)
-        f == 0 && continue
-        rope = length(k.inv_mass) + p
-        for (i, j) in ((f, rope), (rope, f)), offset in (0, 3count), r in 0:2, c in 0:2
-            push!(entries, (3count + 3i - r, offset + 3j - c))
-        end
+    for (f, rope) in pairs, (i, j) in ((f, rope), (rope, f)), offset in (0, 3count), r in 0:2, c in 0:2
+        push!(entries, (3count + 3i - r, offset + 3j - c))
     end
     return entries
 end
 
+"""The entries (row, column) of the Jacobian that the pulleys need besides those of the segments, see
+[`coupling_entries`](@ref)."""
+pulley_entries(_k, ::Nothing) = Tuple{Int, Int}[]
+pulley_entries(k, pulleys::RopePulleys) =
+    coupling_entries(k, [(f, length(k.inv_mass) + p) for p in eachindex(pulleys.segments)
+                         for f in pulley_ends(k, pulleys, p) if f > 0])
+
 """Add the derivatives of the forces of the pulleys and of the accelerations of the rope to the stored entries `values`.
 `nodes` are those of [`live_nodes`](@ref)."""
-add_pulley_derivatives!(_values, _jac, ::Nothing, _nodes, _columns, _ropes, _position, _velocity, _wind, _gravity) = nothing
-function add_pulley_derivatives!(values, jac, pulleys::RopePulleys, nodes, columns, ropes, position, velocity, wind,
-                                 gravity)
+add_pulley_derivatives!(_values, _jac, ::Nothing, _nodes, _parameters, _position, _velocity, _wind, _gravity) = nothing
+function add_pulley_derivatives!(values, jac, pulleys::RopePulleys, nodes, parameters, position, velocity, wind, gravity)
+    columns, ropes, _ = parameters
     k, places = jac.kernel, jac.pulley_places
     for p in eachindex(pulleys.segments)
         first_leg, second_leg, rope, inputs = pulley_inputs(k, pulleys, p, position, velocity, columns, ropes)
@@ -159,12 +141,13 @@ function add_pulley_derivatives!(values, jac, pulleys::RopePulleys, nodes, colum
             place == 0 || (values[place] += rates[r, j] * (r == 13 ? 1.0 : factors[cld(r, 3)]))
         end
     end
-    add_rope_mass_derivatives!(values, jac, pulleys, nodes, columns, ropes, position, velocity, wind, gravity)
+    add_rope_mass_derivatives!(values, jac, pulleys, nodes, parameters, position, velocity, wind, gravity)
     return nothing
 end
 
 """Add the derivatives by the length of the rope that come from the masses of the nodes, which it changes."""
-function add_rope_mass_derivatives!(values, jac, pulleys, nodes, columns, ropes, position, velocity, wind, gravity)
+function add_rope_mass_derivatives!(values, jac, pulleys, nodes, (columns, ropes, drums), position, velocity, wind,
+                                    gravity)
     k = jac.kernel
     shares(p, f) = sum(ifelse.(pulley_ends(k, pulleys, p) .== f, rope_shares(ropes, p), 0.0))
     # often zero: for fixed nodes, and where both segments of the same material meet
@@ -172,15 +155,11 @@ function add_rope_mass_derivatives!(values, jac, pulleys, nodes, columns, ropes,
                for (e, f) in enumerate(pulley_ends(k, pulleys, p))
                if f > 0 && findfirst(==(f), pulley_ends(k, pulleys, p)) == e]
     all(change -> iszero(last(change)), changes) && return nothing
-    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes)
+    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums)
     for (p, e, f, share) in changes
-        (; inv_mass, damping) = node_values(nodes, f)
-        mass = 1 / inv_mass
         for c in 1:3
-            # without the weight and the damping, which are proportional to the mass
-            force = mass * (rates[c, f] + (c == 3 ? gravity : 0.0) + damping[c] * inv_mass * velocity[c, f])
             values[jac.pulley_places[3 * (e - 1) + c, 25, p]] +=
-                ForwardDiff.derivative(moved -> force / (mass + share * moved), 0.0)
+                mass_derivative(rates, nodes, velocity, gravity, c, f, share)
         end
     end
     return nothing
