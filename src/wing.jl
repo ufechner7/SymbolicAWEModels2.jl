@@ -167,7 +167,11 @@ models of the wings."""
 function check_wings(definition, aero)
     (; wings, bodies, points, tethers) = definition
     length(aero) == length(wings) || error("the number of wings has changed: make a new SymbolicAWEModel")
-    foreach(wing -> check_wing(definition, wing), wings)
+    for (wing, mode) in zip(wings, aero)
+        mode isa Union{AeroNone, AeroPlate} ||
+            error("wing $(wing.name): the aerodynamic model $(typeof(mode)) is not supported yet, only AeroNone and AeroPlate")
+        check_wing(definition, wing)
+    end
     owners = [wing.body for wing in wings]
     for (b, body) in enumerate(bodies)
         count(==(b), owners) == 1 || error("body $(body.name): only bodies of one wing are supported yet")

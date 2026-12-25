@@ -13,11 +13,12 @@
 include("kite_model.jl")
 
 build_start = time()
-set = Settings("system.yaml")
-set.solver = solver
 
-"""The initialised model of the kite, with the brake of the winch on."""
+"""The initialised model of the kite, with the brake of the winch on. It reads the settings again, because `kite_model`
+sets the mass of the kite there to zero, after it has given it to the points."""
 function build_kite()
+    set = Settings("system.yaml")
+    set.solver = solver
     definition, transforms = kite_model(set, "kps4", set.segments)
     sam = SymbolicAWEModel(set, definition; transforms, model_options...)
     init!(sam; prn = false)
@@ -25,6 +26,7 @@ function build_kite()
 end
 
 sam = build_kite()
+set = sam.set
 build_time = time() - build_start
 
 # the heading to steer to [°], positive to the left of the kite, and the times of changes [s]

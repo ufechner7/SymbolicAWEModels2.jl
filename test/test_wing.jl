@@ -14,6 +14,9 @@ end
 
 const NO_AERO = Dict(:plate_wing => AeroNone())
 
+"""An aerodynamic model that the package does not know."""
+struct OtherAero <: SymbolicAWEModels2.AbstractAeroModel end
+
 """The model of the kite after `change!(definition)`."""
 function changed_kite(change!; aero = Dict())
     set, definition, _ = plate_kite()
@@ -202,6 +205,13 @@ end
     sam = SymbolicAWEModel(set, definition; transforms, aero = NO_AERO)
     @test_throws "follows from the rest" set_run_value!(sam, :wings, 1, :pos_w, zeros(3))
     @test_throws "no quantity" run_value(sam, :wings, 1, :colour)
+    init!(sam; prn = false)
+    sam.aero[1] = AeroPlate()  # the kernel has no plates
+    @test_throws "call init! again" next_step!(sam; dt = 0.05)
+    sam.aero[1] = OtherAero()
+    @test_throws "OtherAero is not supported" init!(sam; prn = false)
+    @test_throws "OtherAero is not supported" changed_kite(Returns(nothing); aero = Dict(:plate_wing => OtherAero()))
+    sam.aero[1] = AeroNone()
     station(sam.definition).model.type = "DYNAMIC"
     @test_throws "only the type STATIC" init!(sam; prn = false)
 end

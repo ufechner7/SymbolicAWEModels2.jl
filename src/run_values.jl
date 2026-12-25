@@ -816,11 +816,13 @@ end
 
 """Take over changes of the `drag_corr` in `sam.aero`. Any other change there is an error, because the kernel has the rest."""
 function update_drag_corr!(sam)
-    for (p, s) in enumerate(sam.plate_stations)
-        w = sam.definition.spanwise_stations[s].wing
-        wing, mode, polars = sam.definition.wings[w], sam.aero[w], sam.plates.polars[sam.plates.wings[p]]
-        mode isa AeroPlate && (mode.calc_cl, mode.calc_cd) === polars ||
-            error("next_step!: the aerodynamic model of the wing $(wing.name) has changed, call init! again")
+    for (s, station) in enumerate(sam.definition.spanwise_stations)
+        wing, mode = sam.definition.wings[station.wing], sam.aero[station.wing]
+        p = findfirst(==(s), sam.plate_stations)
+        same = p === nothing ? mode isa AeroNone :
+               mode isa AeroPlate && (mode.calc_cl, mode.calc_cd) === sam.plates.polars[sam.plates.wings[p]]
+        same || error("next_step!: the aerodynamic model of the wing $(wing.name) has changed, call init! again")
+        p === nothing && continue
         check_drag_corr(wing, mode)
         write_plate!(sam, p, PLATE_ROWS, mode.drag_corr)
     end
