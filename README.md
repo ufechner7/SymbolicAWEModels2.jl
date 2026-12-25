@@ -140,9 +140,9 @@ In a session of `bin/run_julia`, `menu()` opens a menu to run, benchmark and plo
 the grid size, the tolerance and other settings. It can also run the saddle form with SymbolicAWEModels.jl and with
 CasADi, for comparison. See [docs/menu.md](docs/menu.md) for its entries and what they need.
 
-Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
-in a session compiles less. This takes about 20 s after each change in `src/`; `bin/precompile_time`
-measures it. The first run with another solver compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
+Precompiling the package simulates the hanging line and a small kite with a winch and plates, with the solver
+`dnordsieckbdf_schur`, so that the first simulation in a session compiles less. This is repeated after each change in
+`src/`; `bin/precompile_time` measures how long it takes. The first run with another solver compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
 

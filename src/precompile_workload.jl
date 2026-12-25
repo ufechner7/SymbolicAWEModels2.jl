@@ -1,10 +1,12 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Simulate the hanging line with the API of SymbolicAWEModels.jl and the solver dnordsieckbdf_schur, the default of the
-# menu, while the package is precompiled, so that Julia saves the compiled code with it. This helps other nets too:
-# only the code that depends on the function that ModelingToolkit generates for each model is compiled again. The other
-# solvers are left out for a shorter precompilation: their first run compiles more.
+# Simulate the hanging line and a small kite with the API of SymbolicAWEModels.jl and the solver dnordsieckbdf_schur, the
+# default of the menu, while the package is precompiled, so that Julia saves the compiled code with it. This helps other
+# nets too: only the code that depends on the function that ModelingToolkit generates for each model is compiled again,
+# and what depends on the type of the kernel, if the model has another combination of pulleys, winches and plates than
+# these two: none of them, or winches and plates, as KPS4. With a pulley in the small kite, the first run of KPS4 takes
+# longer. The other solvers are left out for a shorter precompilation: their first run compiles more.
 # To switch it off while working on the package, write to LocalPreferences.toml in the root folder:
 #
 #     [SymbolicAWEModels2]
@@ -33,13 +35,55 @@ function run_hanging_line(data, solver)
     return nothing
 end
 
+"""Simulate a small kite shortly with the solver named `solver`, and use the functions that read and change its parts: three
+plates, and a tether of two segments on a winch. The data path must be that of the settings of KPS4, which have the values
+of the winch and the coefficients of the plates."""
+function run_small_kite(solver)
+    set = Settings("system.yaml")
+    set.solver = solver
+    set.mass = 0.0  # the points have it
+    free(name, pos_ENU, extra_mass) = Point(; name, pos_ENU, extra_mass, model = PointModel())
+    points = [Point(; name = :ground, pos_ENU = [0.0, 0, 0], fixed = true), free(:middle, [0.0, 0, 10], 0.1),
+              free(:kcu, [0.0, 0, 20], 2.0), free(:top, [0.0, 0, 25], 1.0), free(:left, [0.0, -2, 24], 0.5),
+              free(:right, [0.0, 2, 24], 0.5)]
+    line(name, a, b) = KiteGeometry.line_segment(name, (a, b), set; diameter = 0.004, unit_stiffness = 20000.0,
+                                                 density = 724.0, model = SegmentSpring(; unit_damping = 100.0))
+    segments = [line(:lower, :ground, :middle), line(:upper, :middle, :kcu), line(:left_line, :kcu, :left),
+                line(:right_line, :kcu, :right), line(:top_line, :kcu, :top), line(:left_edge, :left, :top),
+                line(:right_edge, :top, :right), line(:span, :left, :right)]
+    tethers = [Tether(; name = :tether, segments = [:lower, :upper])]
+    winches = [Winch(; name = :winch, tethers = [:tether], winch_point = :ground, model = WinchModel())]
+    plate(name, point, y_airf, area) =
+        SpanwiseStation(; name, wing = :wing, points = [point],
+                        model = StationModel(; type = "STATIC", moment_frac = 0.0, chord = [1.0, 0.0, 0.0], y_airf, area,
+                                             twist = 0.1))
+    spanwise_stations = [plate(:main, :top, [0.0, 1.0, 0.0], 3.0), plate(:left_tip, :left, [0.0, 0.0, 1.0], 1.0),
+                         plate(:right_tip, :right, [0.0, 0.0, -1.0], 1.0)]
+    model = WingModel(; aero_mode = "AeroPlate", dynamics_type = "PARTICLE_DYNAMICS", origin_idx = :kcu,
+                      z_ref_points = [:kcu, :top], y_ref_points = [:left, :right])
+    wings = [Wing(; name = :wing, pos_ENU = zeros(3), body = :wing, model)]
+    bodies = [Body(; name = :wing, pos_ENU = zeros(3), model = BodyModel())]
+    definition = system_definition("small_kite", set; points, segments, tethers, winches, spanwise_stations, wings, bodies)
+    sam = SymbolicAWEModel(set, definition)
+    init!(sam; prn = false)
+    next_step!(sam; dt = 0.05)
+    set_run_value!(sam, :spanwise_stations, :left_tip, :twist, 0.12)
+    next_step!(sam; set_values = [-5.0], dt = 0.05)
+    run_value(sam, :tethers, :tether, :len), run_value(sam, :winches, :winch, :vel)
+    run_value(sam, :points, :top, :aero_force), run_value(sam, :wings, 1, :pos_w)
+    return nothing
+end
+
 @setup_workload begin
-    hanging_line = joinpath(dirname(@__DIR__), "data", "hanging_line")
+    data = joinpath(dirname(@__DIR__), "data")
+    hanging_line = joinpath(data, "hanging_line")
     data_path = get_data_path()
     register_definition_models()  # __init__ has not run yet
     @compile_workload begin
         set_data_path(hanging_line)
         run_hanging_line(hanging_line, "dnordsieckbdf_schur")
+        set_data_path(joinpath(data, "kps4"))
+        run_small_kite("dnordsieckbdf_schur")
     end
     set_data_path(data_path)
 end
