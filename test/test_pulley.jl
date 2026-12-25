@@ -3,8 +3,10 @@
 
 # test_pulley.jl - Pulley constraint tests
 #
-# Copied from SymbolicAWEModels2.jl. Changed: the functions of the packages are called by other names, `leg` in the
-# testset "Rest-length rate enters the damper" uses `leg_forces`, and `place!` is not needed before `init!`.
+# Copied from SymbolicAWEModels.jl. Changed: the name of the package, `leg` in the testset "Rest-length rate enters the
+# damper" uses `leg_forces`, and `place!` is not needed before `init!`. Left out of that testset are the two tests of the
+# damper speed, which `leg_forces` does not return, and the two of `pulley_len_rate`, which does not exist here:
+# test_pulley_run.jl tests the brake.
 #
 # Tests pulley equilibrium and constraint enforcement with stiff tethers.
 # Verifies:
@@ -596,6 +598,9 @@ system:
         @test leg(0.0, 0.3) ≈ leg(-0.3, 0.0)
         @test leg(0.0, 0.3) ≈ elastic - unit_damping / l0 * 0.3
         @test leg(0.0, -0.3) ≈ elastic + unit_damping / l0 * 0.3
+
+        # A still segment at a fixed rest length is the untouched force law.
+        @test leg(0.0, 0.0) ≈ SymbolicAWEModels2.spring_tension(constants, len, 0.0)
 
         # A split running at `speed` pays rope into one leg and hauls it out of
         # the other, so the imbalance driving it opposes it with c_left + c_right.
