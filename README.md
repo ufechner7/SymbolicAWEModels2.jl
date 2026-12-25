@@ -12,7 +12,14 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 
 ## Requirements
 
-- Julia 1.13 or 1.14, installed with [juliaup](https://github.com/JuliaLang/juliaup)
+- Julia 1.13 or 1.14, installed with [juliaup](https://github.com/JuliaLang/juliaup). We suggest the optimized build of
+  Julia 1.14, which is also used for the benchmarks:
+
+  ```bash
+  juliaup add 1.14+opt
+  juliaup default 1.14+opt
+  ```
+
 - [Revise.jl](https://github.com/timholy/Revise.jl) in your global Julia
   environment, because `bin/run_julia` loads it:
 
@@ -44,20 +51,26 @@ Start Julia with the project activated:
 ./bin/run_julia
 ```
 
-Then load the package and simulate the saddle form, a net with a fixed, saddle-shaped
-boundary that relaxes to its equilibrium:
+Then load the package and simulate a lamp on a line between two poles, a system of points and segments:
 
 ```julia
 using SymbolicAWEModels2
 
-model = load_model("data/saddle_form")  # the mesh, parameters and settings, from YAML files
-sol = simulate(model)
-report(model, sol)
+set_data_path("data/hanging_line")
+set = Settings("system.yaml")  # in the folder given by set_data_path
+definition, transforms = load_authoring(joinpath(get_data_path(), "hanging_line.yaml"); set)
+sam = SymbolicAWEModel(set, definition; transforms)
+init!(sam)
+next_step!(sam; dt = 0.05)
+run_value(sam, :points, :lamp, :pos_w)
 ```
 
-`load_model` also takes another mesh file and solver, for example
-`load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p_schur")`.
-See `?load_model` for the file format. The solvers are:
+This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
+segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
+and `v_wind` only has to be larger than 0.
+
+The entry `solver` of `settings.yaml` selects one of these solvers:
 
 | Solver | Method |
 |---|---|
@@ -69,40 +82,27 @@ They solve the linear systems with KLU on the whole matrix. With `_schur` append
 `dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
 prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
-The same simulation as a script, with timing. It uses the API of SymbolicAWEModels.jl, described below, instead of
-`load_model` and `simulate`:
+The larger example is the saddle form, a net with a fixed, saddle-shaped boundary that relaxes to its equilibrium. It is
+built in code from a mesh file, by `examples/saddle_model.jl`. This script simulates it, with timing:
 
 ```bash
 ./bin/run_julia examples/saddle_form.jl
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
-settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
-and `v_wind` only has to be larger than 0:
-
-```julia
-set = Settings("system.yaml")  # in the folder given by set_data_path
-definition, transforms = load_authoring(joinpath(get_data_path(), "points.yaml"); set)
-sam = SymbolicAWEModel(set, definition; transforms)
-init!(sam)
-next_step!(sam; dt = 0.05)
-run_value(sam, :points, :test_point, :pos_w)
-```
-
-The script `examples/hanging_line.jl` is a complete example with points and segments: a lamp on a line between two
+The script `examples/hanging_line.jl` is a complete example with the lamp on a line between two
 poles, first at rest, then in the wind, then with the line tightened. Its files are in `data/hanging_line`.
 
 ```bash
 ./bin/run_julia examples/hanging_line.jl
 ```
 
-The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
+The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots and replays the last run
+in its own window, with a button to play and pause.
 
 The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a pulley, which rolls on a rope between two
 anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
-menu are `sim_pulley` and `plot_pulley`, which replays the last run in its own window, with a button to play and pause.
+menu are `sim_pulley` and `plot_pulley`, which replays the last run in the same way.
 
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
@@ -112,87 +112,25 @@ the values of a segment, such as its rest length, and those of a pulley, such as
 
 ```julia
 logger, state = Logger(sam, 100), SysState(sam)
-set_run_value!(sam, :points, :test_point, :vel_w, [0, 0, 5])
+set_run_value!(sam, :points, :lamp, :vel_w, [0, 0, 5])
 for _ in 1:100
     next_step!(sam; dt = 0.05)
     update_sys_state!(state, sam)
     log!(logger, state)
 end
-save_log(logger, "points")
+save_log(logger, "lamp")
 ```
 
-In a session of `bin/run_julia`, `menu()` opens a menu to run this example, to select its solver,
-its grid size, whether the springs are pre-stretched, the tolerance and the number of runs, to
-benchmark the solvers, to show the newest benchmark results in the web browser and to plot the net
-in 3D with GLMakie.
-The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.default` and ignored
-by git. The entry `reset_defaults` sets it back to the defaults. The script `examples/saddle_form.jl` uses it
-too, unless you pass a mesh file and solver.
-`prestretch` in `data/gui.yml` replaces the value in the mesh file. With `dyneema: true`, selected with
-`select_dyneema`, the springs get the stiffness, damping and diameter of the Dyneema tether of
-[KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), from `data/saddle_form/dyneema.yaml`: 29 000
-times the stiffness of the mesh file. They are then always pre-stretched, whatever `prestretch` says.
-With a `v_wind` that is not 0, selected with `select_wind`, a gusty wind acts on the springs in all three
-packages. It is the same at all heights, and changes every `wind_interval` seconds, 0.02 by default. The
-solvers stop at each change and at each sample, every 0.05 s. In your own code, pass any function of the time:
-`simulate(model, prob; wind = t -> [10 + sin(t), 0, 0], wind_interval = 0.02)`.
-The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
-the session compile again. It shows the last simulation, from the newest log in `output/`.
-Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
-`output/saddle_form.arrow`,
-`output/saddle_form_saw.arrow` for `sim_saw` and `sim_saw_clean`, or
-`output/saddle_form_casadi.arrow` for `sim_casadi` and
-`sim_casadi_clean`. Read it with `load_log` of KiteUtils.
-The entry `sim_saddle_clean` first deletes Julia's native code cache (`~/.julia/cache`, since Julia
-1.14), to show the full compile time. All projects share this cache, so their next start is slower.
-`sim_saddle` and `sim_saddle_clean` build the net from points and segments, and simulate it with `init!` and `next_step!`, see
-`examples/saddle_form.jl` and `examples/saddle_model.jl`.
-The entries `sim_saw` and `sim_saw_clean` do the same as `sim_saddle` and `sim_saddle_clean` with
-SymbolicAWEModels.jl, for comparison. They need an installed checkout of that package next to this repository, in the folder `SymbolicAWEModels.jl` or
-`SymbolicAWEModels`, or in the folder given by the environment variable `SAW_PATH`. They warn if
-that checkout is not the latest version of its `main` branch, but do not update it. They use the
-selected grid size, springs, wind and number of runs, but always the solver FBDF.
-They have their own tolerance, to compare the times at a similar error: 0.0001 by default, selected with
-`select_saw_tolerance`. With `same`, they use that of `select_tolerance`.
-The entry `select_saw_backend` selects its backend: `monolith`, or `kernel`, the default, which is
-closer to this package.
-Use a version of SymbolicAWEModels.jl with
-[pull request 557](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl/pull/557): older ones divide the
-unit stiffness and damping of a spring by its current length, not by its rest length. Without
-pre-stretch, where the springs are stretched to many times their rest length, their results are very
-different.
-The entry `sim_casadi` runs the simulation with [CasADi](https://web.casadi.org) from Python, in
-[casadi/](casadi/saddle_form.py), with the selected grid size, springs, wind and number of runs, but
-always the solver Rodas5P. At the same tolerance, its error is smaller than that of FBDF. So it also has its
-own tolerance: 8e-5 by default, selected with `select_casadi_tolerance`, or `same`.
-These tolerances give a similar error for grid size 10:
+To change the wind during a run, set `v_wind`, or with `use_wind_vec` the `wind_vec`, of the settings between two calls
+of `next_step!`.
 
-| springs | `tolerance`, with solver | `saw_tolerance` | `casadi_tolerance` |
-|---|---|---:|---:|
-| Dyneema (the defaults) | 1e-5, `dnordsieckbdf_schur` | 0.0001 | 8e-5 |
-| of the mesh file, without pre-stretch | 0.001, `rodas5p_schur` | 0.0001 | 0.0016 |
-
-`sim_casadi` needs [uv](https://docs.astral.sh/uv/), which installs the Python
-packages, and a C compiler. `sim_casadi_clean` does the same, but does not reuse the compiled C code of
-earlier runs, to show the full build time. The integrator is copied from
-[symawe-casadi](casadi/symawe_casadi/README.md).
-The entry `bench_all`, or the script `examples/bench_all.jl`, runs `sim_casadi_clean` and `sim_saddle_clean`,
-and with the environment variable `SAW=true` also `sim_saw_clean`, with both backends, with the settings of `data/gui.yml`, all on one
-core (2, or that of the environment variable `CORE`), and saves a table of their times and errors to
-`output/bench`. The error is the largest distance of any node from an accurate reference solution.
-The times of the runs include logging, also in the reports of the simulations: collecting the states at each sample in
-memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
-`show_bench_table` shows the newest table there, whether of `bench_all`, `bench_pulley` or `bench_saddle`.
-
-The entry `bench_pulley`, or the script `examples/bench_pulley.jl`, compares this package with both backends of
-SymbolicAWEModels.jl for systems with 1 and 10 pulleys. The tolerances are adjusted so that all errors are equal, up to
-10 %. It needs an installed checkout of SymbolicAWEModels.jl next to this repository. Its settings are environment
-variables, listed at the start of the script.
+In a session of `bin/run_julia`, `menu()` opens a menu to run, benchmark and plot the examples, and to select the solver,
+the grid size, the tolerance and other settings. It can also run the saddle form with SymbolicAWEModels.jl and with
+CasADi, for comparison. See [docs/menu.md](docs/menu.md) for its entries and what they need.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
-in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or
-with `load_model` and `simulate`, compiles a bit longer. To switch it off, see
-`src/precompile_workload.jl`.
+in a session compiles less. This takes about 20 s after each change in `src/`; `bin/precompile_time`
+measures it. The first run with another solver compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
 
@@ -268,8 +206,9 @@ julia --project test/runtests.jl test_wind test_log
 | `bin/install` | Install the dependencies |
 | `bin/run_julia` | Start Julia with this project |
 | `bin/bench` | Benchmark the saddle form for several grid sizes and solvers, with the normal settings or as benchmark problem (`PROBLEM=bench`); see `bin/bench --help` |
+| `bin/precompile_time` | Measure how long it takes to precompile the package, without its dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
-| `bin/update_default_manifests` | Update the dependencies and the `.default` manifests for Julia 1.13 and 1.14 |
+| `bin/update_default_manifests` | Update the dependencies for Julia 1.13 and 1.14, run the tests and, if they pass, commit the new `.default` manifests |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
 | `bin/jetls` | Check the code in `src/` with JETLS |
 

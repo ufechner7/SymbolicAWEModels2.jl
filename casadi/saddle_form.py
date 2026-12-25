@@ -9,7 +9,7 @@ Jacobian to C, assembles the sparse Jacobian and integrates with its own Rodas5P
 It needs a C compiler. The compiled kernel is kept in ~/.cache/symawe_casadi. With `clean` it is
 compiled again, to a temporary folder, to show the full build time.
 
-The model is that of `load_model` in src/read_yaml.jl: the same files, spring law, air drag and
+The model is that of examples/saddle_model.jl: the same files, spring law, air drag and
 mass of the springs, first step and stops at the samples. The settings grid, prestretch,
 dyneema, tolerance and runs are those of data/gui.yml, but not solver: it is always Rodas5P.
 The setting casadi_tolerance, unless it is `same`, replaces tolerance: at the same tolerance, the
@@ -42,7 +42,7 @@ from symawe_casadi.simulate import Simulator
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "saddle_form"
-PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
+PRESTRETCH = 0.98  # rest length over start length, as in examples/saddle_model.jl
 
 
 @kernel(dict(pos_a=3, pos_b=3, vel_a=3, vel_b=3, wind=3),
@@ -193,7 +193,7 @@ class Saddle:
 
 
 def report(name, prestretch, saddle, states, evaluations):
-    """Print the results in the format of `report` in src/simulate.jl."""
+    """Print the results in the format of `report_saddle` in examples/saddle_form.jl."""
     free, final = saddle.free, saddle.nodes(states[-1:])[0][0]
     moved = np.linalg.norm(final[free] - saddle.start[free], axis=1)
     probe = free[0]
@@ -209,7 +209,7 @@ def report(name, prestretch, saddle, states, evaluations):
 
 def main():
     gui = read_gui()
-    gui["prestretch"] = gui["prestretch"] or gui["dyneema"]  # as in src/read_yaml.jl
+    gui["prestretch"] = gui["prestretch"] or gui["dyneema"]  # as in examples/saddle_model.jl
     own = gui["casadi_tolerance"]
     tolerance = float(gui["tolerance"] if own == "same" else own)  # YAML reads 1e-5 as a string
     name, runs = f"saddle_gridsize{gui['grid']}.yaml", gui["runs"]

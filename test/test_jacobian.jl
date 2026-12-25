@@ -3,27 +3,37 @@
 
 include("saddle_setup.jl")
 using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays
+using SymbolicAWEModels2: current_kernel, point_kernel
 using LinearSolve: ReturnCode
+
+"""The initialised saddle form with the first `count` segments. `change` can change its points and segments."""
+function saddle_part(count; bench, change = (_points, _segments) -> nothing)
+    sam, _ = saddle_model(mesh_file(4); bench)
+    (; metadata, materials, points, segments) = sam.definition
+    segments = segments[1:count]
+    change(points, segments)
+    sam = SymbolicAWEModel(sam.set, SystemDefinition(; metadata, materials, points, segments))
+    init!(sam; prn = false)
+    return sam
+end
 
 # The Jacobian takes the springs in blocks of `LANES`: test with 32 springs, full blocks of 4 or 8, and with 34.
 # With only 6 springs, some free nodes have none
 @testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 4, 30)
-    model = load_model(data; bench)
-    mesh = model.mesh
-    for values in (mesh.springs, mesh.rest, mesh.stiffness, mesh.damping)
-        resize!(values, 36 - removed)
-    end
-    prob = build_problem(model)
+    sam = saddle_part(36 - removed; bench)
+    (; f, p) = sam.integrator
     # a moving, deformed net, so that drag and damping count
-    u = prob.u0 .+ 0.3 .* sin.(1:length(prob.u0))
-    J = similar(prob.f.jac_prototype)
+    u = sam.integrator.u .+ 0.3 .* sin.(1:length(sam.integrator.u))
+    J = similar(f.jac_prototype)
     wind = [8.0, -3.0, 1.0]
-    SymbolicAWEModels2.set_wind!(prob.p, wind)
-    prob.f.jac(J, u, prob.p, 0.0)
-    kernel, n = SymbolicAWEModels2.SpringKernel(model), length(u) ÷ 2
+    SymbolicAWEModels2.set_wind!(p, wind)
+    f.jac(J, u, p, 0.0)
+    kernel, n = current_kernel(point_kernel(sam), p), length(u) ÷ 2
     rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind))]
     @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
-    @test prob.f(u, prob.p, 0.0) ≈ rhs(u) rtol = 1e-14
+    du = similar(u)
+    f(du, u, p, 0.0)
+    @test du ≈ rhs(u) rtol = 1e-14
     W = copy(J)  # 100I - J, but that would drop the stored zeros
     nonzeros(W) .*= -1
     foreach(i -> W[i, i] += 100, 1:2n)
@@ -38,20 +48,23 @@ end
 
 # Its force is not defined, but acts on no free node
 @testset "Jacobian, spring between fixed nodes at the same place, bench = $bench" for bench in (false, true)
-    model = load_model(data; bench)
-    mesh = model.mesh
-    a, b = findall(==(0), mesh.free)[1:2]
-    mesh.start[b] = mesh.start[a]
-    prob = build_problem(model)
-    J = similar(prob.f.jac_prototype)
-    prob.f.jac(J, prob.u0, prob.p, 0.0)
-    expected = copy(J)
-    push!(mesh.springs, (a, b))
-    foreach(values -> push!(values, values[1]), (mesh.rest, mesh.stiffness, mesh.damping))
-    prob = build_problem(model)
-    prob.f.jac(J, prob.u0, prob.p, 0.0)
-    @test all(isfinite, prob.f(prob.u0, prob.p, 0.0))
-    @test all(isfinite, nonzeros(J))
+    a, b = findall(point -> point.fixed, first(saddle_model(mesh_file(4))).definition.points)[1:2]
+    move!(points, _segments) = (points[b].pos_ENU = points[a].pos_ENU)
+    function join!(points, segments)
+        move!(points, segments)
+        values = (field === :name ? :between_fixed : field === :points ? (a, b) : getfield(segments[1], field)
+                  for field in fieldnames(typeof(segments[1])))
+        push!(segments, typeof(segments[1])(values...))
+    end
+    expected, J = map((move!, join!)) do change
+        (; f, u, p) = saddle_part(36; bench, change).integrator
+        du, J = similar(u), similar(f.jac_prototype)
+        f(du, u, p, 0.0)
+        f.jac(J, u, p, 0.0)
+        @test all(isfinite, du)
+        @test all(isfinite, nonzeros(J))
+        J
+    end
     @test J == expected
 end
 

@@ -7,5 +7,4 @@ if [[ $(basename $(pwd)) == "bin" ]]; then
     cd ..
 fi
 
-jetls check --root=. src/
-# jetls -t 1,0 -- check --root=. src/
+jetls check --root=. src/SymbolicAWEModels2.jl

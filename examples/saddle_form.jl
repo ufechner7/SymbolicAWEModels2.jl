@@ -34,7 +34,7 @@ include("wind.jl")
 include("saddle_model.jl")
 include("step_saddle.jl")
 
-"""Print the results in the format of `report`."""
+"""Print the results. bench_all.jl reads the numbers from this text."""
 function report_saddle(sam, prestretch)
     (; points, segments) = sam.definition
     free = findall(point -> !point.fixed, points)
@@ -58,7 +58,7 @@ file = get(() -> joinpath(get_data_path(), "saddle_gridsize$(gui_setting("grid")
 solver = get(() -> gui_setting("solver"), ARGS, 2)
 bench = get(ARGS, 3, "") == "bench"
 dyneema = !bench && parse(Bool, gui_setting("dyneema"))
-prestretch = bench || dyneema || parse(Bool, gui_setting("prestretch"))  # as in src/read_yaml.jl
+prestretch = bench || dyneema || parse(Bool, gui_setting("prestretch"))  # as in saddle_model.jl
 tolerance = bench ? BENCH_TOLERANCE : parse(Float64, gui_setting("tolerance"))
 runs = parse(Int, gui_setting("runs"))
 v_wind = bench ? 0.0 : parse(Float64, gui_setting("v_wind"))

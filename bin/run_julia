@@ -2,8 +2,11 @@
 # SPDX-FileCopyrightText: 2025 Uwe Fechner
 # SPDX-License-Identifier: MIT
 
-if [[ $(basename $(pwd)) == "bin" ]]; then
-    cd ..
+# the project is that of this repository, whatever the current folder is; relative paths of scripts still
+# belong to the current folder, except in bin/, where they belong to the root folder
+root=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)
+if [[ $(pwd -P) == "$root/bin" ]]; then
+    cd "$root"
 fi
 
 export JULIA_PKG_SERVER_REGISTRY_PREFERENCE=eager
@@ -19,15 +22,15 @@ julia_init='using Revise; '
 if [[ $# -gt 0 ]]; then
     JULIA_ARGS=("$@")
 else
-    if [[ -f examples/menu.jl ]]; then
-        julia_init="menu() = include(\"examples/menu.jl\"); $julia_init"
+    if [[ -f $root/examples/menu.jl ]]; then
+        julia_init="menu() = include(raw\"$root/examples/menu.jl\"); $julia_init"
     fi
     JULIA_ARGS=(-i -e "$julia_init")
 fi
 
-if test -f "bin/kps-image-${julia_major}.so"; then
+if test -f "$root/bin/kps-image-${julia_major}.so"; then
     echo "Found system image!"
-    julia --project -J "bin/kps-image-${julia_major}.so" "${JULIA_ARGS[@]}"
+    julia --project="$root" -J "$root/bin/kps-image-${julia_major}.so" "${JULIA_ARGS[@]}"
 else
-    julia --project "${JULIA_ARGS[@]}"
+    julia --project="$root" "${JULIA_ARGS[@]}"
 fi
