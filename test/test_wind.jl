@@ -20,10 +20,12 @@ end
 
 @testset "the wind of the settings acts from the next step" begin
     global v_wind = 10.0
-    states = map((false, true)) do at_start
-        sam, _ = build_saddle(mesh_file(4); prestretch = true, solver = "rodas5p_schur", tolerance = 1e-7)
-        sam.set.wind_vec = at_start ? [10.0, 0, 0] : [0.0, 0, 0]
-        at_start && init!(sam; prn = false)
+    # the wind at `init!`: without any, only next_step! can set it
+    states = map(([0.0, 0, 0], [10.0, 0, 0])) do start_wind
+        sam, _ = saddle_model(mesh_file(4); prestretch = true, solver = "rodas5p_schur", tolerance = 1e-7)
+        sam.set.wind_vec = start_wind
+        init!(sam; prn = false)
+        @test SymbolicAWEModels2.wind_values(sam.integrator.p) == start_wind
         sam.set.wind_vec = [10.0, 0, 0]
         next_step!(sam; dt = 1.0)
         copy(sam.integrator.u)
