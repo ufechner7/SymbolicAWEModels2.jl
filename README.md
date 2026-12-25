@@ -12,7 +12,14 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 
 ## Requirements
 
-- Julia 1.13 or 1.14, installed with [juliaup](https://github.com/JuliaLang/juliaup)
+- Julia 1.13 or 1.14, installed with [juliaup](https://github.com/JuliaLang/juliaup). We suggest the optimized build of
+  Julia 1.14, which is also used for the benchmarks:
+
+  ```bash
+  juliaup add 1.14+opt
+  juliaup default 1.14+opt
+  ```
+
 - [Revise.jl](https://github.com/timholy/Revise.jl) in your global Julia
   environment, because `bin/run_julia` loads it:
 
