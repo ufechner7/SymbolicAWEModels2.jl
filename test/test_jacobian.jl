@@ -17,9 +17,9 @@ function saddle_part(count; bench, change = (_points, _segments) -> nothing)
     return sam
 end
 
-# The Jacobian takes the springs in blocks of 4: also test with 34 springs, not a multiple of 4.
+# The Jacobian takes the springs in blocks of `LANES`: test with 32 springs, full blocks of 4 or 8, and with 34.
 # With only 6 springs, some free nodes have none
-@testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 30)
+@testset "Jacobian, bench = $bench, $removed springs less" for bench in (false, true), removed in (0, 2, 4, 30)
     sam = saddle_part(36 - removed; bench)
     (; f, p) = sam.integrator
     # a moving, deformed net, so that drag and damping count
