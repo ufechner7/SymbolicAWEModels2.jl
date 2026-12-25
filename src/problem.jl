@@ -25,6 +25,24 @@ function build_problem(kernel::SpringKernel, duration, solver; velocities)
     return startswith(solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
 end
 
+const Numbers = Vector{Float64}
+
+"""The residual of an implicit problem, with a type that does not depend on the model but only on that of the parameters
+`P`: so the solver is compiled once for all models, while the package is precompiled, and not again for each function that
+ModelingToolkit generates. The call through a pointer costs little against the calculation of all forces."""
+struct FixedResidual{P}
+    f::FunctionWrapper{Nothing, Tuple{Numbers, Numbers, Numbers, P, Float64}}
+end
+FixedResidual(f, ::P) where {P} = FixedResidual{P}(f)
+(residual::FixedResidual)(r, du, u, p, t) = residual.f(r, du, u, p, t)
+
+"""The Jacobian of an implicit problem, with a fixed type like [`FixedResidual`](@ref)."""
+struct FixedJacobian{P}
+    f::FunctionWrapper{Nothing, Tuple{SparseMatrixCSC{Float64, Int}, Numbers, Numbers, P, Float64, Float64}}
+end
+FixedJacobian(f, ::P) where {P} = FixedJacobian{P}(f)
+(jacobian::FixedJacobian)(J, du, u, p, gamma, t) = jacobian.f(J, du, u, p, gamma, t)
+
 """The `DAEProblem` 0 = du - f(u, p, t) of the `ODEProblem` du = f(u, p, t)."""
 function implicit_problem(prob)
     f, pattern = prob.f, prob.f.jac_prototype
@@ -41,7 +59,8 @@ function implicit_problem(prob)
         end
         return nothing
     end
-    implicit = DAEFunction{true}(residual!; jac = jac!, jac_prototype = pattern, f.sys)
+    implicit = DAEFunction{true}(FixedResidual(residual!, prob.p); jac = FixedJacobian(jac!, prob.p),
+                                 jac_prototype = pattern, f.sys)
     problem = DAEProblem(implicit, zero(prob.u0), prob.u0, prob.tspan, prob.p;
                          differential_vars = trues(length(prob.u0)))
     set_start_rates!(problem)

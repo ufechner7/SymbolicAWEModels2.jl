@@ -17,6 +17,7 @@ module SymbolicAWEModels2
 
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays
+using FunctionWrappers: FunctionWrapper
 using YAML: YAML  # for examples/saddle_model.jl
 using SIMD: SIMD
 using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
