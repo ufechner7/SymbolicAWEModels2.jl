@@ -9,7 +9,7 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 
 | Entry | Setting | Meaning |
 |---|---|---|
-| `select_solver` | `solver` | the solver of `sim_saddle` |
+| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch` and `sim_winch_clean` |
 | `select_grid` | `grid` | the grid size of the net |
 | `select_prestretch` | `prestretch` | pre-stretched springs or not; replaces the value in the mesh file |
 | `select_dyneema` | `dyneema` | springs of Dyneema, see below |
@@ -35,8 +35,8 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_casadi` | the same with [CasADi](https://web.casadi.org) from Python, always with Rodas5P | `saddle_form_casadi.arrow` |
 | `sim_hanging_line` | a lamp on a line, with its own settings | `hanging_line.arrow` |
 | `sim_pulley` | a pulley on a rope, with its own settings | `pulley.arrow` |
-| `sim_winch` | a mass that a winch lowers and lifts, with its own settings | `winch.arrow` |
-| `sim_winch_saw_clean` | the same with SymbolicAWEModels.jl and its kernel backend, without caches | `winch_saw.arrow` |
+| `sim_winch` | a mass that a winch lowers and lifts, with the selected solver and otherwise its own settings | `winch.arrow` |
+| `sim_winch_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `winch_saw.arrow` |
 
 Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley` and `plot_winch` show the last run. They use a Julia
 process of their own, because loading GLMakie would make the next simulation in the session compile again.
@@ -82,4 +82,4 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
   and 10 pulleys, with tolerances for equal errors, up to 10 %. It needs the checkout described above. Its settings are
   environment variables, listed at the start of the script.
 - **`bench_winch`** (`examples/bench_winch.jl`) does the same for a mass on 1 or 3 tethers of 20 or 100 segments, each on
-  a winch. The results are in [bench_winch.md](bench_winch.md).
+  a winch, but only with the kernel backend. The results are in [bench_winch.md](bench_winch.md).

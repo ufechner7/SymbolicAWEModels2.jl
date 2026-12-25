@@ -4,7 +4,7 @@ system:
     g_earth:     9.81              # gravitational acceleration [m/s²]
 
 solver:
-    solver: "FBDF"         # or FBDF_schur, Rodas5P, Rodas5P_schur, DNordsieckBDF, DNordsieckBDF_schur
+    solver: "FBDF"         # winch.jl uses the one in data/gui.yml instead
     abs_tol: 1.0e-5        # absolute tolerance of the solver [m, m/s]
     rel_tol: 1.0e-5        # relative tolerance of the solver [-]
 

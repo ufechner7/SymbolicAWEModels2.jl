@@ -28,8 +28,8 @@ sim_hanging_line() = include(joinpath(@__DIR__, "hanging_line.jl"))
 data/pulley. Leaves `sam` and `logger` in the session."""
 sim_pulley() = include(joinpath(@__DIR__, "pulley.jl"))
 
-"""Simulate a mass that a winch lowers and lifts, with the settings in data/winch. Leaves `sam` and `logger` in the
-session."""
+"""Simulate a mass that a winch lowers and lifts, with the selected solver and the settings in data/winch. Leaves `sam`
+and `logger` in the session."""
 sim_winch() = include(joinpath(@__DIR__, "winch.jl"))
 
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
@@ -164,7 +164,7 @@ function select_setting(key, options)
     return nothing
 end
 
-"""Select the solver of sim_saddle."""
+"""Select the solver of sim_saddle, sim_winch and sim_winch_clean."""
 select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur"])
 
 """Select if the springs of sim_saddle are pre-stretched."""
@@ -216,7 +216,7 @@ function reset_defaults()
 end
 
 function saddle_menu()
-    entries = ["select_solver:      select the solver of sim_saddle" => select_solver,
+    entries = ["select_solver:      select the solver of sim_saddle and sim_winch" => select_solver,
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
                "select_dyneema:     select if the springs are of Dyneema, much stiffer and always pre-stretched" => select_dyneema,
@@ -235,9 +235,9 @@ function saddle_menu()
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
                "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
                "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
-               "sim_winch:          simulate a mass that a winch lowers and lifts, with its own settings" => sim_winch,
+               "sim_winch:          simulate a mass that a winch lowers and lifts, with its own settings but the selected solver" => sim_winch,
                "sim_winch_clean:    delete the native code cache, then run sim_winch in a new process" => sim_winch_clean,
-               "sim_winch_saw_clean: the same as sim_winch_clean, but with SymbolicAWEModels.jl" => sim_winch_saw_clean,
+               "sim_winch_saw_clean: the same as sim_winch_clean, but with SymbolicAWEModels.jl and FBDF" => sim_winch_saw_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,

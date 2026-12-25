@@ -6,7 +6,7 @@
 #
 #     julia --project=../SymbolicAWEModels.jl examples/winch_saw.jl [kernel|monolith]
 #
-# The backend is by default the kernel. A log in the format of KiteUtils.jl is saved to output/winch_saw.arrow.
+# The solver is always FBDF, and the backend is by default the kernel. A log in the format of KiteUtils.jl is saved to output/winch_saw.arrow.
 
 start_time = time()
 using KiteUtils: Logger, SysState, init!, log!, next_step!, save_log, set_data_path, update_sys_state!
@@ -22,4 +22,5 @@ cp(joinpath(dirname(@__DIR__), "data", "winch"), data)
 set_data_path(data)
 println("backend: $backend_name")
 package, model_options, log_name = SymbolicAWEModels, (; backend), "winch_saw"
+solver = "FBDF"
 include("fly_winch.jl")

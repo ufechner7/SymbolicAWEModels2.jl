@@ -8,9 +8,11 @@
 #     package        the module of the package
 #     model_options  options of SymbolicAWEModel, such as the backend of SymbolicAWEModels.jl
 #     log_name       the name of the log in output/
+#     solver         the name of the solver, instead of the one in data/winch/settings.yaml
 
 build_start = time()
 set = Settings("system.yaml")
+set.solver = solver
 
 # the tether, with 20 kN per unit strain and a damping of 200 Ns, and the mass at its end. Lengths in m, masses in kg.
 n_segments, start_length, diameter = 5, 10.0, 0.004
@@ -30,8 +32,15 @@ end
 tethers = [Tether(; name = :tether, segments = [segment.name for segment in segments])]
 winches = [Winch(; name = :winch, tethers = [:tether], winch_point = :drum)]  # its values are those of the settings
 
-sam = SymbolicAWEModel(set, system_definition("winch", set; points, segments, tethers, winches); model_options...)
-init!(sam; prn = false)
+"""The initialised model."""
+function build_winch()
+    definition = system_definition("winch", set; points, segments, tethers, winches)
+    sam = SymbolicAWEModel(set, definition; model_options...)
+    init!(sam; prn = false)
+    return sam
+end
+
+sam = build_winch()
 build_time = time() - build_start
 
 weight = sum(run_value(sam, :points, point.name, :total_mass) for point in points if point.name != :drum) * set.g_earth
@@ -64,11 +73,18 @@ steps = 200
 logger = Logger(sam, steps + 1)
 first_time = @elapsed lens = fly_winch!(sam, logger, steps)
 
+runs, best_time = 3, first_time
+for _ in 2:runs
+    model, model_logger = build_winch(), Logger(sam, steps + 1)  # each run from the start, not timed
+    global best_time = min(best_time, @elapsed fly_winch!(model, model_logger, steps))
+end
+
 let rounded(value) = round(value; digits = 2), stats = sam.integrator.stats
     println("$package.jl $(pkgversion(package)), $(lowercase(set.solver)): $(stats.naccept) steps, $(stats.nreject) rejected")
     println("The tether got longer from ", rounded(first(lens)), " m to ", rounded(maximum(lens)), " m, and then\n",
             "shorter to ", rounded(last(lens)), " m. The brake holds ", rounded(only(winch_force(sam))), " N.")
-    println("build $(rounded(build_time)) s, first run $(rounded(first_time)) s\ntotal $(rounded(time() - start_time)) s")
+    println("build $(rounded(build_time)) s, first run $(rounded(first_time)) s, best of $runs runs ",
+            "$(rounded(1e3best_time)) ms, $(round(1e6best_time / stats.naccept; digits = 1)) µs per step\ntotal $(rounded(time() - start_time)) s")
 end
 
 """The test case in words, for the plot."""
