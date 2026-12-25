@@ -12,7 +12,7 @@ struct SpringJacobian{K <: SpringKernel}
     pattern::SparseMatrixCSC{Float64, Int}
     kinematic::Vector{Int}        # the places of d(position rate)/d(velocity) = I
     diagonal::Vector{Int}         # the places of the diagonal of the velocity block
-    # The springs in blocks of LANES, and the place of each entry of the Jacobian of each, with one
+    # The springs without the segments of pulleys and on winches in blocks of LANES, and the place of each entry of the Jacobian of each, with one
     # over the mass of its row: [lane, entry, block]. An entry of a fixed node has the factor 0 and
     # the place 1, to need no branch. So have the springs that fill up the last block. Where the
     # factor is 0, the derivative is not used: it is NaN for a spring of length zero. The factors have the
@@ -23,6 +23,9 @@ struct SpringJacobian{K <: SpringKernel}
     point_places::Array{Int, 3}   # of the drag of each free node itself: [force, input, node]
     pulley_places::Array{Int, 3}  # see `pulley_places`
     winch_places::Array{Int, 3}   # see `winch_places`
+    # the numbers of the segments on winches in blocks of LANES, and the column of the winch of each
+    reel_blocks::Vector{NTuple{LANES, Int}}
+    reel_columns::Vector{Int}
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -46,23 +49,30 @@ function SpringJacobian(kernel::SpringKernel)
     place(row, col) = pattern.colptr[col] - 1 +
                       searchsortedfirst(view(rowvals(pattern), nzrange(pattern, col)), row)
     inv_mass(row) = kernel.inv_mass[cld(row - 3nfree, 3)]  # of the node of a velocity row
-    n = length(m.springs)
-    blocks = [ntuple(l -> min(first + l - 1, n), Val(LANES)) for first in 1:LANES:n]
+    springs = filter(s -> !is_leg(kernel, s), eachindex(m.springs))
+    blocks = lane_blocks(springs)
     places, factors = ones(Int, LANES, 72, length(blocks)), zeros(LANES, 72, length(blocks))
-    for s in 1:n, (e, entry) in enumerate(view(entries, :, :, s))
-        all(>(0), entry) && !is_leg(kernel, s) || continue
-        block, lane = fldmod1(s, LANES)
+    for (n, s) in enumerate(springs), (e, entry) in enumerate(view(entries, :, :, s))
+        all(>(0), entry) || continue
+        block, lane = fldmod1(n, LANES)
         places[lane, e, block] = place(entry...)
         factors[lane, e, block] = inv_mass(entry[1])
     end
     # the inputs are the position of the node, then its velocity
     point_places = [place(3nfree + 3f - 3 + r, (j > 3 ? 3nfree - 3 : 0) + 3f - 3 + j)
                     for r in 1:3, j in 1:6, f in eachindex(kernel.inv_mass)]
+    winches = kernel.winches
+    reel_columns = winches === nothing ? Int[] :
+                   [winch_column(kernel, w) for (w, range) in enumerate(winches.ranges) for _ in range]
     return SpringJacobian(kernel, pattern, place.(positions, velocities),
                           place.(velocities, velocities), blocks, places, factors,
                           point_places, pulley_places(kernel, kernel.pulleys, place),
-                          winch_places(kernel, kernel.winches, place))
+                          winch_places(kernel, kernel.winches, place),
+                          lane_blocks(1:length(reel_columns)), reel_columns)
 end
+
+"""The `items` in blocks of `LANES`. The last item fills up the last block."""
+lane_blocks(items) = [ntuple(l -> items[min(first + l - 1, end)], Val(LANES)) for first in 1:LANES:length(items)]
 
 function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
@@ -115,15 +125,17 @@ end
 """Correct the derivatives of the forces of the springs in `values`, which have the masses of the start, to the
 masses of `nodes`."""
 function scale_to_masses!(values, jac, nodes)
+    isempty(jac.blocks) && return nothing
     start = jac.kernel.inv_mass
     # not ==: the parameters are the masses, so that one over them is rounded
     all(f -> isapprox(node_values(nodes, f).inv_mass, start[f]; rtol = 4eps()), eachindex(start)) && return nothing
+    ratios = [node_values(nodes, f).inv_mass / start[f] for f in eachindex(start)]
     first_row = size(jac.pattern, 1) ÷ 2  # the velocities follow the positions
     @inbounds for (i, row) in enumerate(rowvals(jac.pattern))
         row > first_row || continue
         f = cld(row - first_row, 3)
         f <= length(start) || continue  # a pulley or a winch
-        values[i] *= node_values(nodes, f).inv_mass / start[f]
+        values[i] *= ratios[f]
     end
     return nothing
 end
@@ -148,8 +160,12 @@ struct SpringTag end  # marks the dual numbers of `force_derivatives`
 
 """The derivatives of the six forces of `spring_forces` by its twelve `inputs`: for each force a tuple of
 twelve numbers. The same as `ForwardDiff.jacobian`, but that is not inlined, and slower."""
-@inline function force_derivatives(constants, drag, inputs::SVector{12, V}, wind) where {V}
-    seed(i) = ForwardDiff.Partials(ntuple(j -> i == j ? one(V) : zero(V), Val(12)))
-    duals = SVector(ntuple(i -> ForwardDiff.Dual{SpringTag}(inputs[i], seed(i)), Val(12)))
-    return map(force -> ForwardDiff.partials(force).values, Tuple(spring_forces(constants, drag, duals, wind)))
+@inline function force_derivatives(constants, drag, inputs::SVector{12}, wind)
+    return map(force -> ForwardDiff.partials(force).values, Tuple(spring_forces(constants, drag, seeded(inputs), wind)))
+end
+
+"""The `inputs` as dual numbers, each with a derivative of one by itself."""
+@inline function seeded(inputs::SVector{N, V}) where {N, V}
+    seed(i) = ForwardDiff.Partials(ntuple(j -> i == j ? one(V) : zero(V), Val(N)))
+    return SVector(ntuple(i -> ForwardDiff.Dual{SpringTag}(inputs[i], seed(i)), Val(N)))
 end

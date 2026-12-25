@@ -112,6 +112,39 @@ function winch_places(k, winches::TetherWinches, place)
     return places
 end
 
+"""The derivatives of the forces on the ends of segments on winches, see [`reel_forces`](@ref), by the 14 `inputs`, for
+several segments at once: for each of the six forces a tuple of 14 numbers. As [`force_derivatives`](@ref)."""
+@inline function reel_derivatives(constants, law, share, inputs, wind)
+    duals = seeded(inputs)
+    forces, _, _ = @inline leg_forces(constants, law, duals, constants[3] + share * duals[13], share * duals[14], wind)
+    return map(force -> ForwardDiff.partials(force).values, Tuple(forces))
+end
+
+"""Add the derivatives of the forces of the tethers on winches on the nodes to the stored entries `values`."""
+function add_reel_derivatives!(values, jac, winches, nodes, columns, position, velocity, wind)
+    k, places = jac.kernel, jac.winch_places
+    @inbounds for (b, reels) in enumerate(jac.reel_blocks)
+        segments = map(r -> winches.segments[r], reels)
+        constants = map(column -> Lanes(l -> @inbounds column[segments[l]]), columns)
+        share = Lanes(l -> @inbounds winches.shares[reels[l]])
+        ends = map(r -> last(@inline reel_inputs(k, winches, r, jac.reel_columns[r], position, velocity, columns)), reels)
+        inputs = SVector(ntuple(i -> Lanes(l -> @inbounds ends[l][i]), Val(14)))
+        rows = reel_derivatives(constants, k.drag, share, inputs, wind)
+        inv_mass(i) = (f = k.mesh.free[i]; f == 0 ? 0.0 : node_values(nodes, f).inv_mass)
+        # of the first and of the second end
+        factors = map(side -> SIMD.Vec(map(s -> inv_mass(k.mesh.springs[s][side]), segments)), (1, 2))
+        used = min(LANES, length(winches.segments) - LANES * (b - 1))  # the last block can repeat a segment
+        for j in 1:14, i in 1:6
+            rates = rows[i][j].values * factors[cld(i, 3)]
+            for l in 1:used
+                place = places[i, j, reels[l]]
+                place == 0 || (values[place] += rates[l])
+            end
+        end
+    end
+    return nothing
+end
+
 """Add the derivatives of the forces of the tethers on winches and of the accelerations of the winches to the stored
 entries `values`. `nodes` are those with the present masses."""
 add_winch_derivatives!(_values, _jac, ::Nothing, _nodes, _parameters, _position, _velocity, _wind, _gravity) = nothing
@@ -133,22 +166,18 @@ function add_winch_derivatives!(values, jac, winches::TetherWinches, nodes, (col
                                       SVector(pull[1], pull[2], pull[3], velocity[1, column]))
         values[places[7, 14, first(range)]] += slopes[4]
         for r in range
+            winches.sides[r] == 0 && continue
             constants, inputs = reel_inputs(k, winches, r, column, position, velocity, columns)
             rates = ForwardDiff.jacobian(x -> reel_forces(constants, k.drag, winches.shares[r], x, wind), inputs)
-            factors = map(i -> k.mesh.free[i] == 0 ? 0.0 : node_values(nodes, k.mesh.free[i]).inv_mass,
-                          k.mesh.springs[winches.segments[r]])
             for j in axes(rates, 2)
-                for i in 1:6
-                    place = places[i, j, r]
-                    place == 0 || (values[place] += rates[i, j] * factors[cld(i, 3)])
-                end
                 place = places[7, j, r]
-                (place == 0 || winches.sides[r] == 0) && continue
+                place == 0 && continue
                 slope = slopes[1] * rates[7, j] + slopes[2] * rates[8, j] + slopes[3] * rates[9, j]
                 values[place] += winches.sides[r] * slope
             end
         end
     end
+    add_reel_derivatives!(values, jac, winches, nodes, columns, position, velocity, wind)
     any(>(0), drums.masses) || return nothing
     # by the reeled-out length, which changes the masses of the nodes
     rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums)

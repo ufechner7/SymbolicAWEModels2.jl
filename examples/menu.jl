@@ -46,6 +46,9 @@ bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
 """Compare the speed of this package and of SymbolicAWEModels.jl for pulleys, in new processes."""
 bench_pulley() = include(joinpath(@__DIR__, "bench_pulley.jl"))
 
+"""The same as [`bench_pulley`](@ref) for winches."""
+bench_winch() = include(joinpath(@__DIR__, "bench_winch.jl"))
+
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
     body { font-family: system-ui, sans-serif; margin: 2rem; }
@@ -81,13 +84,13 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bench_saddle, bench_all, bench_pulley or bin/bench in the web browser, or here if
+"""Show the newest table of bench_saddle, bench_all, bench_pulley, bench_winch or bin/bench in the web browser, or here if
 there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
-        println("No results in output/bench yet: run bench_saddle, bench_all or bench_pulley first.")
+        println("No results in output/bench yet: run one of the benchmarks first.")
         return nothing
     end
     newest = first(splitext(maximum(files)))  # the names are timestamps
@@ -229,6 +232,7 @@ function saddle_menu()
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
+               "bench_winch:        compare SymbolicAWEModels.jl and this package for winches" => bench_winch,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
                "plot_hanging_line:  plot and replay the last simulation of sim_hanging_line" => plot_hanging_line,

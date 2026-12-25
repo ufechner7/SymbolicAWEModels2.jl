@@ -96,7 +96,8 @@ its spring force on the first end [N]. The damper acts on the extension, so it a
     tension = spring_tension(live, len, dot3(map3(-, vel_b, vel_a), unit) - rest_rate)
     pull = scaled(unit, tension)
     half_drag = scaled(drag_force(law, live, pos_a, pos_b, vel_a, vel_b, wind, len, unit), 0.5)
-    return vcat(map3(+, half_drag, pull), map3(-, half_drag, pull)), tension, pull
+    force_a, force_b = map3(+, half_drag, pull), map3(-, half_drag, pull)
+    return SVector(force_a[1], force_a[2], force_a[3], force_b[1], force_b[2], force_b[3]), tension, pull
 end
 
 """The air drag [N] of a segment of length `len` and direction `unit`, in the `wind` of [`reference_wind`](@ref) with the profile at its middle."""
