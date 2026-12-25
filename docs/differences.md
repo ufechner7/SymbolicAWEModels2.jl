@@ -62,12 +62,24 @@ motion, the forces and the angles of a wing, with the same values as in the orig
 example not `turn_acc`, `elevation_acc` and `azimuth_acc`. `SysState` has the same positions as in the original: after the
 points four corners for each plate, then the origin of each wing.
 
+The model of a wing with `ContinuousAero` has the same sections and panels as in the original, in `vsm_wing`, `vsm_aero` and
+`vsm_solver` of `sam.aero[w]`. It does not change the `vsm_set` that it is made from, while the original writes the path of
+the geometry file into it. The initial pose of the wing follows from its reference points, in the original from its body;
+both are the same after `load_authoring`.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
-- a definition with tubes, canopy faces, bodies without a wing, or with a block of an unknown name
-- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone` and `AeroPlate`
+- a definition with tubes, bodies without a wing, or with a block of an unknown name
+- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone`, `AeroPlate` and `ContinuousAero`
+- the simulation of a wing with `ContinuousAero`: so far a `SymbolicAWEModel` has only the geometry of such a wing, and
+  `init!` is an error
+- with `ContinuousAero`: the unsteady corrections (`UnsteadyAero`), a wing from an `.obj` file, stations with other than two
+  points, less than two stations, VSM settings with several wings, and the settings `flow_curvature`, `correct_aoa`,
+  `is_with_viscous_drag_correction` and `is_with_attached_trailed_force`. The original ignores the last three, and all but
+  the first of several wings
+- an `aero_scale_chord` for a wing with `AeroPlate`, which the original ignores
 - wings without a body, or without reference points that give two different directions
 - a body of a wing that is `fixed`, or has a mass, a force or a damping: it follows the points of its wing. The original
   ignores these values

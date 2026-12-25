@@ -18,7 +18,7 @@ module SymbolicAWEModels2
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays
 using AWESolvers: AWESolvers, SchurLU, implicit_problem, keep_stored_zeros!, set_start_rates!
-using YAML: YAML  # for examples/saddle_model.jl
+using YAML: YAML  # also for examples/saddle_model.jl
 using SIMD: SIMD
 using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
 using KiteGeometry: load_authoring
@@ -33,6 +33,7 @@ using SciMLBase: derivative_discontinuity!
 using SymbolicIndexingInterface: variable_index
 using Symbolics: @register_array_symbolic
 using Symbolics.SymbolicUtils: Unknown
+using VortexStepMethod: VortexStepMethod  # not its names: its Wing is not that of KiteGeometry
 
 export SchurKLU, SchurLU
 # the API of SymbolicAWEModels.jl
@@ -43,7 +44,7 @@ export system_definition, Point, Pulley, PulleyModel, pulley_type
 export Winch, WinchModel, TorqueWinch, Tether, TetherModel, set_unstretched_length!, unstretched_length, tether_length
 export winch_force, calc_steady_torque
 export Wing, WingModel, WingType, RIGID_DYNAMICS, PARTICLE_DYNAMICS, SpanwiseStation, StationModel, station_type
-export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate, create_plate_interpolations
+export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate, ContinuousAero, create_plate_interpolations
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
@@ -59,6 +60,7 @@ include("problem.jl")
 include("log.jl")
 include("point_model.jl")
 include("wing.jl")
+include("vsm.jl")
 include("wing_loads.jl")
 include("awe_model.jl")
 include("run_values.jl")

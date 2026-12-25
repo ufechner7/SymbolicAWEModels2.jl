@@ -37,6 +37,7 @@ end
 
 """The [`WingLoads`](@ref) of `sam` with its present parameters."""
 function wing_loads(sam)
+    check_forces(sam)
     (; points, spanwise_stations, wings) = sam.definition
     vectors() = zeros(SVector{3, Float64}, length(points))
     plates, numbers = sam.integrator === nothing ? (plate_wings(sam), plate_stations(sam)) : (sam.plates, sam.plate_stations)
