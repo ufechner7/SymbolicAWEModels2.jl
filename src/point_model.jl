@@ -68,12 +68,25 @@ end
 
 KiteGeometry.model_columns(::Type{PulleyModel}) = fieldnames(PulleyModel)
 
+"""
+    TetherModel(; body_frame_damping)
+
+The columns of a tether that KiteGeometry does not know, as in SymbolicAWEModels.jl: the body frame damping per unit mass
+of its inner points [1/s]. It has no effect, because it needs a wing.
+"""
+@kwdef mutable struct TetherModel <: KiteGeometry.AbstractModel
+    body_frame_damping::Union{Nothing, Float64, Vector{Float64}} = nothing
+end
+
+KiteGeometry.model_columns(::Type{TetherModel}) = fieldnames(TetherModel)
+
 """Register the models of this package, so that `load_authoring` reads their columns. Called by `__init__`."""
 function register_definition_models()
     KiteGeometry.register_model!(:points, "sam_point", PointModel,
                                  ("1/s", "1/s", "m^2", "-", "-", "-", "m", "kg", "-"); default = true)
     KiteGeometry.register_model!(:segments, "spring", SegmentSpring, ("N*s", "s", "-", "-"); default = true)
     KiteGeometry.register_model!(:pulleys, "sam_pulley", PulleyModel, ("-", "-", "N*s/m", "-", "m/s"); default = true)
+    KiteGeometry.register_model!(:tethers, "sam_tether", TetherModel, ("1/s",); default = true)
     return nothing
 end
 

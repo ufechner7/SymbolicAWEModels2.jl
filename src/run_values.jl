@@ -74,6 +74,34 @@ function segment_pulley(sam, k)
     return 0, 0
 end
 
+"""The numbers of the segments of tether `i`."""
+tether_segments(sam, i) = Int.(sam.definition.tethers[i].segments)
+
+"""The tether of segment `k`, 0 if there is none."""
+segment_tether(sam, k) = something(findfirst(tether -> k in tether.segments, sam.definition.tethers), 0)
+
+"""The unstretched length of tether `i` [m], as set, or the sum of the rest lengths of its segments in the definition."""
+unstretched_length(sam, i) = get(sam.tether_lengths, i) do
+    sum(k -> something(sam.definition.segments[k].rest_length, 0.0), tether_segments(sam, i))
+end
+
+"""
+    unstretched_length(sam::SymbolicAWEModel)
+
+The unstretched length of each tether [m].
+"""
+unstretched_length(sam::SymbolicAWEModel) = [unstretched_length(sam, i) for i in eachindex(sam.definition.tethers)]
+
+"""The present length of the segments of tether `i` end to end [m]."""
+stretched_length(sam, i) = sum(k -> norm(first(segment_state(sam, k))), tether_segments(sam, i))
+
+"""
+    tether_length(sam::SymbolicAWEModel)
+
+The present stretched length of each tether [m].
+"""
+tether_length(sam::SymbolicAWEModel) = [stretched_length(sam, i) for i in eachindex(sam.definition.tethers)]
+
 """The present rest length of segment `k` [m], and the rate at which it grows [m/s]: that of a pulley changes."""
 function live_rest_length(sam, k)
     p, side = segment_pulley(sam, k)
@@ -113,6 +141,7 @@ function collect_loads(sam)
                        SegmentLaw(rho0, height_gnd, profile, Float64[], Float64[], Float64[]),
                        [pulley_segments(sam, p) for p in pulleys],
                        [map(k -> rope_mass(sam, k), pulley_segments(sam, p)) for p in pulleys],
+                       unstretched_length(sam),
                        0.0, sam.set.g_earth, wind, vectors(), vectors(), [rope_state(sam, p) for p in pulleys],
                        copy(constants), copy(masses), zeros(length(segments)),
                        vectors(), vectors(), zeros(length(segments)))
@@ -232,10 +261,15 @@ point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) 
 end
 
 """The `quantity` of segment `k`, one of [`SEGMENT_PARAMETERS`](@ref), as set since `init!`, or as in the
-definition."""
+definition. The segments of a tether share its length equally, also if their rest lengths differ in the definition, as in
+SymbolicAWEModels.jl."""
 segment_parameter(sam, k, quantity) = get(sam.parameters, (:segments, k, quantity)) do
     segment = sam.definition.segments[k]
-    quantity === :rest_length && return something(segment.rest_length, 0.0)
+    if quantity === :rest_length
+        i = segment_tether(sam, k)
+        i > 0 && return unstretched_length(sam, i) / length(sam.definition.tethers[i].segments)
+        return something(segment.rest_length, 0.0)
+    end
     quantity === :compression_frac && return something(segment.compression_frac, 0.1)
     quantity === :compression_damping_frac && return something(segment.compression_damping_frac, 1.0)
     quantity === :unit_damping && return segment_unit_damping(sam, segment)
@@ -349,13 +383,14 @@ const QUANTITIES = (
         sum_len = rope_length,
         NamedTuple(q => ((sam, p) -> pulley_parameter(sam, p, q)) for q in PULLEY_PARAMETERS)...,
     ),
+    tethers = (; len = unstretched_length, stretched_len = stretched_length),
 )
 
 """The index of the item `id`, a name or an index, of the `collection`, after a check that it exists and has the
 `quantity`. `caller` is for the error message."""
 function item_index(sam, collection, id, quantity, caller)
-    haskey(QUANTITIES, collection) || error("$caller: $collection are not supported yet, only points, segments " *
-                                             "and pulleys")
+    haskey(QUANTITIES, collection) || error("$caller: $collection are not supported yet, only " *
+                                             "$(join(keys(QUANTITIES), ", ", " and "))")
     haskey(QUANTITIES[collection], quantity) || error("$collection have no quantity $quantity in a run")
     items = getproperty(sam.definition, collection)
     i = id isa Integer ? Int(id) : KiteGeometry.row_index(items, id)
@@ -369,9 +404,11 @@ end
 The value of `quantity` of the item `id`, a name or an index, of `collection`, as in SymbolicAWEModels.jl.
 So far, `collection` must be `:points`, with a `quantity` out of
 $(join(string.(':', keys(QUANTITIES.points)), ", ")), `:segments`, with one out of
-$(join(string.(':', keys(QUANTITIES.segments)), ", ")), or `:pulleys`, with one out of
-$(join(string.(':', keys(QUANTITIES.pulleys)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
+$(join(string.(':', keys(QUANTITIES.segments)), ", ")), `:pulleys`, with one out of
+$(join(string.(':', keys(QUANTITIES.pulleys)), ", ")), or `:tethers`, with one out of
+$(join(string.(':', keys(QUANTITIES.tethers)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
 the length of rope in its first segment [m], and `vel` its rate [m/s].
+The `len` of a tether is its unstretched length [m].
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)
@@ -393,14 +430,17 @@ point must be free, and the `quantity` can be:
 For `:segments`, it can be `:unit_stiffness` [N], `:unit_damping` [Ns], `:rest_length` [m], `:diameter` [m],
 `:density` [kg/m³], `:compression_frac` or `:compression_damping_frac`. The rest length, the diameter and the
 density also change the mass of its points. A change of the diameter does not change the stiffness. The rest length of a
-segment of a pulley follows from the pulley.
+segment of a pulley or a tether follows from that.
 
 For `:pulleys`, it can be `:len` [m] or `:vel` [m/s], only during a run and only until the next `init!`, and
 `:efficiency`, `:damping` [Ns/m], `:brake` or `:friction_epsilon` [m/s]. To brake a pulley stops its rope at once, but its
 `:vel` stays: with it, the rope moves on when the brake is released.
 
-All but the position and the velocity of a point act from the next step on, until the next `init!`, which takes them from
-`sam.definition`. Before `init!`, change the definition instead. Any other quantity is an error, because it follows
+For `:tethers`, it can be `:len` [m], the unstretched length, which its segments share equally. Their stiffness, damping
+and mass follow. It can be set also before `init!`, and later calls of `init!` keep it.
+
+All but the length of a tether and the position and the velocity of a point act from the next step on, until the next
+`init!`, which takes them from `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an error, because it follows
 from the others.
 """
 function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol, value)
@@ -413,6 +453,10 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
         set_rope_state!(sam, i, quantity, value)
     elseif collection === :segments && quantity === :rest_length && first(segment_pulley(sam, i)) > 0
         error("segments $i: its rest_length follows from its pulley; set the len of that instead")
+    elseif collection === :segments && quantity === :rest_length && segment_tether(sam, i) > 0
+        error("segments $i: its rest_length follows from its tether; set the len of that instead")
+    elseif collection === :tethers && quantity === :len
+        set_tether_length!(sam, i, value)
     elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
     elseif quantity === :body_frame_damping
@@ -436,7 +480,41 @@ function set_point_state!(sam, i, velocity, value)
 end
 
 """The quantities of each collection that [`set_parameter!`](@ref) can set."""
-const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS)
+const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS,
+                      tethers = ())
+
+"""
+    set_unstretched_length!(sam::SymbolicAWEModel, tether, len)
+
+Set the unstretched length of `tether`, a name or an index, to `len` [m]. Its segments share it equally as their rest
+length. No point moves. The same as [`set_run_value!`](@ref) of its `:len`.
+"""
+function set_unstretched_length!(sam::SymbolicAWEModel, tether, len)
+    set_run_value!(sam, :tethers, tether, :len, len)
+    return nothing
+end
+
+"""Set the unstretched length of tether `i` [m], now and for the next `init!`."""
+function set_tether_length!(sam, i, value)
+    isfinite(value) && value > 0 ||
+        error("tether $(sam.definition.tethers[i].name): its length must be positive and finite, not $value")
+    sam.tether_lengths[i] = value
+    integrator = sam.integrator
+    integrator === nothing && return nothing
+    sam.loads = nothing
+    nodes, _, _ = run_parameters(sam)
+    masses = total_masses(sam)
+    for k in tether_segments(sam, i)
+        write_segment!(sam, k)
+        for point in segment_points(sam, k)
+            free = sam.free[point]
+            free > 0 && (nodes[1, free] = masses[point])
+        end
+    end
+    # as in `next_step!`: the multistep methods must not restart
+    derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
+    return nothing
+end
 
 """Set the length of rope in the first segment of pulley `p`, or its rate, now."""
 function set_rope_state!(sam, p, quantity, value)

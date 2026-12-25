@@ -7,8 +7,8 @@
 There is always one oriented frame."""
 sysstate_counts(sam) =
     length(sam.definition.points),
-    (wings = 0, orients = 1, deflections = 0, pulleys = length(sam.definition.pulleys), winches = 0, tethers = 0,
-     segments = length(sam.definition.segments), panels = 0)
+    (wings = 0, orients = 1, deflections = 0, pulleys = length(sam.definition.pulleys), winches = 0,
+     tethers = length(sam.definition.tethers), segments = length(sam.definition.segments), panels = 0)
 
 """
     SysState(sam::SymbolicAWEModel, zoom = 1.0; precision = KiteUtils.MyFloat)
@@ -38,8 +38,8 @@ end
 
 Write the present state of `sam` into `state`: the time, the wind of the settings, and of each point, also of the
 fixed ones, the position, multiplied by `zoom`, the velocity, the air drag, the net force without the damping,
-and the wind, the tension of each segment, and the length of rope in the first segment of each pulley with its rate. The
-air drag of a point has half of that of each of its segments.
+and the wind, the tension of each segment, the length of rope in the first segment of each pulley with its rate, and the
+unstretched length of each tether. The air drag of a point has half of that of each of its segments.
 During a run, it allocates nothing, but for the first call and the first one after a change of a parameter.
 """
 function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
@@ -55,6 +55,9 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     for (p, (len, rate)) in enumerate(loads.ropes)
         state.pulley_len[p], state.pulley_vel[p] = len, shown_speed(sam, p, rate)
     end
+    length(state.l_tether) == length(loads.tether_lengths) ||
+        error("the SysState has $(length(state.l_tether)) tethers, but the model $(length(loads.tether_lengths))")
+    copyto!(state.l_tether, loads.tether_lengths)
     copyto!(state.v_wind_gnd, sam.set.wind_vec)  # not .=, which allocates here
     state.time = loads.time
     for i in eachindex(positions)

@@ -150,14 +150,17 @@ end
     next_step!(sam; dt = 0.05)
     @test denser ≈ 2run_value(sam, :points, :b, :vel_w)[1] rtol = 0.1  # the solver uses it too
 
-    (; points, extras, tethers) = sam.definition
+    (; points, extras, tethers, winches) = sam.definition
     extras["my_table"] = [Dict("name" => "x")]
     @test_throws "unknown blocks: my_table" init!(sam; prn = false)
     @test_throws "unknown blocks: my_table" SymbolicAWEModel(sam.set, sam.definition)
     empty!(extras)
     push!(tethers, KiteGeometry.Tether(; name = :line, segments = Int[]))
-    @test_throws "tethers are not supported" init!(sam; prn = false)
+    @test_throws "at least one segment" init!(sam; prn = false)
     empty!(tethers)
+    push!(winches, KiteGeometry.Winch(; name = :winch, tethers = Int[], winch_point = 2))
+    @test_throws "winches are not supported" init!(sam; prn = false)
+    empty!(winches)
     start = points[3]
     points[3] = KiteGeometry.Point(; start.name, start.pos_ENU, start.extra_mass,
                                    model = PointModel(; area = -0.5, drag_coeff = 1.0))

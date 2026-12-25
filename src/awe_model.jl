@@ -3,7 +3,8 @@
 
 # The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
 # `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
-# and fixed points, the segments between them, and pulleys. What is not supported is an error, and never ignored silently.
+# and fixed points, the segments between them, pulleys and tethers without a winch. What is not supported is an error,
+# and never ignored silently.
 
 """The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
 [`calc_rho`](@ref)."""
@@ -40,6 +41,7 @@ mutable struct PointLoads
     const law::SegmentLaw                          # without the values of the segments, which are in `constants`
     const pulleys::Vector{NTuple{2, Int}}          # the two segments of each
     const rope_masses::Vector{NTuple{2, Float64}}  # half of the mass of a meter of each of them [kg/m]
+    const tether_lengths::Vector{Float64}          # unstretched [m]
     # the state
     time::Float64                                  # [s]
     gravity::Float64                               # [m/s²]
@@ -65,8 +67,8 @@ model that is only read. The rates of the `transforms`, which `load_authoring` r
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-So far only points, segments and pulleys are supported: a `definition` with tethers, winches, wings or bodies is an
-error.
+So far only points, segments, pulleys and tethers without a winch are supported: a `definition` with winches, wings or
+bodies is an error.
 """
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
@@ -75,6 +77,8 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
+    # of the tethers whose length was set, by their index [m]; the others have that of the definition
+    const tether_lengths::Dict{Int, Float64}
     # what `set_run_value!` changed since `init!`, by collection, index and quantity
     const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
     # of each pulley [m/s]: with which the rope moves on when the brake is released; NaN: not braked
@@ -89,18 +93,19 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
 end
 
 """
-    system_definition(name, set; points, segments, pulleys, ignore_l0 = false, rows...)
+    system_definition(name, set; points, segments, pulleys, tethers, ignore_l0 = false, rows...)
 
 The `SystemDefinition` of rows made in code, as in SymbolicAWEModels.jl. A segment without a rest length gets the distance
 of its points, with `ignore_l0` all of them. The two segments of a pulley share the sum of their rest lengths in
-proportion to these distances. `rows` are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for
-the compatibility, and not used.
+proportion to these distances. The `init_stretched_length` of a tether moves its free end, and what hangs from it. `rows`
+are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for the compatibility, and not used.
 """
 function system_definition(name::AbstractString, _set; points = KiteGeometry.Point[],
-                           segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[], ignore_l0 = false,
-                           rows...)
+                           segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[],
+                           tethers = KiteGeometry.Tether[], ignore_l0 = false, rows...)
     metadata = KiteGeometry.Metadata(; name, n_points = length(points))
-    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, rows...); ignore_l0)
+    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, tethers, rows...);
+                               ignore_l0)
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -110,19 +115,36 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), fill(NaN, length(definition.pulleys)),
-                            free_indices(definition), nothing, false, nothing, nothing, NaN, nothing)
+                            Dict{Int, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
+                            fill(NaN, length(definition.pulleys)), free_indices(definition), nothing, false,
+                            nothing, nothing, NaN, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
 function check_supported(definition)
-    blocks = (:spanwise_stations, :tethers, :winches, :wings, :canopy_faces, :bodies,
-              :tubes)
+    blocks = (:spanwise_stations, :winches, :wings, :canopy_faces, :bodies, :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
     isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
-                             "only points, segments and pulleys")
+                             "only points, segments, pulleys and tethers")
     isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
-                                        "$(join(keys(definition.extras), ", ")). Only points, segments and pulleys are supported")
+                                        "$(join(keys(definition.extras), ", ")). Only points, segments, pulleys and " *
+                                        "tethers are supported")
+    check_tethers(definition)
+    return nothing
+end
+
+"""An error if a tether of `definition` has no segments, or one that also belongs to another tether or to a pulley: the
+rest length of a segment can follow only from one of them."""
+function check_tethers(definition)
+    (; tethers, pulleys, segments) = definition
+    used = Set{Int}(Int(k) for pulley in pulleys for k in pulley.segments)
+    for tether in tethers
+        isempty(tether.segments) && error("tether $(tether.name): it needs at least one segment")
+        for k in tether.segments
+            k in used && error("segment $(segments[k].name): it can only be once in a tether or a pulley")
+            push!(used, k)
+        end
+    end
     return nothing
 end
 
@@ -241,8 +263,8 @@ const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
-positions and velocities, as the start of these points, and drops the others. The solver is `sam.set.solver`,
-in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
+positions and velocities, as the start of these points, and the lengths of the tethers, and drops the
+others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
 """
 function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
