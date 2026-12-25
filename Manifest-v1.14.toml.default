@@ -4,7 +4,7 @@ environment_id = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
 environment_name = "SymbolicAWEModels2"
 julia_version = "1.14.0-rc1"
 manifest_format = "2.2"
-project_hash = "38df177f27500ad6cd9f274b9473e2bf0f6c42c2"
+project_hash = "3aa904fdd1941ec7cbaadf31e1d59f07a5feee9e"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
