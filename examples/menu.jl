@@ -117,7 +117,7 @@ function plot_hanging_line()
     return open_plot("plot_hanging_line.jl")
 end
 
-"""Plot the last simulation of sim_pulley, also in a new Julia process."""
+"""Replay the last simulation of sim_pulley, also in a new Julia process."""
 function plot_pulley()
     isfile(joinpath(dirname(@__DIR__), "output", "pulley.arrow")) || sim_pulley()
     return open_plot("plot_pulley.jl")
@@ -228,7 +228,7 @@ function saddle_menu()
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
                "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line,
-               "plot_pulley:        plot the last simulation of sim_pulley" => plot_pulley]
+               "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

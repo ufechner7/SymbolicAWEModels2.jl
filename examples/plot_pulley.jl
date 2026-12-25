@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Plot the last simulation of pulley.jl: the path of the pulley and of the mass, seen from the side, with the ropes at
-# some times, and over the time the position of the pulley, the length of rope on its two sides and the tensions. Reads
-# output/pulley.arrow, or runs pulley.jl if there is no such file.
+# Replay the last simulation of pulley.jl, seen from the side, with the path of the pulley and of the mass. Beside it
+# are the position of the pulley, the length of rope on its two sides and the tensions over the time. The button starts
+# and pauses the replay, which runs in real time, and the slider selects a time. Reads output/pulley.arrow, or runs
+# pulley.jl if there is no such file.
 # The menu runs this script in a new Julia process, for the same reason as plot_saddle.jl.
 #
 #     bin/run_julia examples/plot_pulley.jl
@@ -30,19 +31,16 @@ function plot_run(log)
 
     ax = Axis(fig[1:3, 1]; aspect = DataAspect(), xlabel = "x [m]", ylabel = "z [m]",
               title = "A pulley on a rope between two anchors")
-    rows = round.(Int, range(1, length(states); length = 4))
-    for (row, color) in zip(rows, [:gray60, :dodgerblue, :darkorange, :seagreen])
-        lines!(ax, [point(row, i) for i in (ANCHOR_1, PULLEY, ANCHOR_2)]; color, linewidth = 2,
-               label = "t = $(round(states.time[row]; digits = 2)) s")
-        lines!(ax, [point(row, i) for i in (PULLEY, MASS)]; color, linewidth = 2)
-        scatter!(ax, point(row, PULLEY); color, markersize = 12)
-        scatter!(ax, point(row, MASS); color, markersize = 18, marker = :rect)
-    end
     for i in (PULLEY, MASS)
         lines!(ax, [point(row, i) for row in eachindex(states.X)]; color = (:black, 0.35), linewidth = 1)
     end
     scatter!(ax, [point(1, ANCHOR_1), point(1, ANCHOR_2)]; color = :firebrick, markersize = 12, label = "anchors")
-    Legend(fig[4, 1], ax; orientation = :horizontal, nbanks = 2)
+    row = add_replay_controls!(fig, fig[4, 1], states.time)
+    ropes = @lift [point($row, i) for i in (ANCHOR_1, PULLEY, ANCHOR_2, PULLEY, MASS)]
+    lines!(ax, ropes; color = :dodgerblue, linewidth = 2)
+    scatter!(ax, @lift(point($row, PULLEY)); color = :dodgerblue, markersize = 12, label = "pulley")
+    scatter!(ax, @lift(point($row, MASS)); color = :seagreen, markersize = 18, marker = :rect, label = "mass")
+    Legend(fig[5, 1], ax; orientation = :horizontal)
 
     x_axis = Axis(fig[1, 2]; ylabel = "x of the pulley [m]")
     lines!(x_axis, states.time, [x[PULLEY] for x in states.X]; color = :black)
@@ -60,7 +58,41 @@ function plot_run(log)
     end
     Legend(fig[3, 3], force_axis)
     linkxaxes!(x_axis, rope_axis, force_axis)
+    for axis in (x_axis, rope_axis, force_axis)
+        vlines!(axis, @lift(states.time[$row]); color = (:black, 0.5), linestyle = :dash)
+    end
     return fig
+end
+
+"""Add a button to play and pause, and a slider for the time, at `position` of the figure. Returns the observable row
+of the log to show, whose times are `times` [s]."""
+function add_replay_controls!(fig, position, times)
+    grid = GridLayout(position)
+    playing = Observable(false)
+    button = Button(grid[1, 1]; label = @lift($playing ? "Pause" : "Play"), width = 80)
+    slider = Slider(grid[1, 2]; range = eachindex(times), startvalue = 1)
+    row = slider.value
+    Label(grid[1, 3], @lift("t = $(rpad(round(times[$row]; digits = 2), 4, '0')) s"); width = 80)
+
+    clock = Ref(float(first(times)))  # the time of the replay, between two rows of the log
+    row_at(time) = max(searchsortedlast(times, time), firstindex(times))
+    on(row) do selected  # moved by the user: go on from there
+        selected == row_at(clock[]) || (clock[] = times[selected])
+    end
+    on(button.clicks) do _
+        if !playing[] && row[] == lastindex(times)  # at the end: play it again
+            clock[] = first(times)
+            set_close_to!(slider, firstindex(times))
+        end
+        playing[] = !playing[]
+    end
+    on(events(fig).tick) do tick  # for each frame of the window
+        playing[] || return
+        clock[] += tick.delta_time
+        set_close_to!(slider, row_at(clock[]))
+        row[] == lastindex(times) && (playing[] = false)
+    end
+    return row
 end
 
 """The length of the rope over the pulley, from the positions `point(row, i)` at the start."""
