@@ -200,9 +200,6 @@ error: its solver Rodas5P is more accurate than FBDF at the same tolerance."""
 select_casadi_tolerance() =
     select_setting("casadi_tolerance", ["same", "0.01", "0.005", "0.0016", "0.001", "0.0001", "8e-5", "1e-5", "1e-6"])
 
-"""Select the backend of SymbolicAWEModels.jl for sim_saw."""
-select_saw_backend() = select_setting("saw_backend", ["monolith", "kernel"])
-
 """Select how often sim_saddle runs the simulation. With more than one run it reports the best time."""
 select_runs() = select_setting("runs", ["1", "3", "5", "10", "20", "50"])
 
@@ -228,7 +225,6 @@ function saddle_menu()
                "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
                "select_saw_tolerance: select another tolerance for sim_saw" => select_saw_tolerance,
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,
-               "select_saw_backend: select the backend of sim_saw" => select_saw_backend,
                "select_runs:        select the number of runs of sim_saddle" => select_runs,
                "reset_defaults:     set all settings to those of data/gui.yml.default" => reset_defaults,
                "sim_saddle:         run a single simulation" => sim_saddle,
@@ -240,6 +236,8 @@ function saddle_menu()
                "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
                "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
                "sim_winch:          simulate a mass that a winch lowers and lifts, with its own settings" => sim_winch,
+               "sim_winch_clean:    delete the native code cache, then run sim_winch in a new process" => sim_winch_clean,
+               "sim_winch_saw_clean: the same as sim_winch_clean, but with SymbolicAWEModels.jl" => sim_winch_saw_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,

@@ -6,7 +6,6 @@ gui:
     prestretch: false     # true: pre-stretched springs, false: the rest_length of the mesh file
     runs: 3             # number of runs, the best time is reported
     tolerance: 1e-5      # absolute and relative tolerance of the solver
-    saw_backend: kernel # backend of sim_saw: monolith or kernel
     casadi_tolerance: 8e-5 # tolerance of sim_casadi, or same: that of the setting tolerance
     saw_tolerance: 0.0001    # tolerance of sim_saw, or same: that of the setting tolerance
     dyneema: true       # true: springs of Dyneema, false: the soft springs of the mesh file
