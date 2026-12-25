@@ -92,7 +92,7 @@ also outside of the table and with `alpha_window`. Only the type `POLAR_VECTORS`
 
 ### VortexStepMethod.jl becomes a dependency
 
-It adds 1.2 s to the time to load the packages. An extension would avoid this for systems without such a wing, but then a
+It adds 0.3 s to the time to load the package (1.2 s in the environment of the original). An extension would avoid this for systems without such a wing, but then a
 script would need `using VortexStepMethod`, which the original does not. Decision: a normal dependency. Its `Wing`
 has the same name as that of KiteGeometry.jl, so import the module only, not its names.
 
@@ -117,7 +117,11 @@ has the same name as that of KiteGeometry.jl, so import the module only, not its
   the unsteady corrections (`wagner`, `apparent_mass`). `aero_scale_chord` is read but ignored today: with other
   models than `ContinuousAero` it becomes an error too.
 
-State: done for `2plate_kite` with VortexStepMethod.jl 6.1.0. Open: the load time, and the comparison for the V3.
+State: done, with VortexStepMethod.jl 6.1.0. `2plate_kite` agrees with the original within 1e-12, see
+`test/test_vsm_wing.jl`. The V3 of V3Kite.jl PR #87 (commit `801efcf`, `system_psm.yaml`, 72 panels, 10 struts, without
+`body_frame_damping`) agrees within 2e-14 in its sections, weights, offsets and panels, and `cl`, `cd` and `cm` of all
+panels are the same. The V3 is not in the tests. The time to load the package grew from 2.89 s to 3.23 s (Julia
+1.14.0-rc1).
 
 Done when both test kites give the same sections, weights and offsets as the original, within 1e-12.
 
