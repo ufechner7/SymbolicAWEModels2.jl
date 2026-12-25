@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can only have flat plates, see `Plan_plate_wing.md`. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
+SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can only have flat plates. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
 
 ## Commands
 
@@ -54,8 +54,8 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 
 - `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, tolerance, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
 - `examples/hanging_line.jl` shows the API of SymbolicAWEModels.jl with points and segments, from `data/hanging_line`. It does not use `data/gui.yml`. `plot_hanging_line.jl` plots its log; the length of its phases must stay equal, or change both.
-- `examples/pulley.jl` is the example of SymbolicAWEModels.jl, with its settings in `data/pulley`. Keep the system the same as there. `plot_pulley.jl` relies on the order of its points and segments, and `plot_winch.jl` on that of the points in `winch.jl`.
-- All examples use the API of SymbolicAWEModels.jl. `examples/saddle_form.jl` and `saddle_errors.jl` build the saddle form from points and segments with `saddle_model.jl`, and simulate it with `step_saddle.jl`. `saddle_form_saw.jl` includes `step_saddle.jl` too, and runs in the project of SymbolicAWEModels.jl: that file must work with both packages. So must `fly_winch.jl`, the simulation of `winch.jl` and `winch_saw.jl`. `bin/bench` and the tests of the saddle form use these files too.
+- `examples/pulley.jl` is the example of SymbolicAWEModels.jl, with its settings in `data/pulley`. Keep the system the same as there. `plot_pulley.jl` relies on the order of its points and segments, `plot_winch.jl` on that of the points in `winch.jl`, and `plot_kite.jl` on that of the points in `kite_model.jl`: the ground, the five points of the kite, then the tether.
+- All examples use the API of SymbolicAWEModels.jl. `examples/saddle_form.jl` and `saddle_errors.jl` build the saddle form from points and segments with `saddle_model.jl`, and simulate it with `step_saddle.jl`. `saddle_form_saw.jl` includes `step_saddle.jl` too, and runs in the project of SymbolicAWEModels.jl: that file must work with both packages. So must `fly_winch.jl`, the simulation of `winch.jl` and `winch_saw.jl`, and `fly_kite.jl`, that of `kite.jl` and `kite_saw.jl`. `bin/bench` and the tests of the saddle form use these files too.
 - With the argument `bench`, `saddle_form.jl` stops at each sample. `bin/bench` does not, so it takes fewer steps.
 - `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
 - Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).

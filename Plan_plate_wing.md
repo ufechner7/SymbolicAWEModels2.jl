@@ -116,7 +116,7 @@ Done when these tests pass, with only the changes listed at the start of each fi
 
 Done when systems without a wing are not slower than before, and the table is in `docs/bench_kite.md`.
 
-### Step 5: Example and documentation
+### Step 5: Example and documentation (done)
 
 - `examples/kite.jl`: KPS4 on its tether, with the winch braked at first, then steered to the left and to the right with the
   twist of its tips. A 3D plot of the kite, and curves of the height, the azimuth and the tether force, with the play button

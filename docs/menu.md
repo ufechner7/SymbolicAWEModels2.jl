@@ -9,7 +9,7 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 
 | Entry | Setting | Meaning |
 |---|---|---|
-| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch` and `sim_winch_clean` |
+| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch` and `sim_kite`, also of those with `_clean` |
 | `select_grid` | `grid` | the grid size of the net |
 | `select_prestretch` | `prestretch` | pre-stretched springs or not; replaces the value in the mesh file |
 | `select_dyneema` | `dyneema` | springs of Dyneema, see below |
@@ -37,15 +37,17 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_pulley` | a pulley on a rope, with its own settings | `pulley.arrow` |
 | `sim_winch` | a mass that a winch lowers and lifts, with the selected solver and otherwise its own settings | `winch.arrow` |
 | `sim_winch_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `winch_saw.arrow` |
+| `sim_kite` | the four-point kite KPS4, steered to both sides, with the selected solver and otherwise its own settings | `kite.arrow` |
+| `sim_kite_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `kite_saw.arrow` |
 
-Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley` and `plot_winch` show the last run. They use a Julia
-process of their own, because loading GLMakie would make the next simulation in the session compile again.
+Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch` and `plot_kite` show the last run.
+They use a Julia process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
-`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean` and `sim_casadi_clean` show the full compile
-time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
+`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean` and
+`sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
 their next start is slower. The last one compiles the C code again.
 
-### Requirements of `sim_saw` and `sim_winch_saw_clean`
+### Requirements of `sim_saw`, `sim_winch_saw_clean` and `sim_kite_saw_clean`
 
 - An installed checkout of SymbolicAWEModels.jl next to this repository, in the folder `SymbolicAWEModels.jl` or
   `SymbolicAWEModels`, or in that given by the environment variable `SAW_PATH`. There is a warning if it is not the latest

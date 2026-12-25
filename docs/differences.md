@@ -5,7 +5,7 @@ This package has the first part of the API of
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
 `winch_force` and `calc_steady_torque`. A script that uses only these
-functions, with free and fixed points, segments, pulleys, tethers and winches, should need no
+functions, with free and fixed points, segments, pulleys, tethers, winches and wings of flat plates, should need no
 change except the name of the package, unless one of the differences below matters to it.
 
 Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
@@ -24,7 +24,7 @@ Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called 
 | Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
 | Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`. The model is built anew each time, and not saved to a file. |
-| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect without a wing. |
+| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect: the forces of flat plates are always up to date. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
 
 To continue a run from its current state in this package, do not call `init!`. To start a new run from the state of

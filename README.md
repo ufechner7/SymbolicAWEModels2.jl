@@ -6,7 +6,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs in the wind, with pulleys, tethers and winches, but without wings. For a complete package, see
+> and springs in the wind, with pulleys, tethers, winches and wings of flat plates, such as a simple kite. For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
 > compatible with that package; [docs/differences.md](docs/differences.md) lists the differences.
 
@@ -66,7 +66,7 @@ run_value(sam, :points, :lamp, :pos_w)
 ```
 
 This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments, pulleys, tethers and torque-controlled winches, without wings. The length of a tether can change during a run, with
+segments, pulleys, tethers, torque-controlled winches and wings of points with flat plates. The length of a tether can change during a run, with
 `set_unstretched_length!(sam, :name, length)`, and `next_step!(sam; set_values = [torque])` sets the torque of each winch [Nm]. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0.
@@ -109,10 +109,17 @@ The script `examples/winch.jl` is a mass on a tether from a winch, whose motor l
 it. The torque comes from `next_step!(sam; set_values = [torque])`. The entries of the menu are `sim_winch` and
 `plot_winch`. How fast such systems are is in [docs/bench_winch.md](docs/bench_winch.md).
 
+The script `examples/kite.jl` is a kite with flat plates, the four-point kite KPS4 of
+[KiteModels.jl](https://github.com/OpenSourceAWE/KiteModels.jl), on a tether of 150 m. The twist of the plates at its tips
+steers it to the left, to the right and back, while the brake holds the winch. Then the kite pulls out the tether. The
+twist is set with `set_run_value!(sam, :spanwise_stations, :left_tip, :twist, angle)`. The entries of the menu are
+`sim_kite` and `plot_kite`, which replays the last run in 3D. The speed of such kites is in
+[docs/bench_kite.md](docs/bench_kite.md).
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
-the values of a segment, such as its rest length, and those of a pulley or a winch, such as its brake. With a
+the values of a segment, such as its rest length, those of a pulley or a winch, such as its brake, and the twist of a plate. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
 ```julia
