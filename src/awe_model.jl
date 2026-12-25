@@ -3,7 +3,7 @@
 
 # The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
 # `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
-# and fixed points and the segments between them. What is not supported is an error, and never ignored silently.
+# and fixed points, the segments between them, and pulleys. What is not supported is an error, and never ignored silently.
 
 """The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
 [`calc_rho`](@ref)."""
@@ -38,12 +38,19 @@ mutable struct PointLoads
     const starts::Vector{SVector{3, Float64}}      # of all points [m]: the fixed ones stay there
     const own_drag::PointDrag                      # of all points, also the fixed ones
     const law::SegmentLaw                          # without the values of the segments, which are in `constants`
+    const pulleys::Vector{NTuple{2, Int}}          # the two segments of each
+    const rope_masses::Vector{NTuple{2, Float64}}  # half of the mass of a meter of each of them [kg/m]
     # the state
     time::Float64                                  # [s]
     gravity::Float64                               # [m/s²]
     wind::SVector{3, Float64}                      # see `reference_wind`
     const positions::Vector{SVector{3, Float64}}   # [m]
     const velocities::Vector{SVector{3, Float64}}  # [m/s]
+    const ropes::Vector{NTuple{2, Float64}}        # of each pulley, see `rope_state`
+    # as `constants` and `masses`, but with the present lengths of the segments of the pulleys
+    const live_constants::Vector{NTuple{6, Float64}}
+    const live_masses::Vector{Float64}
+    const rest_rates::Vector{Float64}              # at which the rest length of each segment grows [m/s]
     # the results [N]
     const drags::Vector{SVector{3, Float64}}
     const forces::Vector{SVector{3, Float64}}
@@ -58,8 +65,8 @@ model that is only read. The rates of the `transforms`, which `load_authoring` r
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-So far only points and segments are supported: a `definition` with tethers, pulleys, winches, wings or bodies is
-an error.
+So far only points, segments and pulleys are supported: a `definition` with tethers, winches, wings or bodies is an
+error.
 """
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
@@ -70,6 +77,8 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
     # what `set_run_value!` changed since `init!`, by collection, index and quantity
     const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
+    # of each pulley [m/s]: with which the rope moves on when the brake is released; NaN: not braked
+    const held_speeds::Vector{Float64}
     free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
     integrator::Any  # nothing before `init!`
     state_changed::Bool  # by `set_run_value!`: the solver must restart
@@ -79,6 +88,21 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     loads::Union{Nothing, PointLoads}  # of the integrator; nothing: to be collected again
 end
 
+"""
+    system_definition(name, set; points, segments, pulleys, ignore_l0 = false, rows...)
+
+The `SystemDefinition` of rows made in code, as in SymbolicAWEModels.jl. A segment without a rest length gets the distance
+of its points, with `ignore_l0` all of them. The two segments of a pulley share the sum of their rest lengths in
+proportion to these distances. `rows` are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for
+the compatibility, and not used.
+"""
+function system_definition(name::AbstractString, _set; points = KiteGeometry.Point[],
+                           segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[], ignore_l0 = false,
+                           rows...)
+    metadata = KiteGeometry.Metadata(; name, n_points = length(points))
+    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, rows...); ignore_l0)
+end
+
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
     check_supported(definition)
     pose = KiteGeometry.Pose([SVector{3, Float64}(point.pos_ENU) for point in definition.points],
@@ -86,19 +110,19 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), free_indices(definition), nothing, false, nothing,
-                            nothing, NaN, nothing)
+                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), fill(NaN, length(definition.pulleys)),
+                            free_indices(definition), nothing, false, nothing, nothing, NaN, nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
 function check_supported(definition)
-    blocks = (:spanwise_stations, :pulleys, :tethers, :winches, :wings, :canopy_faces, :bodies,
+    blocks = (:spanwise_stations, :tethers, :winches, :wings, :canopy_faces, :bodies,
               :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
     isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
-                             "only points and segments")
+                             "only points, segments and pulleys")
     isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
-                                        "$(join(keys(definition.extras), ", ")). Only points and segments are supported")
+                                        "$(join(keys(definition.extras), ", ")). Only points, segments and pulleys are supported")
     return nothing
 end
 
@@ -112,14 +136,15 @@ end
 start_position(sam, i) =
     something(sam.start_positions[i], SVector{3, Float64}(sam.definition.points[i].pos_ENU))
 
-"""The kernel of the points and segments of `sam`, with their present parameters."""
+"""The kernel of the points, segments and pulleys of `sam`, with their present parameters."""
 function point_kernel(sam::SymbolicAWEModel)
-    (; points, segments) = sam.definition
+    (; points, segments, pulleys) = sam.definition
     free = free_indices(sam.definition)
     moving = findall(>(0), free)
     isempty(moving) && error("$(sam.definition.metadata.name): there is no free point")
     foreach(k -> check_segment(sam, k), eachindex(segments))
     foreach(i -> check_point(sam, i), eachindex(points))
+    check_pulleys(sam)
     masses = total_masses(sam)[moving]
     foreach((i, mass) -> check_free_point(points[i], mass), moving, masses)
     # per unit mass, and the kernel needs it in Ns/m
@@ -135,7 +160,30 @@ function point_kernel(sam::SymbolicAWEModel)
                       column(3), column(1), column(2))
     law = isempty(segments) ? nothing :
           SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
-    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
+    isempty(pulleys) && return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
+    legs = [pulley_segments(sam, p) for p in eachindex(pulleys)]
+    ropes = RopePulleys(legs, [any(leg -> k in leg, legs) for k in eachindex(segments)],
+                        stack(p -> collect(pulley_values(sam, p)), eachindex(pulleys)))
+    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, ropes)
+end
+
+"""An error if a pulley is not possible."""
+function check_pulleys(sam)
+    (; pulleys, segments) = sam.definition
+    used = Int[]
+    for (p, pulley) in enumerate(pulleys)
+        pulley_type(pulley) == DYNAMIC || error("pulley $(pulley.name): only the type DYNAMIC is supported")
+        for quantity in PULLEY_PARAMETERS
+            problem = pulley_problem(quantity, pulley_parameter(sam, p, quantity))
+            problem === nothing || error("pulley $(pulley.name): $quantity must be $problem")
+        end
+        for k in pulley_segments(sam, p)
+            k in used && error("segment $(segments[k].name): it can only be once in a pulley")
+            push!(used, k)
+        end
+        check_rope_mass(sam, p)
+    end
+    return nothing
 end
 
 """An error if a value of point `i`, free or fixed, is not possible."""
@@ -207,6 +255,9 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     # from here on, the values are those of the definition again
     sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
     empty!(sam.parameters)
+    # every rope starts at rest, also that of a pulley that is braked from the start
+    map!(p -> pulley_parameter(sam, p, :brake) ? 0.0 : NaN, resize!(sam.held_speeds, length(sam.definition.pulleys)),
+         eachindex(sam.definition.pulleys))
     sam.loads = nothing
     sam.am = AtmosphericModel(set)
     kernel = point_kernel(sam)

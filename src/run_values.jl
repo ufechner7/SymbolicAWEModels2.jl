@@ -41,12 +41,59 @@ function segment_state(sam, k)
            point_state(sam, b; velocity = true) - point_state(sam, a; velocity = true)
 end
 
+"""The numbers of the two segments of pulley `p`."""
+pulley_segments(sam, p) = Int.(sam.definition.pulleys[p].segments)
+
+"""The places of the length of pulley `p` and of its rate in the state. The pulleys follow the free points."""
+function rope_places(sam, p)
+    place = 3 * (maximum(sam.free) + p) - 2
+    return place, place + length(sam.integrator.u) ÷ 2
+end
+
+"""The length of rope in the first segment of pulley `p` [m], and its rate [m/s]."""
+function rope_state(sam, p)
+    sam.integrator === nothing &&
+        return segment_parameter(sam, first(pulley_segments(sam, p)), :rest_length), 0.0
+    len, rate = rope_places(sam, p)
+    return Float64(sam.integrator.u[len]), Float64(sam.integrator.u[rate])
+end
+
+"""The `vel` of pulley `p` [m/s], whose rope moves at the `rate`. While it is braked, that is not 0 but the speed with
+which the rope moves on when the brake is released, as in SymbolicAWEModels.jl."""
+shown_speed(sam, p, rate) = isnan(sam.held_speeds[p]) ? rate : sam.held_speeds[p]
+
+"""The length of the whole rope of pulley `p` [m]."""
+rope_length(sam, p) = sum(k -> segment_parameter(sam, k, :rest_length), pulley_segments(sam, p))
+
+"""The pulley of segment `k`, and if `k` is its first or second segment; zeros if there is none."""
+function segment_pulley(sam, k)
+    for p in eachindex(sam.definition.pulleys)
+        side = findfirst(==(k), pulley_segments(sam, p))
+        side === nothing || return p, side
+    end
+    return 0, 0
+end
+
+"""The present rest length of segment `k` [m], and the rate at which it grows [m/s]: that of a pulley changes."""
+function live_rest_length(sam, k)
+    p, side = segment_pulley(sam, k)
+    p == 0 && return segment_parameter(sam, k, :rest_length), 0.0
+    len, rate = rope_state(sam, p)
+    return side == 1 ? (len, rate) : (rope_length(sam, p) - len, -rate)
+end
+
 """The tension of segment `k` [N], negative for a compressive force."""
 function segment_tension(sam, k)
     delta, speed = segment_state(sam, k)
+    rest, rest_rate = live_rest_length(sam, k)
+    return rope_tension(with_rest_length(segment_constants(sam, k), rest), delta, speed, rest_rate)
+end
+
+"""The tension [N] of a segment with the `constants`, from the difference `delta` of the positions of its points and of
+their velocities, `speed`. Its rest length grows with the `rest_rate` [m/s]."""
+@noinline function rope_tension(constants, delta, speed, rest_rate) # not inlined, so that each caller rounds the same
     len = norm(delta)
-    # in the same order as in `sum_loads!`, so that both round the same
-    return spring_tension(segment_constants(sam, k), len, dot(speed, delta / len))
+    return spring_tension(constants, len, dot(speed, delta / len) - rest_rate)
 end
 
 """The [`PointLoads`](@ref) of `sam`, for [`point_loads!`](@ref) to fill in. During a run, they are kept until a
@@ -54,15 +101,21 @@ parameter changes, because it takes much longer to collect the parameters than t
 function collect_loads(sam)
     sam.loads === nothing || return sam.loads
     points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
+    pulleys = eachindex(sam.definition.pulleys)
+    constants, masses = [segment_constants(sam, k) for k in segments], total_masses(sam)
     wind, profile = run_wind(sam)
     (; rho0, height_gnd) = sam.am
     cd_areas = Float64[point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in points]
     vectors() = zeros(SVector{3, Float64}, length(points))
-    loads = PointLoads([segment_points(sam, k) for k in segments], [segment_constants(sam, k) for k in segments],
-                       total_masses(sam), [start_position(sam, i) for i in points],
+    loads = PointLoads([segment_points(sam, k) for k in segments], constants,
+                       masses, [start_position(sam, i) for i in points],
                        PointDrag(rho0, height_gnd, profile, cd_areas),
                        SegmentLaw(rho0, height_gnd, profile, Float64[], Float64[], Float64[]),
-                       0.0, sam.set.g_earth, wind, vectors(), vectors(), vectors(), vectors(), zeros(length(segments)))
+                       [pulley_segments(sam, p) for p in pulleys],
+                       [map(k -> rope_mass(sam, k), pulley_segments(sam, p)) for p in pulleys],
+                       0.0, sam.set.g_earth, wind, vectors(), vectors(), [rope_state(sam, p) for p in pulleys],
+                       copy(constants), copy(masses), zeros(length(segments)),
+                       vectors(), vectors(), zeros(length(segments)))
     # before `init!`, the definition and the settings can still change
     sam.integrator === nothing || (sam.loads = loads)
     return loads
@@ -88,6 +141,27 @@ function read_integrator!(loads, free, integrator)
         loads.positions[i] = f == 0 ? loads.starts[i] : node(f, 0)
         loads.velocities[i] = f == 0 ? zero(SVector{3, Float64}) : node(f, half)
     end
+    isempty(loads.pulleys) || read_ropes!(loads, state, half, 3 * maximum(free))
+    return nothing
+end
+
+"""Write the present state of the pulleys into `loads`, and the constants and masses that depend on it. The `state` of the
+first one follows the places `first`, and that of its rate `half` places later."""
+function read_ropes!(loads, state, half, first)
+    (; ends, constants, live_constants, live_masses, rest_rates, ropes) = loads
+    copyto!(live_masses, loads.masses)
+    for (p, legs) in enumerate(loads.pulleys)
+        place = first + 3 * p - 2
+        len, rate = ropes[p] = (state[place], state[half + place])
+        moved = len - constants[legs[1]][3]
+        for (k, share, change, rest_rate) in zip(legs, loads.rope_masses[p], (moved, -moved), (rate, -rate))
+            live_constants[k] = with_rest_length(constants[k], constants[k][3] + change)
+            rest_rates[k] = rest_rate
+            for i in ends[k]
+                live_masses[i] += share * change
+            end
+        end
+    end
     return nothing
 end
 
@@ -106,16 +180,16 @@ function sum_loads!(loads)
     (; own_drag, law, wind, gravity, positions, velocities, drags, forces, tensions) = loads
     for i in eachindex(positions)
         drags[i] = point_drag_force(own_drag, own_drag.cd_area[i], positions[i], velocities[i], wind)
-        forces[i] = SVector(0.0, 0.0, -gravity * loads.masses[i])
+        forces[i] = SVector(0.0, 0.0, -gravity * loads.live_masses[i])
     end
     for (k, (a, b)) in enumerate(loads.ends)
-        constants = loads.constants[k]
+        constants = loads.live_constants[k]
         delta = positions[b] - positions[a]
         len = norm(delta)
         unit = delta / len
         half_drag = drag_force(law, constants, positions[a], positions[b], velocities[a], velocities[b], wind, len,
                                unit) / 2
-        tensions[k] = spring_tension(constants, len, dot(velocities[b] - velocities[a], unit))
+        tensions[k] = rope_tension(constants, delta, velocities[b] - velocities[a], loads.rest_rates[k])
         pull = tensions[k] * unit
         drags[a] += half_drag
         drags[b] += half_drag
@@ -126,13 +200,13 @@ function sum_loads!(loads)
     return nothing
 end
 
-"""The mass of half of segment `k` [kg], which each of its points carries."""
-function segment_half_mass(sam, k)
-    area = π * (segment_parameter(sam, k, :diameter) / 2)^2
-    return segment_parameter(sam, k, :density) * area * segment_parameter(sam, k, :rest_length) / 2
-end
+"""Half of the mass of a meter of segment `k` [kg/m]."""
+rope_mass(sam, k) = segment_parameter(sam, k, :density) * π * (segment_parameter(sam, k, :diameter) / 2)^2 / 2
 
-"""The mass of each point [kg]: its own, and half of that of each of its segments."""
+"""The mass of half of segment `k` [kg], which each of its points carries, for the rest length of the definition."""
+segment_half_mass(sam, k) = rope_mass(sam, k) * segment_parameter(sam, k, :rest_length)
+
+"""The mass of each point [kg]: its own, and half of that of each of its segments, as [`point_mass`](@ref)."""
 function total_masses(sam)
     masses = Float64[point_parameter(sam, i, :extra_mass) for i in eachindex(sam.definition.points)]
     for k in eachindex(sam.definition.segments), i in segment_points(sam, k)
@@ -141,11 +215,15 @@ function total_masses(sam)
     return masses
 end
 
-"""The mass of point `i` [kg], see [`total_masses`](@ref)."""
-point_mass(sam, i) =
+"""The mass of point `i` [kg] with the rest lengths of the definition. With `half_mass = live_half_mass`, it is the
+present one, which differs if one of its segments runs over a pulley."""
+point_mass(sam, i; half_mass = segment_half_mass) =
     point_parameter(sam, i, :extra_mass) +
-    sum(k -> segment_half_mass(sam, k), Iterators.filter(k -> i in segment_points(sam, k),
+    sum(k -> half_mass(sam, k), Iterators.filter(k -> i in segment_points(sam, k),
                                                          eachindex(sam.definition.segments)); init = 0.0)
+
+"""The present mass of half of segment `k` [kg]."""
+live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
 
 """The `quantity` of point `i`, as set since `init!`, or as in the definition."""
 point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) do
@@ -199,10 +277,41 @@ function segment_constants(sam, k)
             cd_tether * segment_parameter(sam, k, :diameter))
 end
 
-"""The quantities of a point and of a segment that can be set during a run, besides the state."""
+"""The `quantity` of pulley `p`, one of [`PULLEY_PARAMETERS`](@ref), as set since `init!`, or as in the definition."""
+pulley_parameter(sam, p, quantity) = get(sam.parameters, (:pulleys, p, quantity)) do
+    pulley = sam.definition.pulleys[p]
+    quantity === :efficiency && return something(pulley.efficiency, 0.95)
+    quantity === :damping && return something(pulley.damping, 0.0)
+    quantity === :brake && return something(pulley.brake, false)
+    return something(pulley.friction_epsilon, 0.1)
+end
+
+"""The values of pulley `p` for [`pulley_rates`](@ref), see [`PULLEY_ROWS`](@ref)."""
+pulley_values(sam, p) =
+    (map(quantity -> Float64(pulley_parameter(sam, p, quantity)), PULLEY_PARAMETERS)...,
+     map(k -> rope_mass(sam, k), pulley_segments(sam, p))...)
+
+"""An error if the rope of pulley `p` has no mass, which its acceleration needs. It is that of the first segment."""
+function check_rope_mass(sam, p)
+    rope_mass(sam, first(pulley_segments(sam, p))) > 0 ||
+        error("pulley $(sam.definition.pulleys[p].name): the density and the diameter of its first segment must be positive")
+    return nothing
+end
+
+"""The quantities of a point, of a segment and of a pulley that can be set during a run, besides the state."""
 const POINT_PARAMETERS = (:extra_mass, :area, :drag_coeff, :world_frame_damping)
 const SEGMENT_PARAMETERS = (:unit_stiffness, :unit_damping, :rest_length, :diameter, :density, :compression_frac,
                             :compression_damping_frac)
+const PULLEY_PARAMETERS = (:efficiency, :damping, :brake, :friction_epsilon)  # in the order of `PULLEY_ROWS`
+
+"""What the `value` of the `quantity` of a pulley must be, or `nothing` if it is right."""
+function pulley_problem(quantity, value)
+    isfinite(value) || return "a finite number, not $value"
+    quantity === :efficiency && return 0 <= value <= 1 ? nothing : "between 0 and 1, not $value"
+    quantity === :damping && return value >= 0 ? nothing : "zero or positive, not $value"
+    quantity === :brake && return value in (0, 1) ? nothing : "true or false, not $value"
+    return value > 0 ? nothing : "positive, not $value"
+end
 
 """What the `value` of the `quantity` of a point must be, or `nothing` if it is right. With a negative drag, the air
 would accelerate the point."""
@@ -224,7 +333,7 @@ const QUANTITIES = (
         drag_force = (sam, i) -> point_loads!(sam).drags[i],
         force = (sam, i) -> point_loads!(sam).forces[i],
         wind_vec = point_wind,
-        total_mass = point_mass,
+        total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
         body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
         NamedTuple(q => ((sam, i) -> point_parameter(sam, i, q)) for q in POINT_PARAMETERS)...,
     ),
@@ -232,13 +341,21 @@ const QUANTITIES = (
         len = (sam, k) -> norm(first(segment_state(sam, k))),
         force = segment_tension,
         NamedTuple(q => ((sam, k) -> segment_parameter(sam, k, q)) for q in SEGMENT_PARAMETERS)...,
+        rest_length = (sam, k) -> first(live_rest_length(sam, k)),  # replaces the one of the definition
+    ),
+    pulleys = (;
+        len = (sam, p) -> first(rope_state(sam, p)),
+        vel = (sam, p) -> shown_speed(sam, p, last(rope_state(sam, p))),
+        sum_len = rope_length,
+        NamedTuple(q => ((sam, p) -> pulley_parameter(sam, p, q)) for q in PULLEY_PARAMETERS)...,
     ),
 )
 
 """The index of the item `id`, a name or an index, of the `collection`, after a check that it exists and has the
 `quantity`. `caller` is for the error message."""
 function item_index(sam, collection, id, quantity, caller)
-    haskey(QUANTITIES, collection) || error("$caller: $collection are not supported yet, only points and segments")
+    haskey(QUANTITIES, collection) || error("$caller: $collection are not supported yet, only points, segments " *
+                                             "and pulleys")
     haskey(QUANTITIES[collection], quantity) || error("$collection have no quantity $quantity in a run")
     items = getproperty(sam.definition, collection)
     i = id isa Integer ? Int(id) : KiteGeometry.row_index(items, id)
@@ -251,8 +368,10 @@ end
 
 The value of `quantity` of the item `id`, a name or an index, of `collection`, as in SymbolicAWEModels.jl.
 So far, `collection` must be `:points`, with a `quantity` out of
-$(join(string.(':', keys(QUANTITIES.points)), ", ")), or `:segments`, with one out of
-$(join(string.(':', keys(QUANTITIES.segments)), ", ")). The `force` of a segment is its tension.
+$(join(string.(':', keys(QUANTITIES.points)), ", ")), `:segments`, with one out of
+$(join(string.(':', keys(QUANTITIES.segments)), ", ")), or `:pulleys`, with one out of
+$(join(string.(':', keys(QUANTITIES.pulleys)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
+the length of rope in its first segment [m], and `vel` its rate [m/s].
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)
@@ -273,9 +392,14 @@ point must be free, and the `quantity` can be:
 
 For `:segments`, it can be `:unit_stiffness` [N], `:unit_damping` [Ns], `:rest_length` [m], `:diameter` [m],
 `:density` [kg/m³], `:compression_frac` or `:compression_damping_frac`. The rest length, the diameter and the
-density also change the mass of its points. A change of the diameter does not change the stiffness.
+density also change the mass of its points. A change of the diameter does not change the stiffness. The rest length of a
+segment of a pulley follows from the pulley.
 
-All but the position and the velocity act from the next step on, until the next `init!`, which takes them from
+For `:pulleys`, it can be `:len` [m] or `:vel` [m/s], only during a run and only until the next `init!`, and
+`:efficiency`, `:damping` [Ns/m], `:brake` or `:friction_epsilon` [m/s]. To brake a pulley stops its rope at once, but its
+`:vel` stays: with it, the rope moves on when the brake is released.
+
+All but the position and the velocity of a point act from the next step on, until the next `init!`, which takes them from
 `sam.definition`. Before `init!`, change the definition instead. Any other quantity is an error, because it follows
 from the others.
 """
@@ -285,7 +409,11 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
         error("points $i: it is fixed; change it in the definition before init!")
     elseif quantity in (:pos_w, :vel_w)
         set_point_state!(sam, i, quantity === :vel_w, value)
-    elseif quantity in (collection === :points ? POINT_PARAMETERS : SEGMENT_PARAMETERS)
+    elseif collection === :pulleys && quantity in (:len, :vel)
+        set_rope_state!(sam, i, quantity, value)
+    elseif collection === :segments && quantity === :rest_length && first(segment_pulley(sam, i)) > 0
+        error("segments $i: its rest_length follows from its pulley; set the len of that instead")
+    elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
     elseif quantity === :body_frame_damping
         error("points $i: body_frame_damping has no effect without a wing")
@@ -307,6 +435,40 @@ function set_point_state!(sam, i, velocity, value)
     return nothing
 end
 
+"""The quantities of each collection that [`set_parameter!`](@ref) can set."""
+const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS)
+
+"""Set the length of rope in the first segment of pulley `p`, or its rate, now."""
+function set_rope_state!(sam, p, quantity, value)
+    sam.integrator === nothing && error("pulleys $p: $quantity can be set only after init!")
+    isfinite(value) || error("pulleys $p: $quantity must be finite, not $value")
+    len, rate = rope_places(sam, p)
+    if quantity === :len
+        0 < value < rope_length(sam, p) ||
+            error("pulleys $p: len must be between 0 and the length of the rope, $(rope_length(sam, p)) m, not $value")
+        sam.integrator.u[len] = value
+    else
+        if !isnan(sam.held_speeds[p])  # braked: the rope stays at rest
+            sam.held_speeds[p] = value
+            return nothing
+        end
+        sam.integrator.u[rate] = value
+    end
+    sam.state_changed = true
+    return nothing
+end
+
+"""Stop the rope of pulley `p` if it is now `braked`, and let it move on with its speed from before if not."""
+function hold_rope!(sam, p, braked)
+    held = sam.held_speeds[p]
+    braked == !isnan(held) && return nothing  # as before
+    _, rate = rope_places(sam, p)
+    sam.held_speeds[p] = braked ? sam.integrator.u[rate] : NaN
+    sam.integrator.u[rate] = braked ? 0.0 : held
+    sam.state_changed = true
+    return nothing
+end
+
 """Set a parameter of the item `i` of `collection` in the integrator."""
 function set_parameter!(sam, collection, i, quantity, value)
     integrator = sam.integrator
@@ -315,16 +477,27 @@ function set_parameter!(sam, collection, i, quantity, value)
     number = quantity === :world_frame_damping ? per_axis(value) : Float64(value)
     all(isfinite, number) || error("$collection $i: $quantity must be finite, not $value")
     problem = collection === :segments ? segment_problem(quantity, number) :
+              collection === :pulleys ? pulley_problem(quantity, number) :
               point_problem(quantity, number)
     problem === nothing || error("$collection $i: $quantity must be $problem")
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)
-    sam.parameters[key] = number
+    sam.parameters[key] = quantity === :brake ? number == 1 : number
     sam.loads = nothing
-    points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) : segment_points(sam, i))
+    points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) :
+                                          collection === :segments ? segment_points(sam, i) : ())
     if !all(p -> point_mass(sam, p) > 0, points)
         previous === nothing ? delete!(sam.parameters, key) : (sam.parameters[key] = previous)
         error("$collection $i: with $quantity = $value, a free point would have no mass, which must be positive")
+    end
+    pulley = collection === :pulleys ? i : collection === :segments ? first(segment_pulley(sam, i)) : 0
+    if pulley > 0
+        if rope_mass(sam, first(pulley_segments(sam, pulley))) <= 0
+            previous === nothing ? delete!(sam.parameters, key) : (sam.parameters[key] = previous)
+            error("$collection $i: with $quantity = $value, the rope of a pulley would have no mass, which must be positive")
+        end
+        write_pulley!(sam, pulley)
+        quantity === :brake && hold_rope!(sam, pulley, number == 1)
     end
     foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)
@@ -333,9 +506,19 @@ function set_parameter!(sam, collection, i, quantity, value)
     return nothing
 end
 
+"""The [`kernel_parameters`](@ref) of the integrator of `sam`."""
+run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments))
+
+"""Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
+function write_pulley!(sam, p)
+    _, _, ropes = run_parameters(sam)
+    ropes[:, p] .= pulley_values(sam, p)
+    return nothing
+end
+
 """Write the values of the free point `i` into the parameters of the integrator, see [`NODE_ROWS`](@ref)."""
 function write_point!(sam, i)
-    nodes, _ = kernel_parameters(sam.integrator.p, maximum(sam.free))
+    nodes, _, _ = run_parameters(sam)
     column = view(nodes, :, sam.free[i])
     column[1] = point_mass(sam, i)
     column[2:4] .= point_parameter(sam, i, :world_frame_damping)
@@ -345,7 +528,7 @@ end
 
 """Write the values of segment `k` into the parameters of the integrator, see [`SEGMENT_ROWS`](@ref)."""
 function write_segment!(sam, k)
-    _, segments = kernel_parameters(sam.integrator.p, maximum(sam.free))
+    _, segments, _ = run_parameters(sam)
     segments[:, k] .= segment_constants(sam, k)
     return nothing
 end

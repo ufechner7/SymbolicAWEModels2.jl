@@ -50,11 +50,30 @@ unset: the damping force per unit strain rate `unit_damping` [Ns], or this over 
     compression_damping_frac::Union{Nothing, Float64} = nothing
 end
 
+"""
+    PulleyModel
+
+The columns of a `pulleys` row that KiteGeometry.jl does not read itself, each `nothing` where the row leaves it unset:
+the `type`, which must be `DYNAMIC`, the `efficiency`, the fraction of the tension that the sheave passes on, the
+`damping` of the motion of the rope [Ns/m], if the rope is held (`brake`), and the speed `friction_epsilon` [m/s] over
+which the friction changes its sign.
+"""
+@kwdef mutable struct PulleyModel <: KiteGeometry.AbstractModel
+    type::Union{Nothing, String} = nothing
+    efficiency::Union{Nothing, Float64} = nothing
+    damping::Union{Nothing, Float64} = nothing
+    brake::Union{Nothing, Bool} = nothing
+    friction_epsilon::Union{Nothing, Float64} = nothing
+end
+
+KiteGeometry.model_columns(::Type{PulleyModel}) = fieldnames(PulleyModel)
+
 """Register the models of this package, so that `load_authoring` reads their columns. Called by `__init__`."""
 function register_definition_models()
     KiteGeometry.register_model!(:points, "sam_point", PointModel,
                                  ("1/s", "1/s", "m^2", "-", "-", "-", "m", "kg", "-"); default = true)
     KiteGeometry.register_model!(:segments, "spring", SegmentSpring, ("N*s", "s", "-", "-"); default = true)
+    KiteGeometry.register_model!(:pulleys, "sam_pulley", PulleyModel, ("-", "-", "N*s/m", "-", "m/s"); default = true)
     return nothing
 end
 
@@ -67,6 +86,17 @@ The dynamics type of `point`: `STATIC` if it is held, `BODY_STATIC` if it rides 
 function point_type(point)
     point.fixed && return STATIC
     return isnothing(point.body) && isnothing(point.tube) ? DYNAMIC : BODY_STATIC
+end
+
+"""
+    pulley_type(pulley)
+
+The dynamics type of `pulley`, from its `type`, which must be given.
+"""
+function pulley_type(pulley)
+    pulley.type === nothing && error("pulley $(pulley.name): it needs a type")
+    name = KiteGeometry.parse_dynamics_type(pulley.type)
+    return only(type for type in instances(DynamicsType) if string(type) == name)
 end
 
 """A damping, given as `nothing`, one number or one per axis, as one number per axis."""

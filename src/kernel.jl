@@ -14,19 +14,36 @@ wind [m/s], with the mesh, the inverse masses [1/kg] and world-frame damping [Ns
 the air drag of the springs and that of the nodes themselves (`nothing`: none). `gravity` is
 that at the start: pass another one as the last argument.
 
+With `pulleys`, the positions and velocities have one more column for each pulley after those of the free nodes: the
+length of rope in its first segment [m] and its rate [m/s], then two numbers that stay zero. So the state is still
+three positions for each node, then three velocities, as the Jacobian and [`SchurLU`](@ref) need it.
+
 Do not change a kernel after `build_problem`: models with equal kernels can share the generated function, and so
 one of the kernels."""
-struct SpringKernel{Drag, NodeDrag <: Union{Nothing, PointDrag}}
+struct SpringKernel{Drag, NodeDrag <: Union{Nothing, PointDrag}, Pulleys <: Union{Nothing, RopePulleys}}
     mesh::SpringMesh
     inv_mass::Vector{Float64}
     damping::Vector{SVector{3, Float64}}
     gravity::Float64
     drag::Drag
     point_drag::NodeDrag
+    pulleys::Pulleys
 end
+SpringKernel(mesh, inv_mass, damping, gravity, drag, point_drag) =
+    SpringKernel(mesh, inv_mass, damping, gravity, drag, point_drag, nothing)
 
 SpringKernel(model::SpringModel) =
     SpringKernel(model.mesh, 1 ./ model.masses, per_axis.(model.damping), model.gravity, model.drag, nothing)
+
+pulley_count(::Nothing) = 0
+pulley_count(pulleys::RopePulleys) = length(pulleys.segments)
+
+"""The number of columns of the positions: the free nodes, then the pulleys."""
+moving_count(k::SpringKernel) = length(k.inv_mass) + pulley_count(k.pulleys)
+
+"""If spring `s` is a segment of a pulley, whose forces are calculated by [`pulley_rates`](@ref)."""
+is_leg(::Nothing, _s) = false
+Base.@propagate_inbounds is_leg(pulleys::RopePulleys, s) = pulleys.is_leg[s]
 
 """The constants of all springs for `spring_forces`, one vector for each: the stiffness [N/m], damping [Ns/m] and
 rest length [m], and with a [`SegmentLaw`](@ref) also its values for each segment."""
@@ -133,7 +150,7 @@ end
 """Add the air drag of the free nodes themselves to the `forces` [N] (3 × nfree)."""
 add_point_drag!(_forces, ::Nothing, _nodes, _position, _velocity, _wind) = nothing
 function add_point_drag!(forces, drag::PointDrag, nodes, position, velocity, wind)
-    @inbounds for f in axes(forces, 2)
+    @inbounds for f in eachindex(drag.cd_area)
         cd_area = node_values(nodes, f).cd_area
         iszero(cd_area) && continue
         pos, vel = map(x -> SVector(x[1, f], x[2, f], x[3, f]), (position, velocity))
@@ -171,22 +188,25 @@ end
     k(position, velocity, wind, k.gravity)
 
 (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real) =
-    accelerations(k, position, velocity, wind, gravity, k, constant_columns(k))
+    k.pulleys === nothing ? accelerations(k, position, velocity, wind, gravity, k, constant_columns(k), nothing) :
+    k(position, velocity, wind, gravity, parameter_values(k))
 
 """The accelerations [m/s²] of the free nodes. The values of the nodes are read from `nodes` with
-[`node_values`](@ref), and those of the springs from `columns`, see [`constant_columns`](@ref)."""
-function accelerations(k::SpringKernel, position, velocity, wind, gravity, nodes, columns)
+[`node_values`](@ref), those of the springs from `columns`, see [`constant_columns`](@ref), and those of the pulleys
+from `ropes`, see [`PULLEY_ROWS`](@ref). The columns after the nodes are the accelerations of the rope [m/s²]."""
+function accelerations(k::SpringKernel, position, velocity, wind, gravity, nodes, columns, ropes)
     m = k.mesh
     wind = SVector{3}(wind)
     # the forces, turned into accelerations at the end
     result = similar(position, promote_type(eltype(position), eltype(velocity)))
-    @inbounds for f in axes(result, 2)
+    @inbounds for f in eachindex(k.inv_mass)
         damping = node_values(nodes, f).damping
         for c in 1:3
             result[c, f] = -damping[c] * velocity[c, f]
         end
     end
     @inbounds for (s, ends) in enumerate(m.springs)
+        is_leg(k.pulleys, s) && continue
         constants = map(column -> @inbounds(column[s]), columns)
         forces = spring_forces(constants, k.drag, spring_inputs(position, velocity, m, ends), wind)
         for (side, i) in enumerate(ends)
@@ -197,8 +217,9 @@ function accelerations(k::SpringKernel, position, velocity, wind, gravity, nodes
             end
         end
     end
+    add_pulleys!(result, k, k.pulleys, position, velocity, wind, columns, ropes)
     add_point_drag!(result, k.point_drag, nodes, position, velocity, wind)
-    @inbounds for f in axes(result, 2)
+    @inbounds for f in eachindex(k.inv_mass)
         inv_mass = node_values(nodes, f).inv_mass
         for c in 1:3
             result[c, f] *= inv_mass
@@ -219,8 +240,12 @@ const NODE_ROWS = 5
 """The numbers of each segment: those of [`constant_columns`](@ref)."""
 const SEGMENT_ROWS = 6
 
+"""The numbers of each pulley: its efficiency, its damping [Ns/m], if it is braked (0 or 1), the width of the smoothing
+of its friction [m/s], and for each of its two segments half of the mass of a meter of it [kg/m]."""
+const PULLEY_ROWS = 6
+
 """The parameter values of `kernel`: the [`NODE_ROWS`](@ref) of each free node, then the [`SEGMENT_ROWS`](@ref) of
-each segment."""
+each segment, then the [`PULLEY_ROWS`](@ref) of each pulley."""
 function parameter_values(kernel::SpringKernel)
     nodes = zeros(NODE_ROWS, length(kernel.inv_mass))
     nodes[1, :] .= 1 ./ kernel.inv_mass
@@ -229,15 +254,20 @@ function parameter_values(kernel::SpringKernel)
     end
     nodes[5, :] .= kernel.point_drag.cd_area
     isempty(kernel.mesh.springs) && return vec(nodes)
-    return [vec(nodes); vec(stack(constant_columns(kernel); dims = 1))]
+    start = [vec(nodes); vec(stack(constant_columns(kernel); dims = 1))]
+    return kernel.pulleys === nothing ? start : [start; vec(kernel.pulleys.values)]
 end
 
-"""The parameter `values` as two matrices, with a column for each free node, and for each segment."""
-function split_parameters(values, nfree)
-    count = NODE_ROWS * nfree
-    return reshape(view(values, 1:count), NODE_ROWS, nfree),
-           reshape(view(values, count+1:length(values)), SEGMENT_ROWS, :)
+"""The parameter `values` as three matrices, with a column for each free node, for each segment, and for each
+pulley."""
+function split_parameters(values, nfree, nsegments)
+    first_segment = NODE_ROWS * nfree + 1
+    first_pulley = first_segment + SEGMENT_ROWS * nsegments
+    return reshape(view(values, 1:first_segment-1), NODE_ROWS, nfree),
+           reshape(view(values, first_segment:first_pulley-1), SEGMENT_ROWS, nsegments),
+           reshape(view(values, first_pulley:length(values)), PULLEY_ROWS, :)
 end
+split_parameters(values, k::SpringKernel) = split_parameters(values, length(k.inv_mass), length(k.mesh.springs))
 
 """The values of the free node `f`: one over its mass [1/kg], its world-frame damping [Ns/m] and its drag
 coefficient times the area [m²]. `nodes` is a kernel, or the first matrix of [`split_parameters`](@ref)."""
@@ -248,11 +278,11 @@ Base.@propagate_inbounds node_values(nodes::AbstractMatrix, f) =
     (; inv_mass = 1 / nodes[1, f], damping = SVector(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f],
      cd_area = nodes[5, f])
 
-"""The nodes and the columns for [`accelerations`](@ref) from the parameter `values`. They are views and not copies,
-because this is called for each evaluation of the right-hand side."""
+"""The nodes, the columns and the ropes for [`accelerations`](@ref) from the parameter `values`. They are views
+and not copies, because this is called for each evaluation of the right-hand side."""
 function current_values(k::SpringKernel, values)
-    nodes, segments = split_parameters(values, length(k.inv_mass))
-    return nodes, segment_columns(k.mesh, k.drag, segments)
+    nodes, segments, ropes = split_parameters(values, k)
+    return nodes, segment_columns(k.mesh, k.drag, segments), ropes
 end
 
 """The [`constant_columns`](@ref) in the matrix `segments` of the parameters."""
@@ -262,11 +292,12 @@ segment_columns(_mesh, ::SegmentLaw, segments) = ntuple(r -> view(segments, r, :
 """The kernel `k` with a copy of other parameter `values`, see [`parameter_values`](@ref). It is slow: the tests use
 it to compare."""
 function with_parameter_values(k::SpringKernel, values)
-    nodes, segments = split_parameters(values, length(k.inv_mass))
+    nodes, segments, ropes = split_parameters(values, k)
     damping = [SVector{3, Float64}(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f] for f in axes(nodes, 2)]
     point_drag = PointDrag(k.point_drag.rho0, k.point_drag.height_gnd, k.point_drag.profile, nodes[5, :])
     mesh, law = with_segment_values(k.mesh, k.drag, segments)
-    return SpringKernel(mesh, 1 ./ nodes[1, :], damping, k.gravity, law, point_drag)
+    pulleys = k.pulleys === nothing ? nothing : RopePulleys(k.pulleys.segments, k.pulleys.is_leg, Matrix(ropes))
+    return SpringKernel(mesh, 1 ./ nodes[1, :], damping, k.gravity, law, point_drag, pulleys)
 end
 
 with_segment_values(mesh, ::Nothing, _segments) = mesh, nothing  # without segments
@@ -276,9 +307,12 @@ function with_segment_values(mesh, law::SegmentLaw, segments)
            SegmentLaw(law.rho0, law.height_gnd, law.profile, compression, compression_damping, width)
 end
 
-(k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real,
-                  values::AbstractVector) =
-    accelerations(k, position, velocity, wind, gravity, current_values(k, values)...)
+function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real,
+                           values::AbstractVector)
+    nodes, columns, ropes = current_values(k, values)
+    return accelerations(k, position, velocity, wind, gravity,
+                         live_nodes(k, k.pulleys, nodes, columns, ropes, position), columns, ropes)
+end
 
 """The size of a matrix, symbolic or not; an error if its shape is not known, which the code made
 by @register_array_symbolic allows for."""
@@ -300,11 +334,11 @@ end
 end
 
 """The System of two array equations of `kernel`. Its unknowns must be the positions of the free
-nodes, three each, then their velocities: the Jacobian and `final_position` rely on it. Its
+nodes and of the pulleys, `columns` with three each, then their velocities: the Jacobian and `final_position` rely on it. Its
 parameters are the `wind` and `gravity`, see [`wind_values`](@ref) and [`set_gravity!`](@ref), and for a
 kernel with drag of the nodes themselves its [`parameter_values`](@ref)."""
-function spring_system(kernel, nfree)
-    @variables position(t)[1:3, 1:nfree] velocity(t)[1:3, 1:nfree]
+function spring_system(kernel, columns)
+    @variables position(t)[1:3, 1:columns] velocity(t)[1:3, 1:columns]
     @parameters wind[1:3] = zeros(3) gravity = kernel.gravity
     count = 4
     parameters, numbers = Any[wind, gravity], Pair[wind => [1.0, 2.0, 3.0], gravity => 4.0]
@@ -335,14 +369,16 @@ wind_values(p::ModelingToolkit.MTKParameters) = view(p.tunable, 1:3)
 """Gravity [m/s²] in the parameters `p` of a problem or an integrator."""
 gravity_value(p::ModelingToolkit.MTKParameters) = p.tunable[4]
 
-"""The parameters of the free nodes and of the segments in the parameters `p` of a problem or an integrator, two
-matrices that can be changed, see [`split_parameters`](@ref). Only for a kernel with drag of the nodes themselves."""
-kernel_parameters(p::ModelingToolkit.MTKParameters, nfree) =
-    split_parameters(view(p.tunable, 5:length(p.tunable)), nfree)
+"""The parameters of the free nodes, of the segments and of the pulleys in the parameters `p` of a problem or an
+integrator, three matrices that can be changed, see [`split_parameters`](@ref). Only for a kernel with drag of the
+nodes themselves."""
+kernel_parameters(p::ModelingToolkit.MTKParameters, nfree, nsegments) =
+    split_parameters(view(p.tunable, 5:length(p.tunable)), nfree, nsegments)
 
-"""The nodes and the columns for [`accelerations`](@ref), from the parameters `p` if the `kernel` has them there."""
+"""The nodes, the columns and the ropes for [`accelerations`](@ref), from the parameters `p` if the `kernel` has them
+there."""
 current_values(kernel::SpringKernel, p::ModelingToolkit.MTKParameters) =
-    kernel.point_drag === nothing ? (kernel, constant_columns(kernel)) :
+    kernel.point_drag === nothing ? (kernel, constant_columns(kernel), nothing) :
     current_values(kernel, view(p.tunable, 5:length(p.tunable)))
 
 """The `kernel` with a copy of the values of the parameters `p`, if it has them there."""

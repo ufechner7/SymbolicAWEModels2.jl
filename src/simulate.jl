@@ -14,14 +14,16 @@ build_problem(model::SpringModel) = build_problem(SpringKernel(model), model.dur
 with the `velocities` [m/s], three numbers for each, by default at rest."""
 function build_problem(kernel::SpringKernel, duration, solver; velocities = nothing)
     m = kernel.mesh
-    nfree = free_count(m)
-    sys = spring_system(kernel, nfree)
+    sys = spring_system(kernel, moving_count(kernel))
     jac = SpringJacobian(kernel)
     generated = ODEFunction{true}(sys)
     tgrad(dT, _u, _p, _t) = (fill!(dT, 0.0); nothing)  # the system is autonomous
     f = ODEFunction{true}(generated.f; jac, tgrad, jac_prototype = jac.pattern,
                           sys = generated.sys, observed = generated.observed)
-    u0 = [reduce(vcat, m.start[m.free .> 0]); something(velocities, zeros(3nfree))]
+    # each pulley starts with the rest length of its first segment, and at rest
+    ropes = kernel.pulleys === nothing ? Float64[] :
+            reduce(vcat, [m.rest[first(legs)], 0.0, 0.0] for legs in kernel.pulleys.segments)
+    u0 = [reduce(vcat, m.start[m.free .> 0]); ropes; something(velocities, zeros(3free_count(m))); zero(ropes)]
     prob = ODEProblem(f, u0, (0.0, duration), ModelingToolkit.MTKParameters(sys, []))
     return startswith(solver, "dnordsieckbdf") ? implicit_problem(prob) : prob
 end

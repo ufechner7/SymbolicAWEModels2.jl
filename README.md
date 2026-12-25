@@ -77,8 +77,8 @@ The same simulation as a script, with timing. It uses the API of SymbolicAWEMode
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points
-and segments, without tethers, pulleys, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
+segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0:
 
@@ -100,10 +100,14 @@ poles, first at rest, then in the wind, then with the line tightened. Its files 
 
 The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
 
+The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a pulley, which rolls on a rope between two
+anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
+menu are `sim_pulley` and `plot_pulley`, which replays the last run in its own window, with a button to play and pause.
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
-and the values of a segment, such as its rest length. With a
+the values of a segment, such as its rest length, and those of a pulley, such as its brake. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
 ```julia
@@ -178,7 +182,12 @@ core (2, or that of the environment variable `CORE`), and saves a table of their
 `output/bench`. The error is the largest distance of any node from an accurate reference solution.
 The times of the runs include logging, also in the reports of the simulations: collecting the states at each sample in
 memory, but not writing the log file. The tables in `docs/` were made before that, without logging. `bench_saddle` does not log.
-`show_bench_table` shows the newest table there, whether of `bench_all` or of `bench_saddle`.
+`show_bench_table` shows the newest table there, whether of `bench_all`, `bench_pulley` or `bench_saddle`.
+
+The entry `bench_pulley`, or the script `examples/bench_pulley.jl`, compares this package with both backends of
+SymbolicAWEModels.jl for systems with 1 and 10 pulleys. The tolerances are adjusted so that all errors are equal, up to
+10 %. It needs an installed checkout of SymbolicAWEModels.jl next to this repository. Its settings are environment
+variables, listed at the start of the script.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
 in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or

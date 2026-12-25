@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# A menu to simulate, benchmark and plot the saddle form, and to run the example of the hanging line.
+# A menu to simulate, benchmark and plot the saddle form, and to run the examples of the
+# hanging line and of the pulley.
 # In a session of bin/run_julia, type `menu()`.
 
 using Pkg
@@ -23,6 +24,10 @@ sim_saddle() = include(joinpath(@__DIR__, "saddle_form.jl"))
 settings, but those in data/hanging_line. Leaves `sam` and `logger` in the session."""
 sim_hanging_line() = include(joinpath(@__DIR__, "hanging_line.jl"))
 
+"""Simulate a pulley on a rope between two anchors, as the example of SymbolicAWEModels.jl, with the settings in
+data/pulley. Leaves `sam` and `logger` in the session."""
+sim_pulley() = include(joinpath(@__DIR__, "pulley.jl"))
+
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
 function bench_saddle()
@@ -37,6 +42,9 @@ end
 """Compare the packages: run sim_casadi_clean and sim_saddle_clean, with SAW=true also sim_saw_clean, and write a table for
 show_bench_table."""
 bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
+
+"""Compare the speed of this package and of SymbolicAWEModels.jl for pulleys, in new processes."""
+bench_pulley() = include(joinpath(@__DIR__, "bench_pulley.jl"))
 
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
@@ -73,19 +81,19 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bench_saddle, bench_all or bin/bench in the web browser, or here if
+"""Show the newest table of bench_saddle, bench_all, bench_pulley or bin/bench in the web browser, or here if
 there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
-        println("No results in output/bench yet: run bench_saddle or bench_all first.")
+        println("No results in output/bench yet: run bench_saddle, bench_all or bench_pulley first.")
         return nothing
     end
     newest = first(splitext(maximum(files)))  # the names are timestamps
     table = Markdown.parse_file(joinpath(directory, "$newest.md"))
     page = joinpath(directory, "$newest.html")
-    write_page(page, "Saddle form benchmark $newest", table)
+    write_page(page, "Benchmark $newest", table)
     if open_browser(page)
         println("Opened output/bench/$newest.html in the web browser.")
     else
@@ -110,6 +118,12 @@ end
 function plot_hanging_line()
     isfile(joinpath(dirname(@__DIR__), "output", "hanging_line.arrow")) || sim_hanging_line()
     return open_plot("plot_hanging_line.jl")
+end
+
+"""Replay the last simulation of sim_pulley, also in a new Julia process."""
+function plot_pulley()
+    isfile(joinpath(dirname(@__DIR__), "output", "pulley.arrow")) || sim_pulley()
+    return open_plot("plot_pulley.jl")
 end
 
 """Run the script `name` of this folder, which opens a window, in a new Julia process."""
@@ -211,11 +225,14 @@ function saddle_menu()
                "sim_casadi:         the same as sim_saddle, but with CasADi from Python" => sim_casadi,
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
                "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
+               "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
+               "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
-               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line]
+               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line,
+               "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)
