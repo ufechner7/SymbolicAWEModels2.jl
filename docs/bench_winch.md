@@ -2,7 +2,8 @@
 
 Made with `examples/bench_winch.jl`: a mass of 10 kg on 1 or 3 tethers of 20 or 100 segments, each on a winch, in the wind.
 At equal errors, the fastest solver of this package is `Rodas5P_schur` in all cases, 3 to 7 times faster than the kernel
-backend of SymbolicAWEModels.jl. With the same method, `FBDF_schur` is 2.3 to 2.7 times faster. The backend monolith was only
+backend of SymbolicAWEModels.jl. With the same method, `FBDF_schur` is 2.3 to 2.7 times faster.
+`DNordsieckBDF_schur`, the default solver of the menu, is 2.8 times faster in all four cases. The backend monolith was only
 measured for the smallest system.
 
 At a tolerance of 1e-8, the positions of both packages are within 1e-6 m of the same accurate solution, for 1 and 3 winches
