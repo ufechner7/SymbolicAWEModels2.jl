@@ -76,8 +76,6 @@ result as setting the rest length of each segment.
 
 ### Step 2: Winch in the kernel and the Jacobian (done)
 
-`run_value` and `set_run_value!` for winches, from step 3, are done too.
-
 - `WinchModel` with the columns of the original, registered as `sam_winch`; missing values come from the settings.
 - Kernel, parameters and Jacobian as above. The brake keeps the speed for the release, as the pulleys do (`held_speeds`).
 - Errors, never ignored: a winch point that is not fixed, a tether on two winches, a pulley in a tether on a winch, other
@@ -86,7 +84,7 @@ result as setting the rest length of each segment.
 Done when the Jacobian agrees with ForwardDiff on the whole right-hand side, for one winch with one and with two tethers,
 two winches, and a winch together with a pulley; and when all six solvers give the same result.
 
-### Step 3: API and tests
+### Step 3: API and tests (done)
 
 - `next_step!(sam; set_values)`; `nothing` keeps the last ones. The multistep methods must not restart after a change.
 - `run_value` and `set_run_value!` for winches. A new `vel` is a jump of the state, so the solver restarts.

@@ -45,6 +45,8 @@ mutable struct PointLoads
     const tether_winches::Vector{Int}              # the winch of each, 0: none
     # of each segment on a winch: itself, its winch, its share of the length of the winch, half of the mass of a meter of it
     const reels::Vector{Tuple{Int, Int, Float64, Float64}}
+    const winch_points::Vector{Int}                # of each winch
+    const drums::Vector{NTuple{WINCH_ROWS, Float64}}  # the values of each winch; `set_torques!` changes them
     # the state
     time::Float64                                  # [s]
     gravity::Float64                               # [m/s²]
@@ -61,6 +63,7 @@ mutable struct PointLoads
     const drags::Vector{SVector{3, Float64}}
     const forces::Vector{SVector{3, Float64}}
     const tensions::Vector{Float64}
+    const pulls::Vector{SVector{3, Float64}}       # of the tethers of each winch at its point
 end
 
 """
@@ -361,18 +364,20 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
 end
 
 """
-    next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
-Simulate the next `dt` seconds. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
+Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors of all winches, positive to reel out.
+`nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
 step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
 """
-function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
     profile_settings(sam.set) == sam.profile_settings ||
         error("next_step!: the wind profile has changed, call init! again")
+    set_values === nothing || set_torques!(sam, set_values)
     wind = reference_wind(sam.set)
     if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
        sam.cd_tether != sam.set.cd_tether

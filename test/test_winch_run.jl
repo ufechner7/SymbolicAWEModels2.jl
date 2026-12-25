@@ -188,6 +188,38 @@ end
     @test winch(sam, :vel) == 0
 end
 
+@testset "set_values are the torques of the winches, $solver" for solver in ("FBDF", "Rodas5P", "DNordsieckBDF")
+    model() = (sam = winch_model(; SYSTEMS.two_winches..., solver); init!(sam; prn = false); sam)
+    sam, separate = model(), model()
+    for torques in ([-1.0, 0.5], nothing, [-1.0, 0.5], [0.5, 0.0])
+        next_step!(sam; set_values = torques, dt = 0.05)
+        torques === nothing || foreach((w, torque) -> set_winch!(separate, :set_value, torque, w), 1:2, torques)
+        next_step!(separate; dt = 0.05)
+        @test sam.integrator.p.tunable == separate.integrator.p.tunable
+        @test sam.integrator.u ≈ separate.integrator.u rtol = 1e-6
+    end
+    @test winch(sam, :set_value) == 0.5
+    # the steady torque is that without acceleration
+    @test winch_force(sam) == [norm(winch(sam, :force, w)) for w in 1:2]
+    foreach(w -> set_winch!(sam, :set_value, calc_steady_torque(sam)[w], w), 1:2)
+    @test [winch(sam, :acc, w) for w in 1:2] ≈ [0, 0] atol = 1e-12
+    for wrong in ([1.0], [1.0, 2.0, 3.0], [1.0, NaN])
+        @test_throws "set_values" next_step!(sam; set_values = wrong)
+    end
+    init!(sam; prn = false)
+    @test winch(sam, :set_value) == 0
+end
+
+@testset "set_values do not restart a multistep method" begin
+    steps = map((1, 0)) do change
+        sam = winch_model(; tol = 1e-6)
+        init!(sam; prn = false)
+        foreach(i -> next_step!(sam; set_values = [0.001 * change * i], dt = 0.02), 1:100)
+        sam.integrator.stats.naccept
+    end
+    @test steps[1] < 1.5 * steps[2]
+end
+
 @testset "SysState has the present length and tensions" begin
     allocated(state, sam) = @allocated update_sys_state!(state, sam)
     sam = winch_model(; SYSTEMS.pulley...)
@@ -200,6 +232,23 @@ end
     @test state.spring_force[1] == run_value(sam, :segments, :s1, :force)
     allocated(state, sam)  # can compile
     @test allocated(state, sam) == 0
+    logger = Logger(sam, 3; precision = Float64)
+    for i in 1:3
+        i == 3 && set_winch!(sam, :brake, true, :winch2)
+        next_step!(sam; set_values = [0.1i, -0.2i], dt = 0.02)
+        @test allocated(state, sam) == 0 || i == 3  # a change of the brake collects the parameters again
+        for (field, quantity) in ((:v_reelout, :vel), (:set_torque, :set_value), (:winch_acc, :acc),
+                                  (:winch_friction, :friction))
+            @test getproperty(state, field) ≈ [winch(sam, quantity, w) for w in 1:2]
+        end
+        @test state.winch_force ≈ winch_force(sam)
+        log!(logger, state)
+    end
+    @test state.v_reelout[2] != 0  # braked, but it keeps its speed
+    path = mktempdir()
+    save_log(logger, "winch"; path)
+    @test load_log("winch"; path).syslog.set_torque ≈ [[0.1, -0.2], [0.2, -0.4], [0.3, -0.6]]
+    @test_throws "winches" update_sys_state!(SysState(winch_model(; pulley = true)), sam)
 end
 
 @testset "a winch from YAML" begin

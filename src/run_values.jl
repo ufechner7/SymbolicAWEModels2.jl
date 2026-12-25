@@ -163,6 +163,7 @@ function collect_loads(sam)
     sam.loads === nothing || return sam.loads
     points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
     pulleys, tethers = eachindex(sam.definition.pulleys), eachindex(sam.definition.tethers)
+    winches = sam.definition.winches
     constants, masses = [segment_constants(sam, k) for k in segments], total_masses(sam)
     wind, profile = run_wind(sam)
     (; rho0, height_gnd) = sam.am
@@ -175,11 +176,12 @@ function collect_loads(sam)
                        [pulley_segments(sam, p) for p in pulleys],
                        [map(k -> rope_mass(sam, k), pulley_segments(sam, p)) for p in pulleys],
                        [start_length(sam, i) for i in tethers], [tether_winch(sam, i) for i in tethers], winch_reels(sam),
+                       Int[winch.winch_point for winch in winches], [winch_values(sam, w) for w in eachindex(winches)],
                        0.0, sam.set.g_earth, wind, vectors(), vectors(),
-                       [rope_state(sam, p) for p in 1:length(pulleys)+length(sam.definition.winches)],
+                       [rope_state(sam, p) for p in 1:length(pulleys)+length(winches)],
                        unstretched_length(sam), copy(constants), copy(masses),
                        [last(live_rest_length(sam, k)) for k in segments],
-                       vectors(), vectors(), zeros(length(segments)))
+                       vectors(), vectors(), zeros(length(segments)), zeros(SVector{3, Float64}, length(winches)))
     # before `init!`, the definition and the settings can still change
     sam.integrator === nothing || (sam.loads = loads)
     return loads
@@ -247,7 +249,8 @@ end
 
 """The forces on all points [N], also on the fixed ones: the air drag, with half of that of each segment, and the
 net force of it, the segments and the weight. The damping of the points is not a force here, as in
-SymbolicAWEModels.jl. Also the tension of all segments [N]. During a run, the next call overwrites the result."""
+SymbolicAWEModels.jl. Also the tension of all segments and the pull of the tethers at each
+winch [N]. During a run, the next call overwrites the result."""
 function point_loads!(sam)
     loads = collect_loads(sam)
     read_state!(loads, sam)
@@ -277,6 +280,14 @@ function sum_loads!(loads)
         forces[b] -= pull
     end
     forces .+= drags
+    fill!(loads.pulls, zero(eltype(loads.pulls)))
+    for (k, w, _, _) in loads.reels
+        a, b = loads.ends[k]
+        loads.winch_points[w] in (a, b) || continue
+        delta = positions[b] - positions[a]
+        pull = tensions[k] * delta / norm(delta)
+        loads.pulls[w] += a == loads.winch_points[w] ? pull : -pull
+    end
     return nothing
 end
 
@@ -413,17 +424,25 @@ function winch_speed(sam, w)
 end
 
 """The sum of the spring forces of the tethers of winch `w` at its point [N], negated as in SymbolicAWEModels.jl."""
-function winch_force_vector(sam, w)
-    (; tensions, positions, ends, reels) = point_loads!(sam)
-    winch_point = sam.definition.winches[w].winch_point
-    force = zero(SVector{3, Float64})
-    for (k, winch, _, _) in reels
-        winch == w && winch_point in ends[k] || continue
-        a, b = ends[k]
-        away = a == winch_point ? positions[b] - positions[a] : positions[a] - positions[b]
-        force -= tensions[k] * away / norm(away)
+winch_force_vector(sam, w) = -point_loads!(sam).pulls[w]
+
+"""
+    winch_force(sam::SymbolicAWEModel)
+
+The force of the tethers on each winch [N].
+"""
+winch_force(sam::SymbolicAWEModel) = norm.(point_loads!(sam).pulls)
+
+"""
+    calc_steady_torque(sam::SymbolicAWEModel)
+
+The torque of the motor [Nm] with which each winch would not accelerate now.
+"""
+function calc_steady_torque(sam::SymbolicAWEModel)
+    return map(eachindex(sam.definition.winches)) do w
+        ratio = winch_parameter(sam, w, :drum_radius) / winch_parameter(sam, w, :gear_ratio)
+        first(present_winch_rates(sam, w)) - ratio * norm(winch_force_vector(sam, w))
     end
-    return force
 end
 
 """The friction torque [Nm] and the acceleration [m/s²] of winch `w`."""
@@ -672,6 +691,26 @@ function set_rope_state!(sam, p, quantity, value)
         sam.integrator.u[rate] = value
     end
     sam.state_changed = true
+    return nothing
+end
+
+"""Set the torques of the motors of all winches [Nm]. During a run, a controller does so with each step: so it writes
+only these numbers, and keeps the loads."""
+function set_torques!(sam, torques)
+    winches = sam.definition.winches
+    length(torques) == length(winches) ||
+        error("next_step!: $(length(winches)) set_values expected, one for each winch, got $(length(torques))")
+    all(isfinite, torques) || error("next_step!: the set_values must be finite, not $torques")
+    values, changed = last(run_parameters(sam)).values, false
+    for (w, torque) in enumerate(torques)
+        values[1, w] == torque && continue
+        values[1, w] = torque
+        sam.parameters[(:winches, w, :set_value)] = Float64(torque)
+        sam.loads === nothing || (sam.loads.drums[w] = winch_values(sam, w))
+        changed = true
+    end
+    # as in `next_step!`: the multistep methods must not restart
+    changed && derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
     return nothing
 end
 

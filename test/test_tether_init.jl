@@ -3,8 +3,8 @@
 
 # test_tether_init.jl - Tether initial length scaling tests
 #
-# Copied from SymbolicAWEModels.jl. Changed: the name of the package, `place!` comes from KiteGeometry, the two systems
-# that a `SymbolicAWEModel` is built from have no winch, the test of `init_tether_force` uses Hooke's law instead of
+# Copied from SymbolicAWEModels.jl. Changed: the name of the package, `place!` comes from KiteGeometry, the
+# test of `init_tether_force` uses Hooke's law instead of
 # `segment_spring_force`, and the last testset has no choice of a backend. Left out are the tests with bodies, wings and
 # tubes (9, 10, 11 and 11b).
 #
@@ -48,6 +48,11 @@ tethers:
             density, init_stretched_length]
   data:
     - [main_tether, ground, top, 2, test_mat, 200.0]
+
+winches:
+  headers: [name, tether_idxs, winch_point]
+  data:
+    - [main_winch, [main_tether], ground]
 """
 
 # Route 1 tether (explicit segments) with init_stretched_length in YAML
@@ -80,6 +85,11 @@ tethers:
   headers: [name, segment_idxs, init_stretched_length]
   data:
     - [main_tether, [s1, s2], 200.0]
+
+winches:
+  headers: [name, tether_idxs, winch_point]
+  data:
+    - [main_winch, [main_tether], ground]
 """
 
 # Route 2 with downstream point connected via bridle (non-tether segment)

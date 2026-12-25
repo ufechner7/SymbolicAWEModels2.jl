@@ -7,7 +7,8 @@
 There is always one oriented frame."""
 sysstate_counts(sam) =
     length(sam.definition.points),
-    (wings = 0, orients = 1, deflections = 0, pulleys = length(sam.definition.pulleys), winches = 0,
+    (wings = 0, orients = 1, deflections = 0, pulleys = length(sam.definition.pulleys),
+     winches = length(sam.definition.winches),
      tethers = length(sam.definition.tethers), segments = length(sam.definition.segments), panels = 0)
 
 """
@@ -38,8 +39,9 @@ end
 
 Write the present state of `sam` into `state`: the time, the wind of the settings, and of each point, also of the
 fixed ones, the position, multiplied by `zoom`, the velocity, the air drag, the net force without the damping,
-and the wind, the tension of each segment, the length of rope in the first segment of each pulley with its rate, and the
-unstretched length of each tether. The air drag of a point has half of that of each of its segments.
+and the wind, the tension of each segment, the length of rope in the first segment of each pulley with its rate, the
+unstretched length of each tether, and of each winch the speed, the force of its tethers, the torque of the motor, the
+acceleration and the friction torque. The air drag of a point has half of that of each of its segments.
 During a run, it allocates nothing, but for the first call and the first one after a change of a parameter.
 """
 function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
@@ -59,6 +61,14 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     length(state.l_tether) == length(loads.tether_lengths) ||
         error("the SysState has $(length(state.l_tether)) tethers, but the model $(length(loads.tether_lengths))")
     copyto!(state.l_tether, loads.tether_lengths)
+    length(state.v_reelout) == length(loads.drums) ||
+        error("the SysState has $(length(state.v_reelout)) winches, but the model $(length(loads.drums))")
+    for (w, drum) in enumerate(loads.drums)
+        p = length(loads.pulleys) + w
+        speed = shown_speed(sam, p, last(loads.ropes[p]))
+        state.v_reelout[w], state.winch_force[w], state.set_torque[w] = speed, norm(loads.pulls[w]), first(drum)
+        state.winch_friction[w], state.winch_acc[w] = winch_rates(drum, speed, loads.pulls[w])
+    end
     copyto!(state.v_wind_gnd, sam.set.wind_vec)  # not .=, which allocates here
     state.time = loads.time
     for i in eachindex(positions)
