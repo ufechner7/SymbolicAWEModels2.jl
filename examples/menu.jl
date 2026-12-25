@@ -114,7 +114,7 @@ function plot_saddle()
     return open_plot("plot_saddle.jl")
 end
 
-"""Plot the last simulation of sim_hanging_line, also in a new Julia process."""
+"""Plot and replay the last simulation of sim_hanging_line, also in a new Julia process."""
 function plot_hanging_line()
     isfile(joinpath(dirname(@__DIR__), "output", "hanging_line.arrow")) || sim_hanging_line()
     return open_plot("plot_hanging_line.jl")
@@ -231,7 +231,7 @@ function saddle_menu()
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
-               "plot_hanging_line:  plot the last simulation of sim_hanging_line" => plot_hanging_line,
+               "plot_hanging_line:  plot and replay the last simulation of sim_hanging_line" => plot_hanging_line,
                "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley]
     menu = RadioMenu([first.(entries); "quit"])
     while true

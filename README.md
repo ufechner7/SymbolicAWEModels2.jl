@@ -97,11 +97,12 @@ poles, first at rest, then in the wind, then with the line tightened. Its files 
 ./bin/run_julia examples/hanging_line.jl
 ```
 
-The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots the last run in its own window.
+The entry `sim_hanging_line` of the menu runs it too, and `plot_hanging_line` plots and replays the last run
+in its own window, with a button to play and pause.
 
 The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a pulley, which rolls on a rope between two
 anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
-menu are `sim_pulley` and `plot_pulley`, which replays the last run in its own window, with a button to play and pause.
+menu are `sim_pulley` and `plot_pulley`, which replays the last run in the same way.
 
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
