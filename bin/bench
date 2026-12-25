@@ -13,7 +13,7 @@
 #
 # Settings are passed as environment variables:
 #   GRID           grid sizes (default "3 4 5"; the mesh files are in data/saddle_form)
-#   SOLVER         fbdf, rodas5p, dnordsieckbdf, or one of them with _schur (default "fbdf fbdf_schur")
+#   SOLVER         fbdf, rodas5p, dnordsieckbdf, or one of them with _schur (default "fbdf fbdf_schur dnordsieckbdf_schur")
 #   PROBLEM        normal: the settings and parameters in data/saddle_form (default)
 #                  bench: that of mtk-casadi-bench, with pre-stretched springs, without drag and
 #                  mass of the springs, and with tolerances of 1e-6; see examples/saddle_model.jl
@@ -34,7 +34,7 @@ case "${1:-}" in
 esac
 
 GRID=${GRID:-3 4 5}
-SOLVER=${SOLVER:-fbdf fbdf_schur}
+SOLVER=${SOLVER:-fbdf fbdf_schur dnordsieckbdf_schur}
 PROBLEM=${PROBLEM:-normal}
 REPEATS=${REPEATS:-3}
 CORE=${CORE:-2}

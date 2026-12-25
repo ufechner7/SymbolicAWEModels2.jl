@@ -6,7 +6,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs in a uniform wind, without tethers or wings. The API will change.
+> and springs in the wind, with pulleys, tethers and winches, but without wings. The API will change.
 > For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl).
 
@@ -66,7 +66,8 @@ run_value(sam, :points, :lamp, :pos_w)
 ```
 
 This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+segments, pulleys, tethers and torque-controlled winches, without wings. The length of a tether can change during a run, with
+`set_unstretched_length!(sam, :name, length)`, and `next_step!(sam; set_values = [torque])` sets the torque of each winch [Nm]. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0.
 
@@ -104,10 +105,14 @@ The script `examples/pulley.jl` is that of SymbolicAWEModels.jl: a mass below a 
 anchors. It builds the system in code, with `system_definition`, instead of reading it from a file. The entries of the
 menu are `sim_pulley` and `plot_pulley`, which replays the last run in the same way.
 
+The script `examples/winch.jl` is a mass on a tether from a winch, whose motor lowers and lifts it, until the brake holds
+it. The torque comes from `next_step!(sam; set_values = [torque])`. The entries of the menu are `sim_winch` and
+`plot_winch`. How fast such systems are is in [docs/bench_winch.md](docs/bench_winch.md).
+
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
-the values of a segment, such as its rest length, and those of a pulley, such as its brake. With a
+the values of a segment, such as its rest length, and those of a pulley or a winch, such as its brake. With a
 `Logger`, the states are saved in the format of KiteUtils.jl:
 
 ```julia

@@ -1,9 +1,11 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments and pulleys: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers and winches: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
-`log!`, `save_log` and `load_log`. A script that uses only these functions, with free and fixed points, segments and pulleys, should need no
+`log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
+`winch_force` and `calc_steady_torque`. A script that uses only these
+functions, with free and fixed points, segments, pulleys, tethers and winches, should need no
 change except the name of the package, unless one of the differences below matters to it.
 
 Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
@@ -22,7 +24,7 @@ Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called 
 | Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
 | Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`. The model is built anew each time, and not saved to a file. |
-| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `dt`, and `vsm_interval`, which has no effect without a wing. |
+| Options of `next_step!` | `set_values`, `dt`, `vsm_interval` and others. | `set_values`, `dt`, and `vsm_interval`, which has no effect without a wing. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
 
 To continue a run from its current state in this package, do not call `init!`. To start a new run from the state of
@@ -39,16 +41,31 @@ less the friction, and stiffness, damping and mass of each segment follow its pr
 `brake` and `friction_epsilon` can be set during a run. `examples/pulley.jl` is that of the original; at a tolerance of
 1e-8, the positions of both packages differ by less than 1e-7 m.
 
+A tether without a winch has the same model as in the original: its segments share its unstretched length equally, and
+stiffness, damping and mass of each segment follow. The `len` of a tether can be set before and after `init!`, and later
+calls of `init!` keep it. To set the `rest_length` of one of its segments is an error.
+
+A winch has the model of the `TorqueWinch` of the original, and reels all its tethers with the same speed. At a tolerance
+of 1e-8, two winches with three tethers, one of them braked for a while, gave the same positions as in the original within
+1e-6 m after 2 s. `set_run_value!` of the `vel` of a winch, and of the `len` of a tether on a winch, acts at once, and the
+solver restarts with the next step. The other values of a winch, also the `set_values` of
+`next_step!`, hold until the next `init!`, after which the torque is 0. The original
+keeps the torque. After `init!`, a winch starts with its `init_vel`.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
-- a definition with tethers, winches, wings, bodies or tubes, or with a block of an unknown name
+- a definition with wings, bodies or tubes, or with a block of an unknown name
 - points with a negative `area` or `drag_coeff`
 - points with `fix_sphere`, `fix_static` or an `apparent_mass`
 - free points without any mass, neither an `extra_mass` nor a segment with a density
 - segments with a force law, that is a function as `unit_stiffness`
 - pulleys of another type than `DYNAMIC`, two pulleys that share a segment, and a rope over a pulley without any mass
+- a tether without segments, and a segment that is in two tethers, or in a tether and a pulley
+- a winch with other dynamics than `TorqueWinch`, with a `winch_point` that is not fixed, or where one of its tethers does
+  not start or end, and a tether on two winches
+- a tether on a winch that is shorter than 1 mm, also when it is reeled in: the run stops there with an error
 - segments without a diameter or with a rest length of zero
 - `profile_law` 4 and 5 (`CUSTOM_LOG` and `CUSTOM_EXP`), if there is wind
 - a change of the wind profile during a run, that is of `profile_law`, `h_ref`, `alpha` or `z0`, and for the law 6 of
@@ -58,4 +75,4 @@ These functions and options of the original do not exist here, among others: `up
 `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `PerPointWind`, the external force on a point (`ext_force_w`),
 and the choice of a backend.
 
-`body_frame_damping` can be read, but has no effect, because it needs a wing. To set it during a run is an error.
+`body_frame_damping` of a point can be read, and a tether can have one, but has no effect, because it needs a wing. To set it during a run is an error.

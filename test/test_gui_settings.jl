@@ -42,7 +42,7 @@ include(joinpath(dirname(@__DIR__), "examples", "gui_settings.jl"))
     end
     # the real default has every setting that the scripts read
     default = read(gui_file() * ".default", String)
-    for key in ("solver", "grid", "prestretch", "dyneema", "tolerance", "runs", "saw_backend",
+    for key in ("solver", "grid", "prestretch", "dyneema", "tolerance", "runs",
                 "saw_tolerance", "casadi_tolerance", "v_wind", "wind_interval")
         @test occursin(gui_pattern(key), default)
     end

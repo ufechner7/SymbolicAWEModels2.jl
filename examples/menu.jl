@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # A menu to simulate, benchmark and plot the saddle form, and to run the examples of the
-# hanging line and of the pulley.
+# hanging line, of the pulley and of the winch.
 # In a session of bin/run_julia, type `menu()`.
 
 using Pkg
@@ -28,6 +28,10 @@ sim_hanging_line() = include(joinpath(@__DIR__, "hanging_line.jl"))
 data/pulley. Leaves `sam` and `logger` in the session."""
 sim_pulley() = include(joinpath(@__DIR__, "pulley.jl"))
 
+"""Simulate a mass that a winch lowers and lifts, with the selected solver and the settings in data/winch. Leaves `sam`
+and `logger` in the session."""
+sim_winch() = include(joinpath(@__DIR__, "winch.jl"))
+
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
 function bench_saddle()
@@ -45,6 +49,9 @@ bench_all() = include(joinpath(@__DIR__, "bench_all.jl"))
 
 """Compare the speed of this package and of SymbolicAWEModels.jl for pulleys, in new processes."""
 bench_pulley() = include(joinpath(@__DIR__, "bench_pulley.jl"))
+
+"""The same as [`bench_pulley`](@ref) for winches."""
+bench_winch() = include(joinpath(@__DIR__, "bench_winch.jl"))
 
 const PAGE_STYLE = """
     :root { color-scheme: light dark; }
@@ -81,13 +88,13 @@ function open_browser(file)
     return true
 end
 
-"""Show the newest table of bench_saddle, bench_all, bench_pulley or bin/bench in the web browser, or here if
+"""Show the newest table of bench_saddle, bench_all, bench_pulley, bench_winch or bin/bench in the web browser, or here if
 there is none to open."""
 function show_bench_table()
     directory = joinpath(dirname(@__DIR__), "output", "bench")
     files = isdir(directory) ? filter(endswith(".md"), readdir(directory)) : String[]
     if isempty(files)
-        println("No results in output/bench yet: run bench_saddle, bench_all or bench_pulley first.")
+        println("No results in output/bench yet: run one of the benchmarks first.")
         return nothing
     end
     newest = first(splitext(maximum(files)))  # the names are timestamps
@@ -126,6 +133,12 @@ function plot_pulley()
     return open_plot("plot_pulley.jl")
 end
 
+"""Replay the last simulation of sim_winch, also in a new Julia process."""
+function plot_winch()
+    isfile(joinpath(dirname(@__DIR__), "output", "winch.arrow")) || sim_winch()
+    return open_plot("plot_winch.jl")
+end
+
 """Run the script `name` of this folder, which opens a window, in a new Julia process."""
 function open_plot(name)
     script = joinpath(@__DIR__, name)
@@ -151,7 +164,7 @@ function select_setting(key, options)
     return nothing
 end
 
-"""Select the solver of sim_saddle."""
+"""Select the solver of sim_saddle, sim_winch and sim_winch_clean."""
 select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur"])
 
 """Select if the springs of sim_saddle are pre-stretched."""
@@ -187,9 +200,6 @@ error: its solver Rodas5P is more accurate than FBDF at the same tolerance."""
 select_casadi_tolerance() =
     select_setting("casadi_tolerance", ["same", "0.01", "0.005", "0.0016", "0.001", "0.0001", "8e-5", "1e-5", "1e-6"])
 
-"""Select the backend of SymbolicAWEModels.jl for sim_saw."""
-select_saw_backend() = select_setting("saw_backend", ["monolith", "kernel"])
-
 """Select how often sim_saddle runs the simulation. With more than one run it reports the best time."""
 select_runs() = select_setting("runs", ["1", "3", "5", "10", "20", "50"])
 
@@ -206,7 +216,7 @@ function reset_defaults()
 end
 
 function saddle_menu()
-    entries = ["select_solver:      select the solver of sim_saddle" => select_solver,
+    entries = ["select_solver:      select the solver of sim_saddle and sim_winch" => select_solver,
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
                "select_dyneema:     select if the springs are of Dyneema, much stiffer and always pre-stretched" => select_dyneema,
@@ -215,7 +225,6 @@ function saddle_menu()
                "select_tolerance:   select the absolute and relative tolerance of the solver" => select_tolerance,
                "select_saw_tolerance: select another tolerance for sim_saw" => select_saw_tolerance,
                "select_casadi_tolerance: select another tolerance for sim_casadi" => select_casadi_tolerance,
-               "select_saw_backend: select the backend of sim_saw" => select_saw_backend,
                "select_runs:        select the number of runs of sim_saddle" => select_runs,
                "reset_defaults:     set all settings to those of data/gui.yml.default" => reset_defaults,
                "sim_saddle:         run a single simulation" => sim_saddle,
@@ -226,13 +235,18 @@ function saddle_menu()
                "sim_casadi_clean:   the same as sim_casadi, but compile the C code again" => sim_casadi_clean,
                "sim_hanging_line:   simulate a lamp on a line, with its own settings" => sim_hanging_line,
                "sim_pulley:         simulate a pulley on a rope between two anchors, with its own settings" => sim_pulley,
+               "sim_winch:          simulate a mass that a winch lowers and lifts, with its own settings but the selected solver" => sim_winch,
+               "sim_winch_clean:    delete the native code cache, then run sim_winch in a new process" => sim_winch_clean,
+               "sim_winch_saw_clean: the same as sim_winch_clean, but with SymbolicAWEModels.jl and FBDF" => sim_winch_saw_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
+               "bench_winch:        compare SymbolicAWEModels.jl and this package for winches" => bench_winch,
                "show_bench_table:   show the newest result table in the web browser" => show_bench_table,
                "plot_saddle:        plot the last simulation of the saddle form in 3D" => plot_saddle,
                "plot_hanging_line:  plot and replay the last simulation of sim_hanging_line" => plot_hanging_line,
-               "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley]
+               "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley,
+               "plot_winch:         replay the last simulation of sim_winch" => plot_winch]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

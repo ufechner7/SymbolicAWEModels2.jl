@@ -1,21 +1,26 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Time a simulation with pulleys, for bench_pulley.jl. It runs with SymbolicAWEModels2 and, in the project of a checkout
-# of it, with SymbolicAWEModels.jl:
+# Time a simulation of a system with pulleys or winches, for bench_pulley.jl and bench_winch.jl. It runs with
+# SymbolicAWEModels2 and, in the project of a checkout of it, with SymbolicAWEModels.jl:
 #
-#     julia --project=<project> examples/pulley_speed.jl <package> <pulleys> <tolerance> <runs> <reference> [<error>]
+#     julia --project=<project> examples/system_speed.jl <package> <system> <tolerance> <runs> <reference> [<error>]
 #
-# The package is that of one of the cases in bench_pulley.jl, such as SymbolicAWEModels2:FBDF_schur or
-# SymbolicAWEModels:kernel. One pulley is the system of pulley.jl. More of them are a row of such systems, 1 m apart, with
-# different masses that are joined by ropes.
+# The package is that of one of the cases in the two scripts, such as SymbolicAWEModels2:FBDF_schur or
+# SymbolicAWEModels:kernel. The system is one of these:
+#
+#     pulley:<n>      one pulley is the system of pulley.jl. More of them are a row of such systems, 1 m apart, with
+#                     different masses that are joined by ropes.
+#     winch:<n>x<m>   a mass of 10 kg on n tethers of m segments, each on a winch 100 m above it. The torque of the motors
+#                     is less than that at rest, so that the mass sinks. The wind blows the tethers aside.
 #
 # The reference is a file with the positions of all points at each sample. If it does not exist, this script writes it, and
 # measures nothing. The error is the largest distance [m] of any point, at any sample, from the reference. If one is given,
 # the tolerance is adjusted until the simulation has this error, see `matching_tolerance`.
 
 const PACKAGE, OPTION = String.(split(ARGS[1], ':'))
-const N_PULLEYS, TOLERANCE, RUNS = parse(Int, ARGS[2]), parse(Float64, ARGS[3]), parse(Int, ARGS[4])
+const KIND, SIZE = String.(split(ARGS[2], ':'))
+const TOLERANCE, RUNS = parse(Float64, ARGS[3]), parse(Int, ARGS[4])
 const REFERENCE, TARGET = ARGS[5], length(ARGS) > 5 ? parse(Float64, ARGS[6]) : nothing
 const STEPS = 100  # samples of 1 / set.sample_freq
 
@@ -51,20 +56,53 @@ function pulley_row(n, set)
     return (; points, segments, pulleys)
 end
 
-"""The initialised model."""
+"""A mass on `n` tethers of `m` segments, each with a winch, see the start of this file."""
+function winch_rig(n, m, set)
+    set.v_wind, set.upwind_dir, set.profile_law, set.cd_tether = 8.0, -90.0, 0, 0.958
+    set.drum_radius, set.gear_ratio, set.inertia_total, set.f_coulomb, set.c_vf = 0.1, 1.0, 0.1, 5.0, 3.0
+    mass = [0.0, 0.0, 100.0]
+    points, segments = [Point(; name = :mass, pos_ENU = mass, extra_mass = 10.0)], KiteGeometry.Segment[]
+    tethers, winches = KiteGeometry.Tether[], KiteGeometry.Winch[]
+    for w in 1:n
+        radius = n == 1 ? 0.0 : 30.0
+        drum = [radius * cospi(2w / n), radius * sinpi(2w / n), 200.0]
+        name(i) = i == m ? :mass : Symbol(:point, w, :_, i)
+        for i in 0:m-1
+            push!(points, Point(; name = name(i), pos_ENU = drum + i / m * (mass - drum), fixed = i == 0))
+        end
+        lines = [KiteGeometry.line_segment(Symbol(:line, w, :_, i), (name(i - 1), name(i)), set; diameter = 0.004,
+                                           unit_stiffness = 1e5, density = 724.0,
+                                           model = SegmentSpring(; unit_damping = 500.0)) for i in 1:m]
+        append!(segments, lines)
+        push!(tethers, KiteGeometry.Tether(; name = Symbol(:tether, w), segments = [line.name for line in lines]))
+        push!(winches, KiteGeometry.Winch(; name = Symbol(:winch, w), tethers = [Symbol(:tether, w)],
+                                          winch_point = name(0)))
+    end
+    return (; points, segments, tethers, winches)
+end
+
+"""The torques of the winches [Nm], and the rows of the system."""
+function rows(set)
+    KIND == "pulley" && return nothing, pulley_row(parse(Int, SIZE), set)
+    n, m = parse.(Int, split(SIZE, 'x'))
+    return fill(-8.0 / n, n), winch_rig(n, m, set)
+end
+
+"""The initialised model, and the torques of its winches."""
 function build(tolerance)
     set = Settings("system.yaml")
     set.abs_tol = set.rel_tol = tolerance
     set.solver = PACKAGE == "SymbolicAWEModels2" ? OPTION : "FBDF"
-    sam = new_model(set, system_definition("pulley_row", set; pulley_row(N_PULLEYS, set)...))
+    set_values, system = rows(set)
+    sam = new_model(set, system_definition("$(KIND)_$SIZE", set; system...))
     init!(sam; prn = false)
-    return sam
+    return sam, set_values
 end
 
 """Simulate all samples, and call `at_sample` after each."""
-function fly!(sam, at_sample = Returns(nothing))
+function fly!((sam, set_values), at_sample = Returns(nothing))
     for step in 1:STEPS
-        next_step!(sam; vsm_interval = 0)
+        next_step!(sam; set_values, vsm_interval = 0)
         at_sample(step)
     end
     return nothing
@@ -72,8 +110,9 @@ end
 
 """The positions of all points at each sample: [coordinate, point, sample]."""
 function flown_positions(tolerance)
-    sam, positions = build(tolerance), zeros(3, 4N_PULLEYS, STEPS)
-    fly!(sam, step -> foreach(i -> positions[:, i, step] = run_value(sam, :points, i, :pos_w), axes(positions, 2)))
+    model = sam, _ = build(tolerance)
+    positions = zeros(3, length(sam.definition.points), STEPS)
+    fly!(model, step -> foreach(i -> positions[:, i, step] = run_value(sam, :points, i, :pos_w), axes(positions, 2)))
     return positions
 end
 
@@ -83,7 +122,8 @@ max_error(tolerance, reference) = maximum(sqrt.(sum(abs2, flown_positions(tolera
 so that several tolerances match, with different numbers of steps. Of a series of tolerances around `start`, this is the
 median of those that match, to be neither a lucky nor an unlucky one."""
 function matching_tolerance(target, start, reference)
-    for ratio in (1.05, 1.01)  # the second series only if the first one has no match
+    # the next series only if the last one has no match. Large systems take longer, so they start with fewer tolerances.
+    for ratio in (KIND == "pulley" ? (1.05, 1.01) : (1.15, 1.05, 1.01))
         steps = round(Int, log(100) / log(ratio))
         series = [start * 10 / ratio^k for k in 0:round(Int, 1.5steps)]  # from 10 start to start / 100
         matches = filter(tolerance -> abs(max_error(tolerance, reference) / target - 1) <= 0.1, series)
@@ -99,17 +139,17 @@ set_data_path(data)
 
 """Measure the times, and print them with the tolerance and the error."""
 function measure()
-    setup = @elapsed sam = build(TOLERANCE)
-    first_run = @elapsed fly!(sam)
-    reference = reshape(collect(reinterpret(Float64, read(REFERENCE))), 3, 4N_PULLEYS, STEPS)
+    setup = @elapsed model = build(TOLERANCE)
+    first_run = @elapsed fly!(model)
+    reference = reshape(collect(reinterpret(Float64, read(REFERENCE))), 3, :, STEPS)
     tolerance = TARGET === nothing ? TOLERANCE : matching_tolerance(TARGET, TOLERANCE, reference)
     best = Inf
     for _ in 1:RUNS  # each from the start, which is not timed
-        sam = build(tolerance)
+        model = build(tolerance)
         GC.gc()
-        best = min(best, @elapsed fly!(sam))
+        best = min(best, @elapsed fly!(model))
     end
-    stats = sam.integrator.stats
+    stats = first(model).integrator.stats
     println("RESULT ", join((setup, first_run, best, stats.naccept, stats.nreject, tolerance,
                              max_error(tolerance, reference)), ' '))
     return nothing

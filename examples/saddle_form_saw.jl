@@ -6,8 +6,7 @@
 #
 #     julia --project=../SymbolicAWEModels.jl examples/saddle_form_saw.jl
 #
-# The setting saw_backend selects its backend: monolith or kernel (the default). If given,
-# the first argument replaces it, as in bench_all.jl. The kernel backend is closer to
+# The first argument selects its backend: kernel (the default) or monolith, as in bench_all.jl. The kernel backend is closer to
 # SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
 # It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting
 # saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
@@ -99,7 +98,7 @@ name = "saddle_gridsize$(gui_setting("grid")).yaml"
 dyneema = parse(Bool, gui_setting("dyneema"))
 prestretch = dyneema || parse(Bool, gui_setting("prestretch"))  # as in saddle_model.jl
 tolerance = own_tolerance("saw_tolerance")
-backend_name = get(() -> gui_setting("saw_backend"), ARGS, 1)
+backend_name = get(ARGS, 1, "kernel")
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :
           error("the backend must be monolith or kernel, not $backend_name")
 runs = parse(Int, gui_setting("runs"))

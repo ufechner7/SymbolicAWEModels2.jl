@@ -3,7 +3,8 @@
 
 # The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
 # `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
-# and fixed points, the segments between them, and pulleys. What is not supported is an error, and never ignored silently.
+# and fixed points, the segments between them, pulleys, tethers and winches. What is not supported is an error, and
+# never ignored silently.
 
 """The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
 [`calc_rho`](@ref)."""
@@ -40,14 +41,21 @@ mutable struct PointLoads
     const law::SegmentLaw                          # without the values of the segments, which are in `constants`
     const pulleys::Vector{NTuple{2, Int}}          # the two segments of each
     const rope_masses::Vector{NTuple{2, Float64}}  # half of the mass of a meter of each of them [kg/m]
+    const start_lengths::Vector{Float64}           # of the tethers, unstretched [m]
+    const tether_winches::Vector{Int}              # the winch of each, 0: none
+    # of each segment on a winch: itself, its winch, its share of the length of the winch, half of the mass of a meter of it
+    const reels::Vector{Tuple{Int, Int, Float64, Float64}}
+    const winch_points::Vector{Int}                # of each winch
+    const drums::Vector{NTuple{WINCH_ROWS, Float64}}  # the values of each winch; `set_torques!` changes them
     # the state
     time::Float64                                  # [s]
     gravity::Float64                               # [m/s²]
     wind::SVector{3, Float64}                      # see `reference_wind`
     const positions::Vector{SVector{3, Float64}}   # [m]
     const velocities::Vector{SVector{3, Float64}}  # [m/s]
-    const ropes::Vector{NTuple{2, Float64}}        # of each pulley, see `rope_state`
-    # as `constants` and `masses`, but with the present lengths of the segments of the pulleys
+    const ropes::Vector{NTuple{2, Float64}}        # of each pulley, then of each winch, see `rope_state`
+    const tether_lengths::Vector{Float64}          # unstretched [m]
+    # as `constants` and `masses`, but with the present lengths of the segments of the pulleys and on the winches
     const live_constants::Vector{NTuple{6, Float64}}
     const live_masses::Vector{Float64}
     const rest_rates::Vector{Float64}              # at which the rest length of each segment grows [m/s]
@@ -55,6 +63,7 @@ mutable struct PointLoads
     const drags::Vector{SVector{3, Float64}}
     const forces::Vector{SVector{3, Float64}}
     const tensions::Vector{Float64}
+    const pulls::Vector{SVector{3, Float64}}       # of the tethers of each winch at its point
 end
 
 """
@@ -65,8 +74,7 @@ model that is only read. The rates of the `transforms`, which `load_authoring` r
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-So far only points, segments and pulleys are supported: a `definition` with tethers, winches, wings or bodies is an
-error.
+So far only points, segments, pulleys, tethers and winches are supported: a `definition` with wings or bodies is an error.
 """
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
@@ -75,9 +83,12 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
     const start_positions::Vector{Union{Nothing, SVector{3, Float64}}}
+    # of the tethers whose length was set, by their name, because the definition can change [m]; the others have that of the
+    # definition
+    const tether_lengths::Dict{Symbol, Float64}
     # what `set_run_value!` changed since `init!`, by collection, index and quantity
     const parameters::Dict{Tuple{Symbol, Int, Symbol}, Any}
-    # of each pulley [m/s]: with which the rope moves on when the brake is released; NaN: not braked
+    # of each pulley, then of each winch [m/s]: with which the rope moves on when the brake is released; NaN: not braked
     const held_speeds::Vector{Float64}
     free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
     integrator::Any  # nothing before `init!`
@@ -86,21 +97,26 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     profile_settings::Any  # a copy of the settings that it was made from
     cd_tether::Float64  # the drag coefficient of the segments in the integrator
     loads::Union{Nothing, PointLoads}  # of the integrator; nothing: to be collected again
+    const reel_limits::Vector{Float64}  # of each winch: the least length that it can have reeled out [m], negative
+    # the tether of each segment and the `start_length` of each tether, only inside of `with_tether_index`
+    tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
 end
 
 """
-    system_definition(name, set; points, segments, pulleys, ignore_l0 = false, rows...)
+    system_definition(name, set; points, segments, pulleys, tethers, winches, ignore_l0 = false, rows...)
 
 The `SystemDefinition` of rows made in code, as in SymbolicAWEModels.jl. A segment without a rest length gets the distance
 of its points, with `ignore_l0` all of them. The two segments of a pulley share the sum of their rest lengths in
-proportion to these distances. `rows` are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for
-the compatibility, and not used.
+proportion to these distances. The `init_stretched_length` of a tether moves its free end, and what hangs from it. `rows`
+are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for the compatibility, and not used.
 """
 function system_definition(name::AbstractString, _set; points = KiteGeometry.Point[],
-                           segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[], ignore_l0 = false,
-                           rows...)
+                           segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[],
+                           tethers = KiteGeometry.Tether[], winches = KiteGeometry.Winch[],
+                           ignore_l0 = false, rows...)
     metadata = KiteGeometry.Metadata(; name, n_points = length(points))
-    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, rows...); ignore_l0)
+    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, tethers, winches, rows...);
+                               ignore_l0)
 end
 
 function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
@@ -110,19 +126,59 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
     return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
-                            Dict{Tuple{Symbol, Int, Symbol}, Any}(), fill(NaN, length(definition.pulleys)),
-                            free_indices(definition), nothing, false, nothing, nothing, NaN, nothing)
+                            Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
+                            fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
+                            nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
 function check_supported(definition)
-    blocks = (:spanwise_stations, :tethers, :winches, :wings, :canopy_faces, :bodies,
-              :tubes)
+    blocks = (:spanwise_stations, :wings, :canopy_faces, :bodies, :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
     isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
-                             "only points, segments and pulleys")
+                             "only points, segments, pulleys, tethers and winches")
     isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
-                                        "$(join(keys(definition.extras), ", ")). Only points, segments and pulleys are supported")
+                                        "$(join(keys(definition.extras), ", ")). Only points, segments, pulleys, " *
+                                        "tethers and winches are supported")
+    check_tethers(definition)
+    check_winches(definition)
+    return nothing
+end
+
+"""An error if a tether of `definition` has no segments, or one that also belongs to another tether or to a pulley: the
+rest length of a segment can follow only from one of them."""
+function check_tethers(definition)
+    (; tethers, pulleys, segments) = definition
+    used = Set{Int}(Int(k) for pulley in pulleys for k in pulley.segments)
+    for tether in tethers
+        isempty(tether.segments) && error("tether $(tether.name): it needs at least one segment")
+        for k in tether.segments
+            k in used && error("segment $(segments[k].name): it can only be once in a tether or a pulley")
+            push!(used, k)
+        end
+    end
+    return nothing
+end
+
+"""An error if a winch of `definition` is not possible: it needs a fixed point, where each of its tethers starts or ends,
+and a tether can be on only one winch."""
+function check_winches(definition)
+    (; winches, tethers, segments, points) = definition
+    used = Set{Int}()
+    for winch in winches
+        (; name, winch_point, dynamics) = winch
+        dynamics === nothing || torque_winch(dynamics, name)
+        point_type(points[winch_point]) == STATIC ||
+            error("winch $name: its winch_point $(points[winch_point].name) must be fixed")
+        isempty(winch.tethers) && error("winch $name: it needs at least one tether")
+        for i in winch.tethers
+            i in used && error("tether $(tethers[i].name): it can only be once on a winch")
+            push!(used, i)
+            # not two segments: then the point is inside of the tether, and the forces of both sides would cancel
+            count(k -> winch_point in segments[k].points, tethers[i].segments) == 1 ||
+                error("winch $name: the tether $(tethers[i].name) does not start or end at its winch_point")
+        end
+    end
     return nothing
 end
 
@@ -136,8 +192,10 @@ end
 start_position(sam, i) =
     something(sam.start_positions[i], SVector{3, Float64}(sam.definition.points[i].pos_ENU))
 
-"""The kernel of the points, segments and pulleys of `sam`, with their present parameters."""
-function point_kernel(sam::SymbolicAWEModel)
+"""The kernel of the points, segments, pulleys and winches of `sam`, with their present parameters."""
+point_kernel(sam::SymbolicAWEModel) = with_tether_index(() -> make_kernel(sam), sam)
+
+function make_kernel(sam)
     (; points, segments, pulleys) = sam.definition
     free = free_indices(sam.definition)
     moving = findall(>(0), free)
@@ -145,6 +203,7 @@ function point_kernel(sam::SymbolicAWEModel)
     foreach(k -> check_segment(sam, k), eachindex(segments))
     foreach(i -> check_point(sam, i), eachindex(points))
     check_pulleys(sam)
+    check_winch_values(sam)
     masses = total_masses(sam)[moving]
     foreach((i, mass) -> check_free_point(points[i], mass), moving, masses)
     # per unit mass, and the kernel needs it in Ns/m
@@ -159,11 +218,57 @@ function point_kernel(sam::SymbolicAWEModel)
                       Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
                       column(3), column(1), column(2))
     law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
-    isempty(pulleys) && return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, nothing)
+    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam))
+end
+
+"""The pulleys of `sam` for its kernel, `nothing` if there are none."""
+function rope_pulleys(sam)
+    (; pulleys, segments) = sam.definition
+    isempty(pulleys) && return nothing
     legs = [pulley_segments(sam, p) for p in eachindex(pulleys)]
-    ropes = RopePulleys(legs, [any(leg -> k in leg, legs) for k in eachindex(segments)],
-                        stack(p -> collect(pulley_values(sam, p)), eachindex(pulleys)))
-    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, ropes)
+    return RopePulleys(legs, [any(leg -> k in leg, legs) for k in eachindex(segments)],
+                       stack(p -> collect(pulley_values(sam, p)), eachindex(pulleys)))
+end
+
+"""The winches of `sam` for its kernel, `nothing` if there are none."""
+function tether_winches(sam)
+    (; winches, segments) = sam.definition
+    isempty(winches) && return nothing
+    reels = winch_reels(sam)
+    used = first.(reels)
+    counts = [count(reel -> reel[2] == w, reels) for w in eachindex(winches)]
+    ends = cumsum(counts)
+    sides = map(reels) do (k, w)
+        side = findfirst(==(winches[w].winch_point), segment_points(sam, k))
+        side === nothing ? 0 : side == 1 ? 1 : -1
+    end
+    return TetherWinches(used, UnitRange.(ends .- counts .+ 1, ends), [reel[3] for reel in reels], sides,
+                         in.(eachindex(segments), Ref(Set(used))),
+                         [last(rope_state(sam, length(sam.definition.pulleys) + w)) for w in eachindex(winches)],
+                         stack(w -> collect(winch_values(sam, w)), eachindex(winches)), last.(reels))
+end
+
+"""An error if a value of a winch is not possible."""
+function check_winch_values(sam)
+    for (w, winch) in enumerate(sam.definition.winches)
+        # the brake is on above 0.5: a check of only that would accept these
+        isfinite(something(winch.brake, 0.0)) || error("winch $(winch.name): brake must be a finite number, not $(winch.brake)")
+        foreach(i -> check_tether_length(sam, i, start_length(sam, i)), winch.tethers)
+    end
+    for (w, winch) in enumerate(sam.definition.winches), quantity in (WINCH_PARAMETERS..., :init_vel)
+        problem = winch_problem(quantity, winch_parameter(sam, w, quantity))
+        problem === nothing || error("winch $(winch.name): $quantity must be $problem")
+    end
+    return nothing
+end
+
+"""An error if tether `i` cannot have the unstretched length `len` [m]."""
+function check_tether_length(sam, i, len)
+    name = sam.definition.tethers[i].name
+    isfinite(len) && len > 0 || error("tether $name: its length must be positive and finite, not $len")
+    tether_winch(sam, i) == 0 || len >= MIN_TETHER_LENGTH ||
+        error("tether $name: on a winch, its length must be at least $MIN_TETHER_LENGTH m, not $len")
+    return nothing
 end
 
 """An error if a pulley is not possible."""
@@ -241,8 +346,9 @@ const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
-positions and velocities, as the start of these points, and drops the others. The solver is `sam.set.solver`,
-in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
+positions and velocities, as the start of these points, and the lengths of the tethers, and drops the
+others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
+print the name of the model. Returns the integrator.
 """
 function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
@@ -254,9 +360,12 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     # from here on, the values are those of the definition again
     sam.integrator, sam.state_changed, sam.free = nothing, false, free_indices(sam.definition)
     empty!(sam.parameters)
-    # every rope starts at rest, also that of a pulley that is braked from the start
-    map!(p -> pulley_parameter(sam, p, :brake) ? 0.0 : NaN, resize!(sam.held_speeds, length(sam.definition.pulleys)),
-         eachindex(sam.definition.pulleys))
+    # the rope of a pulley starts at rest, also if it is braked from the start, and a winch with its `init_vel`
+    (; pulleys, winches) = sam.definition
+    resize!(sam.held_speeds, length(pulleys) + length(winches))
+    sam.held_speeds .= [[pulley_parameter(sam, p, :brake) ? 0.0 : NaN for p in eachindex(pulleys)]
+                        [winch_parameter(sam, w, :brake) ? winch_parameter(sam, w, :init_vel) : NaN
+                         for w in eachindex(winches)]]
     sam.loads = nothing
     sam.am = AtmosphericModel(set)
     kernel = point_kernel(sam)
@@ -271,22 +380,26 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     sam.profile_settings = deepcopy(profile_settings(set))
     sam.cd_tether = set.cd_tether
     sam.integrator = integrator
+    resize!(sam.reel_limits, length(winches))
+    foreach(w -> set_reel_limit!(sam, w), eachindex(winches))
     return integrator
 end
 
 """
-    next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
 
-Simulate the next `dt` seconds. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
+Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors of all winches, positive to reel out.
+`nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
 step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
 `vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
 """
-function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
     profile_settings(sam.set) == sam.profile_settings ||
         error("next_step!: the wind profile has changed, call init! again")
+    set_values === nothing || set_torques!(sam, set_values)
     wind = reference_wind(sam.set)
     if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
        sam.cd_tether != sam.set.cd_tether
@@ -295,15 +408,52 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_fre
         if sam.cd_tether != sam.set.cd_tether
             sam.cd_tether = sam.set.cd_tether
             sam.loads = nothing
-            foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments))
+            with_tether_index(() -> foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments)), sam)
         end
         # the multistep methods must not restart: their first step has order 1, which makes the error larger
         derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     end
     sam.state_changed && restart!(sam)
-    step!(integrator, dt, true)
+    if isempty(sam.reel_limits)
+        step!(integrator, dt, true)
+    else
+        first_place = 3 * (maximum(sam.free) + length(sam.definition.pulleys)) + 1
+        w = step_winches!(integrator, dt, first_place, sam.reel_limits)
+        w == 0 || error_reeled_in(sam, w)
+    end
     code = SciMLBase.check_error(integrator)
     code == SciMLBase.ReturnCode.Success || error("Solver unstable at t = $(round(integrator.t; digits = 4)): $code")
+    return nothing
+end
+
+"""Simulate the next `dt` seconds, as `step!(integrator, dt, true)`, but stop after a step of the solver with which a winch
+has reeled out less than its limit in `limits` [m]. Returns this winch, or 0. The state has the length reeled out by the
+first winch at `first_place`."""
+function step_winches!(integrator, dt, first_place, limits)
+    dt < 0 && error("next_step!: dt must not be negative, but is $dt")
+    stop = integrator.t + dt
+    SciMLBase.add_tstop!(integrator, stop)
+    while integrator.t < stop
+        step!(integrator)
+        integrator.sol.retcode in (SciMLBase.ReturnCode.Default, SciMLBase.ReturnCode.Success) || break
+        for (w, limit) in enumerate(limits)
+            integrator.u[first_place + 3 * (w - 1)] < limit && return w
+        end
+    end
+    return 0
+end
+
+"""The error that winch `w` has reeled in its shortest tether."""
+function error_reeled_in(sam, w)
+    winch = sam.definition.winches[w]
+    i = argmin(i -> unstretched_length(sam, i), winch.tethers)
+    error("winch $(winch.name): it has reeled in the whole tether $(sam.definition.tethers[i].name), up to " *
+          "$MIN_TETHER_LENGTH m, before t = $(round(sam.integrator.t; digits = 4))")
+end
+
+"""Set the least length that winch `w` can have reeled out, from the present start lengths of its tethers."""
+function set_reel_limit!(sam, w)
+    sam.reel_limits[w] = MIN_TETHER_LENGTH - minimum(i -> start_length(sam, i), sam.definition.winches[w].tethers)
     return nothing
 end
 

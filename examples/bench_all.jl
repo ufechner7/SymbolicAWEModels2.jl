@@ -4,7 +4,7 @@
 # Compare CasADi and SymbolicAWEModels2: run sim_casadi_clean and sim_saddle_clean with the settings of
 # data/gui.yml, and save a table to output/bench/<timestamp>.md.
 # With the environment variable SAW=true, also run sim_saw_clean, for SymbolicAWEModels.jl, with both of its
-# backends, monolith and kernel, whatever saw_backend says. This is off by default, because it is slow.
+# backends, monolith and kernel. This is off by default, because it is slow.
 # Show it with show_bench_table of the menu.
 #
 #     [SAW=true] bin/run_julia examples/bench_all.jl

@@ -76,3 +76,27 @@ struct RopePulleys
     is_leg::Vector{Bool}
     values::Matrix{Float64}
 end
+
+"""
+    TetherWinches
+
+The winches of a [`SymbolicAWEModel`](@ref). `segments` are all segments of their tethers, and `ranges` tells for each
+winch which of these are its own. Each segment gets the share `shares` of the length that its winch reels out. `sides`
+is 1 if the first point of the segment is at the winch, -1 if it is the second one, and 0 for none. `is_leg` tells for
+each segment of the model if it is on a winch. The winches start with the `start_speeds` [m/s]. `values` has a column for
+each winch, see [`WINCH_ROWS`](@ref), and `masses` is half of the mass of a meter of each of the `segments` [kg/m].
+"""
+struct TetherWinches
+    segments::Vector{Int}
+    ranges::Vector{UnitRange{Int}}
+    shares::Vector{Float64}
+    sides::Vector{Int}
+    is_leg::Vector{Bool}
+    start_speeds::Vector{Float64}
+    values::Matrix{Float64}
+    masses::Vector{Float64}
+end
+
+"""The `winches` with other `values` and `masses`."""
+with_values((; segments, ranges, shares, sides, is_leg, start_speeds)::TetherWinches, values, masses) =
+    TetherWinches(segments, ranges, shares, sides, is_leg, start_speeds, values, masses)

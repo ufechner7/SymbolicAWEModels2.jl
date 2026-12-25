@@ -46,6 +46,11 @@ end
 @inline at_least_one(x::Lanes) = 1.0 + positive_part(x - 1.0)
 @inline at_least_one(x::ForwardDiff.Dual{<:Any, Lanes}) = 1.0 + positive_part(x - 1.0)
 
+"""The larger one of `x` and the number `limit`, see [`positive_part`](@ref)."""
+@inline at_least(x, limit) = max(x, limit)
+@inline at_least(x::Lanes, limit) = limit + positive_part(x - limit)
+@inline at_least(x::ForwardDiff.Dual{<:Any, Lanes}, limit) = limit + positive_part(x - limit)
+
 """One if `x` is positive, `otherwise` if not. Its derivative by `x` is zero."""
 @inline one_if_positive(x, otherwise) = ifelse(x > 0, one(otherwise), otherwise)
 @inline one_if_positive(x::Lanes, otherwise::Lanes) =

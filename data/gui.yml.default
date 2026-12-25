@@ -1,12 +1,11 @@
 # The settings of sim_saddle in examples/menu.jl. The menu copies this file to gui.yml, which is
 # not in git, and changes the values there.
 gui:
-    solver: dnordsieckbdf_schur         # fbdf, rodas5p, dnordsieckbdf, or one of them with _schur
+    solver: dnordsieckbdf_schur         # fbdf, rodas5p, dnordsieckbdf, or one of them with _schur; also of sim_winch
     grid: 10              # grid size g of the mesh file saddle_form/saddle_gridsize<g>.yaml
     prestretch: false     # true: pre-stretched springs, false: the rest_length of the mesh file
     runs: 3             # number of runs, the best time is reported
     tolerance: 1e-5      # absolute and relative tolerance of the solver
-    saw_backend: kernel # backend of sim_saw: monolith or kernel
     casadi_tolerance: 8e-5 # tolerance of sim_casadi, or same: that of the setting tolerance
     saw_tolerance: 0.0001    # tolerance of sim_saw, or same: that of the setting tolerance
     dyneema: true       # true: springs of Dyneema, false: the soft springs of the mesh file

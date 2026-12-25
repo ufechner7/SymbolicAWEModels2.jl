@@ -68,12 +68,77 @@ end
 
 KiteGeometry.model_columns(::Type{PulleyModel}) = fieldnames(PulleyModel)
 
+"""
+    TetherModel(; body_frame_damping)
+
+The columns of a tether that KiteGeometry does not know, as in SymbolicAWEModels.jl: the body frame damping per unit mass
+of its inner points [1/s]. It has no effect, because it needs a wing.
+"""
+@kwdef mutable struct TetherModel <: KiteGeometry.AbstractModel
+    body_frame_damping::Union{Nothing, Float64, Vector{Float64}} = nothing
+end
+
+KiteGeometry.model_columns(::Type{TetherModel}) = fieldnames(TetherModel)
+
+"""
+    TorqueWinch(; friction_epsilon = 6.0)
+
+The dynamics of a winch whose motor has a given torque, as in SymbolicAWEModels.jl, with the width of the smoothing of the
+Coulomb friction [rad/s]. The only `dynamics` of a [`WinchModel`](@ref) that are supported yet, and the default.
+"""
+mutable struct TorqueWinch <: KiteGeometry.AbstractModel  # so that a copy of a definition has its own
+    friction_epsilon::Float64
+end
+TorqueWinch(; friction_epsilon = 6.0) = TorqueWinch(friction_epsilon)
+
+KiteGeometry.document_cell(dynamics::TorqueWinch) =
+    Dict{String, Any}("model" => "TorqueWinch", "friction_epsilon" => dynamics.friction_epsilon)
+
+"""The [`TorqueWinch`](@ref) of the `dynamics` of the winch `name`, a table of a structure file or already one. An error if
+the table is for other dynamics, or has an entry that is not known."""
+torque_winch(dynamics::TorqueWinch, _name) = dynamics
+function torque_winch(dynamics::AbstractDict, name)
+    get(dynamics, "model", nothing) == "TorqueWinch" ||
+        error("winch $name: only the dynamics TorqueWinch are supported yet")
+    unknown = setdiff(keys(dynamics), ("model", "friction_epsilon"))
+    isempty(unknown) || error("winch $name: TorqueWinch has no field $(join(unknown, ", "))")
+    epsilon = get(dynamics, "friction_epsilon", 6.0)
+    epsilon isa Real || error("winch $name: friction_epsilon must be a number, not $epsilon")
+    return TorqueWinch(epsilon)
+end
+
+"""
+    WinchModel(; init_vel, brake, speed_controlled, friction_epsilon, coulomb_friction, viscous_coefficient,
+               inertia_total, dynamics)
+
+The columns of a winch that KiteGeometry does not know, as in SymbolicAWEModels.jl: the reel-out speed at the start
+[m/s], if it is braked, if its speed is set instead of its torque, the width of the smoothing of the Coulomb friction
+[rad/s], 6 by default, the Coulomb friction [N], the viscous friction [Ns/m], and the inertia [kg m²]. The missing ones of
+the last three come from the settings. `dynamics` can be a [`TorqueWinch`](@ref), in a file a table with the entry
+`model: TorqueWinch`, and then its `friction_epsilon` counts. Other dynamics are not supported yet.
+"""
+@kwdef mutable struct WinchModel <: KiteGeometry.AbstractModel
+    init_vel::Union{Nothing, Float64} = nothing
+    brake::Union{Nothing, Float64} = nothing
+    speed_controlled::Union{Nothing, Bool} = nothing
+    friction_epsilon::Union{Nothing, Float64} = nothing
+    coulomb_friction::Union{Nothing, Float64} = nothing
+    viscous_coefficient::Union{Nothing, Float64} = nothing
+    inertia_total::Union{Nothing, Float64} = nothing
+    dynamics::Union{Nothing, AbstractDict, TorqueWinch} = nothing
+end
+
+KiteGeometry.model_columns(::Type{WinchModel}) = fieldnames(WinchModel)
+
 """Register the models of this package, so that `load_authoring` reads their columns. Called by `__init__`."""
 function register_definition_models()
     KiteGeometry.register_model!(:points, "sam_point", PointModel,
                                  ("1/s", "1/s", "m^2", "-", "-", "-", "m", "kg", "-"); default = true)
     KiteGeometry.register_model!(:segments, "spring", SegmentSpring, ("N*s", "s", "-", "-"); default = true)
     KiteGeometry.register_model!(:pulleys, "sam_pulley", PulleyModel, ("-", "-", "N*s/m", "-", "m/s"); default = true)
+    KiteGeometry.register_model!(:tethers, "sam_tether", TetherModel, ("1/s",); default = true)
+    KiteGeometry.register_model!(:winches, "sam_winch", WinchModel,
+                                 ("m/s", "-", "-", "rad/s", "N", "N*s/m", "kg*m^2", "-"); default = true)
     return nothing
 end
 

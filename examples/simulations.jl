@@ -43,6 +43,9 @@ new Julia process, because this session keeps its compiled code in memory. So it
 and `sam_log` here."""
 sim_saddle_clean(; core = nothing) = run_clean("saddle_form.jl", core)
 
+"""The simulation of sim_winch without the native code cache, in a new Julia process, to see the full compile time."""
+sim_winch_clean(; core = nothing) = run_clean("winch.jl", core)
+
 """The checkout of SymbolicAWEModels.jl: the environment variable SAW_PATH, or else a folder next to
 this repository. `nothing` if there is none."""
 function saw_directory()
@@ -79,8 +82,11 @@ end
 
 """The simulation of sim_saddle with SymbolicAWEModels.jl, in a new Julia process with the project of
 its checkout. Its solver is always FBDF. With `clean`, delete the native code cache first. `backend`,
-"monolith" or "kernel", is by default that of the setting saw_backend."""
-function sim_saw(; clean = false, core = nothing, backend = gui_setting("saw_backend"))
+"kernel" (the default) or "monolith", is only for bench_all."""
+sim_saw(; options...) = run_saw("saddle_form_saw.jl"; options...)
+
+"""Run the script `name` of this folder with SymbolicAWEModels.jl, with the options of [`sim_saw`](@ref)."""
+function run_saw(name; clean = false, core = nothing, backend = "kernel")
     directory = saw_directory()
     if directory === nothing
         println("No checkout of SymbolicAWEModels.jl found. Clone it next to this repository, or set ",
@@ -90,7 +96,7 @@ function sim_saw(; clean = false, core = nothing, backend = gui_setting("saw_bac
     check_saw(directory)
     clean && delete_objcache()
     println("Simulating with $directory, this can take a few minutes.")
-    script = joinpath(@__DIR__, "saddle_form_saw.jl")
+    script = joinpath(@__DIR__, name)
     command = `$(Base.julia_cmd()) --startup-file=no --project=$directory $script $backend`
     success(run(ignorestatus(on_core(command, core)))) || println("The simulation failed. Is $directory installed?")
     return nothing
@@ -98,6 +104,9 @@ end
 
 """The simulation of sim_saw without the native code cache, to see the full compile time."""
 sim_saw_clean(; options...) = sim_saw(; clean = true, options...)
+
+"""The simulation of sim_winch_clean with SymbolicAWEModels.jl and its kernel backend."""
+sim_winch_saw_clean(; options...) = run_saw("winch_saw.jl"; clean = true, options...)
 
 """The simulation of sim_saddle with CasADi from Python, see casadi/saddle_form.py. `uv` installs the
 Python packages on the first call. Its solver is always Rodas5P. With `clean`, compile the C code

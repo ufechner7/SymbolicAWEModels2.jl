@@ -23,3 +23,19 @@ function test_init!(sam)
     @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
     return integrator
 end
+
+"""Test the Jacobian and the right-hand side with the present parameters of the integrator."""
+function test_derivatives(sam)
+    integrator = sam.integrator
+    p, n = integrator.p, length(integrator.u) ÷ 2
+    kernel = SymbolicAWEModels2.current_kernel(SymbolicAWEModels2.point_kernel(sam), p)
+    wind = SymbolicAWEModels2.wind_values(p)
+    rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind, sam.set.g_earth))]
+    u = integrator.u .+ 0.2 .* sin.(1:2n)
+    J, du = similar(integrator.f.jac_prototype), similar(u)
+    integrator.f.jac(J, u, p, 0.0)
+    @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
+    integrator.f(du, u, p, 0.0)
+    @test du ≈ rhs(u)
+    return nothing
+end
