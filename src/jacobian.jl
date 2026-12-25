@@ -74,8 +74,6 @@ function (jac::SpringJacobian)(J, u, p, _t)
     values = nonzeros(J)
     fill!(values, 0.0)
     values[jac.kinematic] .= 1.0
-    fixed_masses = k.point_drag === nothing
-    fixed_masses && add_node_damping!(values, jac, nodes)
     @inbounds for (b, springs) in enumerate(jac.blocks)
         constants = map(values -> Lanes(l -> @inbounds values[springs[l]]), columns)
         ends = map(s -> (@inline spring_inputs(position, velocity, m, m.springs[s])), springs)
@@ -92,10 +90,8 @@ function (jac::SpringJacobian)(J, u, p, _t)
             end
         end
     end
-    if !fixed_masses
-        scale_to_masses!(values, jac, nodes)
-        add_node_damping!(values, jac, nodes)
-    end
+    scale_to_masses!(values, jac, nodes)
+    add_node_damping!(values, jac, nodes)
     add_pulley_derivatives!(values, jac, k.pulleys, nodes, columns, ropes, position, velocity, wind, gravity_value(p))
     add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
     return nothing
@@ -129,7 +125,6 @@ function scale_to_masses!(values, jac, nodes)
 end
 
 """Add the derivatives of the air drag of the free nodes themselves to the stored entries `values`."""
-add_point_drag_derivatives!(_values, _jac, _nodes, ::Nothing, _position, _velocity, _wind) = nothing
 function add_point_drag_derivatives!(values, jac, nodes, drag::PointDrag, position, velocity, wind)
     @inbounds for f in eachindex(drag.cd_area)
         (; inv_mass, cd_area) = node_values(nodes, f)

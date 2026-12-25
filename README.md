@@ -44,20 +44,26 @@ Start Julia with the project activated:
 ./bin/run_julia
 ```
 
-Then load the package and simulate the saddle form, a net with a fixed, saddle-shaped
-boundary that relaxes to its equilibrium:
+Then load the package and simulate a lamp on a line between two poles, a system of points and segments:
 
 ```julia
 using SymbolicAWEModels2
 
-model = load_model("data/saddle_form")  # the mesh, parameters and settings, from YAML files
-sol = simulate(model)
-report(model, sol)
+set_data_path("data/hanging_line")
+set = Settings("system.yaml")  # in the folder given by set_data_path
+definition, transforms = load_authoring(joinpath(get_data_path(), "hanging_line.yaml"); set)
+sam = SymbolicAWEModel(set, definition; transforms)
+init!(sam)
+next_step!(sam; dt = 0.05)
+run_value(sam, :points, :lamp, :pos_w)
 ```
 
-`load_model` also takes another mesh file and solver, for example
-`load_model("data/saddle_form"; file = "data/saddle_form/saddle_gridsize5.yaml", solver = "rodas5p_schur")`.
-See `?load_model` for the file format. The solvers are:
+This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
+segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
+settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
+and `v_wind` only has to be larger than 0.
+
+The entry `solver` of `settings.yaml` selects one of these solvers:
 
 | Solver | Method |
 |---|---|
@@ -69,29 +75,15 @@ They solve the linear systems with KLU on the whole matrix. With `_schur` append
 `dnordsieckbdf_schur`, the default of the menu, they use an LU factorization with blocks of 3 × 3 numbers on its Schur complement. This is much faster:
 prefer `rodas5p_schur` to `rodas5p`, see [docs/rodas5p_comparison.md](docs/rodas5p_comparison.md).
 
-The same simulation as a script, with timing. It uses the API of SymbolicAWEModels.jl, described below, instead of
-`load_model` and `simulate`:
+The larger example is the saddle form, a net with a fixed, saddle-shaped boundary that relaxes to its equilibrium. It is
+built in code from a mesh file, by `examples/saddle_model.jl`. This script simulates it, with timing:
 
 ```bash
 ./bin/run_julia examples/saddle_form.jl
 ./bin/run_julia examples/saddle_form.jl data/saddle_form/saddle_gridsize5.yaml fbdf_schur
 ```
 
-The package also has the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments and pulleys, without tethers, winches or wings. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
-settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
-and `v_wind` only has to be larger than 0:
-
-```julia
-set = Settings("system.yaml")  # in the folder given by set_data_path
-definition, transforms = load_authoring(joinpath(get_data_path(), "points.yaml"); set)
-sam = SymbolicAWEModel(set, definition; transforms)
-init!(sam)
-next_step!(sam; dt = 0.05)
-run_value(sam, :points, :test_point, :pos_w)
-```
-
-The script `examples/hanging_line.jl` is a complete example with points and segments: a lamp on a line between two
+The script `examples/hanging_line.jl` is a complete example with the lamp on a line between two
 poles, first at rest, then in the wind, then with the line tightened. Its files are in `data/hanging_line`.
 
 ```bash
@@ -134,8 +126,8 @@ too, unless you pass a mesh file and solver.
 times the stiffness of the mesh file. They are then always pre-stretched, whatever `prestretch` says.
 With a `v_wind` that is not 0, selected with `select_wind`, a gusty wind acts on the springs in all three
 packages. It is the same at all heights, and changes every `wind_interval` seconds, 0.02 by default. The
-solvers stop at each change and at each sample, every 0.05 s. In your own code, pass any function of the time:
-`simulate(model, prob; wind = t -> [10 + sin(t), 0, 0], wind_interval = 0.02)`.
+solvers stop at each change and at each sample, every 0.05 s. In your own code, change `v_wind`,
+or with `use_wind_vec` the `wind_vec`, of the settings between two calls of `next_step!`.
 The plot runs in its own Julia process, because loading GLMakie would make the next simulation in
 the session compile again. It shows the last simulation, from the newest log in `output/`.
 Each simulation saves a log in the format of [KiteUtils.jl](https://github.com/OpenSourceAWE/KiteUtils.jl):
@@ -190,9 +182,8 @@ SymbolicAWEModels.jl for systems with 1 and 10 pulleys. The tolerances are adjus
 variables, listed at the start of the script.
 
 Precompiling the package simulates the hanging line with the solver `dnordsieckbdf_schur`, so that the first simulation
-in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver, or
-with `load_model` and `simulate`, compiles a bit longer. To switch it off, see
-`src/precompile_workload.jl`.
+in a session compiles less. This takes about 25 s after each change in `src/`. The first run with another solver
+compiles a bit longer. To switch it off, see `src/precompile_workload.jl`.
 
 ## Reproducing the benchmark
 

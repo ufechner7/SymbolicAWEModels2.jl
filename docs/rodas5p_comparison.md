@@ -5,7 +5,7 @@ This page compares the two implementations of Rodas5P that the benchmark in
 
 - **CasADi:** a C driver written by hand, [driver.c](../casadi/symawe_casadi/driver.c). CasADi generates only the
   kernels for the forces of a spring and their derivatives.
-- **This package:** `Rodas5P` of OrdinaryDiffEqRosenbrock 2.9.3, chosen in [simulate.jl](../src/simulate.jl).
+- **This package:** `Rodas5P` of OrdinaryDiffEqRosenbrock 2.9.3, chosen in [problem.jl](../src/problem.jl).
 
 At first, at the same tolerance and with the same number of steps, this package needed 2.7 times as long as the C driver with
 `rodas5p`, and 2.0 times as long with `rodas5p_schur`. The default step size controller adds more steps, but these also
@@ -80,7 +80,7 @@ and include some overhead of the timers. Those of this package are the best of 3
 ## Steps, time and error
 
 "I controller" is that of the driver: `PIController` with `beta1 = 1/5`, `beta2 = 0` and `qmax = 6`. "Resume" is the
-option `resume_dt_after_tstop = true` of `simulate`: after a step that was shortened to end at a sample, the solver goes
+option `resume_dt_after_tstop = true` of the solver: after a step that was shortened to end at a sample, the solver goes
 on with the earlier step size. It was off by default when these results were measured; now it is on for Rodas5P.
 
 | solver | tolerance | options | steps | rejected | best of 3 runs [ms] | max. error [m] |
@@ -110,8 +110,7 @@ An empty error was not measured. That of CasADi is from [bench_all_rodas5p.md](b
 
 Done since these measurements:
 
-1. `simulate` sets `resume_dt_after_tstop = true` for Rodas5P. Pass `resume_dt_after_tstop = false` for the old
-   behavior. The other solvers are unchanged, and were not tested with it.
+1. The package sets `resume_dt_after_tstop = true` for Rodas5P. The other solvers are unchanged, and were not tested with it.
 2. The README recommends `rodas5p_schur` instead of `rodas5p`. With both changes, the time at 1.2e-4 falls from 980 ms
    to 619 ms.
 
@@ -145,7 +144,7 @@ The effect of the third change, for the problem of the benchmark, with resume in
 With these three changes, `bench_all` measured 457 ms for `rodas5p_schur` at 1.2e-4, against 246 ms for CasADi.
 Before, `rodas5p` took 919 ms.
 
-4. `simulate` uses the I controller of the driver for Rodas5P. Pass `controller = nothing` for the PI controller.
+4. The package uses the I controller of the driver for Rodas5P.
 
 The I controller needs fewer steps, but its error at the same tolerance is larger, so choose a smaller tolerance. The
 results of `rodas5p_schur` with all other changes, grid size 10. The times are from simulations that ran at the same

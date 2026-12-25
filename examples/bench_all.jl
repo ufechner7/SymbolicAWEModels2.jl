@@ -79,7 +79,7 @@ function compare_packages(simulations, core, directory; with_saw)
     grid, prestretch, dyneema, runs = gui_setting.(("grid", "prestretch", "dyneema", "runs"))
     v_wind, wind_interval = gui_setting.(("v_wind", "wind_interval"))
     wind = parse(Float64, v_wind) == 0 ? "no wind" : "wind $v_wind m/s, changing every $wind_interval s"
-    dyneema == "true" && (prestretch = "true")  # as in src/read_yaml.jl
+    dyneema == "true" && (prestretch = "true")  # as in saddle_model.jl
     # the smallest, because the reference solution has to be more accurate than all of them
     tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("casadi_tolerance"))
     with_saw && (tolerance = min(tolerance, own_tolerance("saw_tolerance")))

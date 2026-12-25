@@ -26,7 +26,7 @@ include("wind.jl")
 include("step_saddle.jl")
 include("../src/log.jl")
 
-const PRESTRETCH = 0.98  # rest length over start length, as in src/read_yaml.jl
+const PRESTRETCH = 0.98  # rest length over start length, as in saddle_model.jl
 
 """The pairs of nodes that the springs of the mesh `data` join."""
 function saddle_springs(data)
@@ -78,7 +78,7 @@ function build_saddle(file, prestretch, dyneema, tolerance, backend)
     return sam, points, segments
 end
 
-"""Print the results in the format of `report` of SymbolicAWEModels2."""
+"""Print the results in the format of `report_saddle` in saddle_form.jl."""
 function report_saddle(sam, points, n_springs, name, prestretch)
     free = [i for (i, point) in enumerate(points) if !point.fixed]
     position(i) = run_value(sam, :points, i, :pos_w)
@@ -97,7 +97,7 @@ end
 
 name = "saddle_gridsize$(gui_setting("grid")).yaml"
 dyneema = parse(Bool, gui_setting("dyneema"))
-prestretch = dyneema || parse(Bool, gui_setting("prestretch"))  # as in src/read_yaml.jl
+prestretch = dyneema || parse(Bool, gui_setting("prestretch"))  # as in saddle_model.jl
 tolerance = own_tolerance("saw_tolerance")
 backend_name = get(() -> gui_setting("saw_backend"), ARGS, 1)
 backend = backend_name == "kernel" ? KernelBackend() : backend_name == "monolith" ? MonolithBackend() :

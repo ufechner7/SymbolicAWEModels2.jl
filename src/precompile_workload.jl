@@ -4,7 +4,7 @@
 # Simulate the hanging line with the API of SymbolicAWEModels.jl and the solver dnordsieckbdf_schur, the default of the
 # menu, while the package is precompiled, so that Julia saves the compiled code with it. This helps other nets too:
 # only the code that depends on the function that ModelingToolkit generates for each model is compiled again. The other
-# solvers, and load_model with simulate, are left out for a shorter precompilation: their first run compiles more.
+# solvers are left out for a shorter precompilation: their first run compiles more.
 # To switch it off while working on the package, write to LocalPreferences.toml in the root folder:
 #
 #     [SymbolicAWEModels2]

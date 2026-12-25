@@ -2,22 +2,28 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 include("saddle_setup.jl")
+using SymbolicAWEModels2: write_log
 
+# as examples/saddle_form.jl writes it
 @testset "log" begin
-    model = load_model(data; prestretch = true)
-    sol = simulate(model; saveat = sample_times(model))
+    sam, n_steps = build_saddle(mesh_file(4); prestretch = true)
+    (; points, segments) = sam.definition
+    logger, state = new_log(sam, n_steps)
+    fly_and_log!(sam, (logger, state), n_steps)
     log = mktempdir() do path
-        save_log(model, sol, "test"; path)
-        SymbolicAWEModels2.KiteUtils.load_log("test"; path)
+        write_log(joinpath(path, "test.arrow"), (0:n_steps) ./ sam.set.sample_freq, logged_states(logger);
+                  name = "test", solver = "fbdf", springs = [segment.points for segment in segments],
+                  fixed = [point.fixed for point in points])
+        load_log("test"; path)
     end
-    @test log.syslog.time == sol.t ≈ 0:0.05:5
+    @test log.syslog.time ≈ 0:0.05:5
+    first_state, last_state = log.syslog[1], log.syslog[end]
     for i in (1, 5)  # a fixed and a free node
-        state = log.syslog[end]
-        @test [state.X[i], state.Y[i], state.Z[i]] ≈ final_position(model, sol, i) rtol = 1e-6
+        @test [first_state.X[i], first_state.Y[i], first_state.Z[i]] ≈ points[i].pos_ENU rtol = 1e-6
+        @test [last_state.X[i], last_state.Y[i], last_state.Z[i]] ≈ run_value(sam, :points, i, :pos_w) rtol = 1e-6
+        @test [last_state.VX[i], last_state.VY[i], last_state.VZ[i]] ≈ run_value(sam, :points, i, :vel_w) rtol = 1e-6
     end
-    n = length(sol.u[1]) ÷ 2
-    @test log.syslog[2].VX[5] ≈ sol.u[2][n+1] rtol = 1e-6
-    @test log.metadata["fixed"] == join(findall(==(0), model.mesh.free), " ")
-    @test length(split(log.metadata["springs"], ";")) == length(model.mesh.springs)
+    @test log.metadata["fixed"] == join(findall(point -> point.fixed, points), " ")
+    @test length(split(log.metadata["springs"], ";")) == length(segments)
 end
 nothing

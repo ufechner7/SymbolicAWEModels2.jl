@@ -158,9 +158,8 @@ function point_kernel(sam::SymbolicAWEModel)
     mesh = SpringMesh([start_position(sam, i) for i in eachindex(points)], free,
                       Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
                       column(3), column(1), column(2))
-    law = isempty(segments) ? nothing :
-          SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
-    isempty(pulleys) && return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag)
+    law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
+    isempty(pulleys) && return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, nothing)
     legs = [pulley_segments(sam, p) for p in eachindex(pulleys)]
     ropes = RopePulleys(legs, [any(leg -> k in leg, legs) for k in eachindex(segments)],
                         stack(p -> collect(pulley_values(sam, p)), eachindex(pulleys)))
@@ -298,7 +297,7 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; dt = 1 / sam.set.sample_fre
             sam.loads = nothing
             foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments))
         end
-        # as in `simulate`: the multistep methods must not restart
+        # the multistep methods must not restart: their first step has order 1, which makes the error larger
         derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     end
     sam.state_changed && restart!(sam)
