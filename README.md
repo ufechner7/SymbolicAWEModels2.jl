@@ -6,9 +6,9 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs in the wind, with pulleys, tethers and winches, but without wings. The API will change.
-> For a complete package, see
-> [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl).
+> and springs in the wind, with pulleys, tethers and winches, but without wings. For a complete package, see
+> [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
+> compatible with that package; [docs/differences.md](docs/differences.md) lists the differences.
 
 ## Requirements
 
