@@ -3,7 +3,8 @@
 
 # test_point.jl - Point mass dynamics tests
 #
-# Copied from SymbolicAWEModels.jl; changed are only the name of the package and the last two testsets.
+# Copied from SymbolicAWEModels.jl; changed are only the name of the package, the air
+# density and the tolerance of the wind drag test, and the last two testsets. It prints no results.
 #
 # Tests point dynamics including drag forces and gravity.
 # Verifies:
@@ -201,8 +202,6 @@ system:
         @test test_point.extra_mass == 0.69
         @test test_point.area == 0.1
         @test test_point.drag_coeff == 0.45
-
-        println("\n  ====== Loaded point: mass=$(test_point.extra_mass)kg, area=$(test_point.area)m², Cd=$(test_point.drag_coeff) ======\n")
     end
 
     # ========================================================================
@@ -238,8 +237,6 @@ system:
 
         # Velocity should remain near zero
         @test norm(final_vel) < 0.001  # Less than 1mm/s
-
-        println("\n  ====== Position drift: $(round(norm(final_pos - initial_pos)*1000, digits=3)) mm (limit: 0 mm) ======\n")
     end
 
     # ========================================================================
@@ -264,7 +261,12 @@ system:
         test_init!(sam)
 
         # Physics: F = 0.5 * rho * Cd * A * v^2
-        rho = 1.225
+        # rho_0 is the density at 15 °C on the ground. The model
+        # uses that at temp_ref (here 0 °C) and at the height
+        # of the point.
+        height = sys.points[:test_point].pos_ENU[3]
+        rho = set.rho_0 * (15.0 + 273.15) / (set.temp_ref + 273.15) *
+            exp(-(height + set.height_gnd) / 8550.0)
         Cd = 1.0
         A = 0.5
         m = 50.0
@@ -272,7 +274,7 @@ system:
 
         F_drag = 0.5 * rho * Cd * A * v_wind^2
         a_expected = F_drag / m
-        # a = 0.5*1.225*1.0*0.5*225 / 50 = 1.378 m/s^2
+        # a = 0.5*1.277*1.0*0.5*225 / 50 = 1.437 m/s^2
 
         # Free-floating point: wind drag accelerates it.
         # Heavy mass keeps velocity low so drag stays
@@ -292,16 +294,7 @@ system:
         speed = norm(final_vel - initial_vel)
         a_measured = speed / t_elapsed
 
-        @test a_measured ≈ a_expected rtol=0.10
-
-        println(
-            "\n  ====== Wind drag: " *
-            "a_expected=" *
-            "$(round(a_expected, digits=2)), " *
-            "a_measured=" *
-            "$(round(a_measured, digits=2))" *
-            " m/s² ======\n"
-        )
+        @test a_measured ≈ a_expected rtol=0.01
     end
 
 
@@ -354,8 +347,6 @@ system:
         end
         @test run_value(sam, :points, :test_point, :vel_w)[3] ≈ vz_final atol=0.01
         set.g_earth = 9.81
-
-        println("\n  ====== Free fall: v=$(round(vz_final, digits=3)) m/s, expected=$(round(vz_expected, digits=3)) m/s ======\n")
     end
 
     # ========================================================================
@@ -398,8 +389,6 @@ system:
         vz_final = run_value(sam, :points, :test_point, :vel_w)[3]
         @test abs(vz_final) ≈ v_terminal_expected atol=0.001
         @test vz_final < 0  # Moving downward
-
-        println("\n  ====== World damping terminal velocity: measured=$(round(abs(vz_final), digits=2)) m/s, expected=$(round(v_terminal_expected, digits=2)) m/s ======\n")
     end
 
     # ========================================================================
@@ -455,8 +444,6 @@ system:
         # Check terminal velocity (downward, so negative z velocity)
         vz_final = point(:vel_w)[3]
         @test vz_final < 0  # Moving downward
-
-        println("\n  ====== Aero drag terminal velocity: measured=$(round(abs(vz_final), digits=2)) m/s, expected=$(round(v_terminal_expected, digits=2)) m/s (h=$(round(final_height, digits=0))m) ======\n")
         @test abs(vz_final) ≈ v_terminal_expected rtol=0.01
 
         # Verify drag_force field: at terminal velocity drag
@@ -528,9 +515,6 @@ system:
 
         @test vz_final < 0  # Moving downward
         @test abs(vz_final) ≈ v_terminal_altitude rtol=0.01
-
-        println("\n  ====== High altitude (h=$(round(final_height, digits=0))m): v=$(round(abs(vz_final), digits=2)) m/s")
-        println("  ====== Sea level would be: v=$(round(v_terminal_sea_level, digits=2)) m/s ($(round((v_terminal_altitude/v_terminal_sea_level - 1)*100, digits=1))% faster at altitude) ======\n")
     end
 
     # Cleanup
