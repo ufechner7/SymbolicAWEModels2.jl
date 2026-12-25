@@ -19,7 +19,8 @@ using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, 
 using StaticArrays
 using YAML: YAML  # for examples/saddle_model.jl
 using SIMD: SIMD
-using KiteGeometry: KiteGeometry, Point, Pulley, SystemDefinition, Tether, Winch, load_authoring
+using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
+using KiteGeometry: load_authoring
 using KiteUtils: KiteUtils, Logger, Settings, SysState, get_data_path, init!, load_log, log!, next_step!, save_log
 using KiteUtils: set_data_path, update_sys_state!
 using ModelingToolkit: t_nounits as t, D_nounits as D
@@ -40,6 +41,8 @@ export Settings, get_data_path, set_data_path
 export system_definition, Point, Pulley, PulleyModel, pulley_type
 export Winch, WinchModel, TorqueWinch, Tether, TetherModel, set_unstretched_length!, unstretched_length, tether_length
 export winch_force, calc_steady_torque
+export Wing, WingModel, WingType, RIGID_DYNAMICS, PARTICLE_DYNAMICS, SpanwiseStation, StationModel, station_type
+export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
 
 include("model.jl")
@@ -54,6 +57,7 @@ include("schur_lu.jl")
 include("problem.jl")
 include("log.jl")
 include("point_model.jl")
+include("wing.jl")
 include("awe_model.jl")
 include("run_values.jl")
 include("sys_state.jl")

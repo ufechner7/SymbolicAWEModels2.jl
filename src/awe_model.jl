@@ -3,8 +3,8 @@
 
 # The API of SymbolicAWEModels.jl: a `SystemDefinition` from `load_authoring`, simulated step by step with
 # `init!` and `next_step!`, and read with `run_value`, see run_values.jl and sys_state.jl. So far only for free
-# and fixed points, the segments between them, pulleys, tethers and winches. What is not supported is an error, and
-# never ignored silently.
+# and fixed points, the segments between them, pulleys, tethers and winches, and wings of these
+# points. What is not supported is an error, and never ignored silently.
 
 """The air density at the ground `rho0` [kg/m³] and the height of the ground `height_gnd` [m], see
 [`calc_rho`](@ref)."""
@@ -67,18 +67,23 @@ mutable struct PointLoads
 end
 
 """
-    SymbolicAWEModel(set, definition::SystemDefinition; transforms = [])
+    SymbolicAWEModel(set, definition::SystemDefinition; transforms = [], aero = Dict())
 
 A run of `definition` with the settings `set`, as in SymbolicAWEModels.jl. `set` can be `nothing` for a
 model that is only read. The rates of the `transforms`, which `load_authoring` returns, start the points
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-So far only points, segments, pulleys, tethers and winches are supported: a `definition` with wings or bodies is an error.
+`aero` can have the aerodynamic model of a wing by its name, [`AeroNone`](@ref) or [`AeroPlate`](@ref), instead of that of
+its row.
+
+So far only points, segments, pulleys, tethers, winches and wings of points are supported: a `definition` with other bodies
+or tubes is an error.
 """
 mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const definition::SystemDefinition
     const set::Union{Nothing, Settings}
+    const aero::Vector{AbstractAeroModel}  # of each wing
     am::Union{Nothing, AtmosphericModel}  # `init!` takes it from the settings again
     const start_velocities::Vector{SVector{3, Float64}}  # of all points [m/s]
     # of all points [m]; `nothing`: the `pos_ENU` of the definition
@@ -108,40 +113,47 @@ end
 The `SystemDefinition` of rows made in code, as in SymbolicAWEModels.jl. A segment without a rest length gets the distance
 of its points, with `ignore_l0` all of them. The two segments of a pulley share the sum of their rest lengths in
 proportion to these distances. The `init_stretched_length` of a tether moves its free end, and what hangs from it. `rows`
-are other blocks of a `SystemDefinition`, such as `materials`. `set` is there for the compatibility, and not used.
+are other blocks of a `SystemDefinition`, such as `materials`, `wings`, `spanwise_stations` and `bodies`. Only wings need
+the settings `set`.
 """
-function system_definition(name::AbstractString, _set; points = KiteGeometry.Point[],
+function system_definition(name::AbstractString, set; points = KiteGeometry.Point[],
                            segments = KiteGeometry.Segment[], pulleys = KiteGeometry.Pulley[],
                            tethers = KiteGeometry.Tether[], winches = KiteGeometry.Winch[],
                            ignore_l0 = false, rows...)
     metadata = KiteGeometry.Metadata(; name, n_points = length(points))
-    return KiteGeometry.place!(SystemDefinition(; metadata, points, segments, pulleys, tethers, winches, rows...);
-                               ignore_l0)
+    definition = SystemDefinition(; metadata, points, segments, pulleys, tethers, winches, rows...)
+    isempty(definition.wings) || KiteGeometry.complete_wings!(definition, set)
+    return KiteGeometry.place!(definition; ignore_l0)
 end
 
-function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [])
-    check_supported(definition)
+function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [], aero = Dict())
+    models = AbstractAeroModel[wing_aero(wing, aero) for wing in definition.wings]
+    check_supported(definition, models)
     pose = KiteGeometry.Pose([SVector{3, Float64}(point.pos_ENU) for point in definition.points],
-                             SVector{3, Float64}[], SMatrix{3, 3, Float64, 9}[])
+                             [SVector{3, Float64}(body.pos_ENU) for body in definition.bodies],
+                             SMatrix{3, 3, Float64, 9}[KiteGeometry.quaternion_to_rotation_matrix(body.Q_KA2ENU)
+                                                       for body in definition.bodies])
     velocities, _, _ = KiteGeometry.transform_velocities(pose, transforms)
-    return SymbolicAWEModel(copy(definition), set, set === nothing ? nothing : AtmosphericModel(set),
+    return SymbolicAWEModel(copy(definition), set, models, set === nothing ? nothing : AtmosphericModel(set),
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
                             Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing)
 end
 
-"""An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know."""
-function check_supported(definition)
-    blocks = (:spanwise_stations, :wings, :canopy_faces, :bodies, :tubes)
+"""An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
+`aero` has the aerodynamic models of the wings."""
+function check_supported(definition, aero)
+    blocks = (:canopy_faces, :tubes)
     used = filter(block -> !isempty(getproperty(definition, block)), blocks)
     isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
-                             "only points, segments, pulleys, tethers and winches")
+                             "only points, segments, pulleys, tethers, winches and wings")
     isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
                                         "$(join(keys(definition.extras), ", ")). Only points, segments, pulleys, " *
-                                        "tethers and winches are supported")
+                                        "tethers, winches and wings are supported")
     check_tethers(definition)
     check_winches(definition)
+    check_wings(definition, aero)
     return nothing
 end
 
@@ -353,7 +365,9 @@ print the name of the model. Returns the integrator.
 function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
-    check_supported(sam.definition)  # it can have changed
+    check_supported(sam.definition, sam.aero)  # it can have changed
+    any(mode -> mode isa AeroPlate, sam.aero) &&
+        error("init!: the forces of AeroPlate are not supported yet, only AeroNone")
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
@@ -392,7 +406,8 @@ Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors
 `nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set` acts from this
 step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
-`vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect without a wing.
+`vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect: it is for
+aerodynamic models that are not supported yet.
 """
 function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
     integrator = sam.integrator

@@ -63,7 +63,7 @@ nodes. Step 4 decides if `Lanes` are worth it here.
 
 ## Steps
 
-### Step 1: Wings without forces
+### Step 1: Wings without forces (done)
 
 - `WingModel`, `StationModel` and `BodyModel` with the columns of the original, registered as `sam_wing`, `sam_station` and
   `sam_body`, with `wing_spec` for KiteGeometry.

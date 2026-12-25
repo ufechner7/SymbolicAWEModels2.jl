@@ -126,7 +126,7 @@ end
     @test_throws "3 values" set!(:a, :pos_w, [1.0, 2.0])
     @test_throws "finite" set!(:a, :pos_w, [1.0, 2.0, NaN])
     @test_throws "positive" set!(:a, :extra_mass, 0.0)
-    @test_throws "not supported" set_run_value!(sam, :wings, 1, :vel, 1.0)
+    @test_throws "not supported" set_run_value!(sam, :tubes, 1, :vel, 1.0)
     for quantity in (:area, :drag_coeff)
         before = run_value(sam, :points, :b, quantity)
         @test_throws "$quantity must be zero or positive" set!(:b, quantity, -1.0)

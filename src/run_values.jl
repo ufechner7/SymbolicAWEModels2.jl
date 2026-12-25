@@ -340,6 +340,7 @@ live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
 
 """The `quantity` of point `i`, as set since `init!`, or as in the definition."""
 point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) do
+    quantity === :extra_mass && return own_point_mass(sam, i)
     value = getproperty(sam.definition.points[i], quantity)
     quantity === :world_frame_damping ? per_axis(value) : something(value, 0.0)
 end
@@ -543,6 +544,18 @@ const QUANTITIES = (
         model = (sam, w) -> sam.definition.winches[w].model,
         NamedTuple(q => ((sam, w) -> winch_parameter(sam, w, q)) for q in WINCH_PARAMETERS)...,
     ),
+    wings = (;
+        pos_w = (sam, w) -> last(wing_pose(sam, w)),
+        vel_w = wing_velocity,
+        R_b_to_w = (sam, w) -> first(wing_pose(sam, w)),
+        Q_b_to_w = (sam, w) -> KiteGeometry.rotation_matrix_to_quaternion(first(wing_pose(sam, w))),
+    ),
+    bodies = (;
+        pos_w = (sam, b) -> last(wing_pose(sam, body_wing(sam, b))),
+        vel_w = (sam, b) -> wing_velocity(sam, body_wing(sam, b)),
+        R_b_to_w = (sam, b) -> first(wing_pose(sam, body_wing(sam, b))),
+        Q_b_to_w = (sam, b) -> KiteGeometry.rotation_matrix_to_quaternion(first(wing_pose(sam, body_wing(sam, b)))),
+    ),
 )
 
 """The index of the item `id`, a name or an index, of the `collection`, after a check that it exists and has the
@@ -565,11 +578,14 @@ So far, `collection` must be `:points`, with a `quantity` out of
 $(join(string.(':', keys(QUANTITIES.points)), ", ")), `:segments`, with one out of
 $(join(string.(':', keys(QUANTITIES.segments)), ", ")), `:pulleys`, with one out of
 $(join(string.(':', keys(QUANTITIES.pulleys)), ", ")), `:tethers`, with one out of
-$(join(string.(':', keys(QUANTITIES.tethers)), ", ")), or `:winches`, with one out of
-$(join(string.(':', keys(QUANTITIES.winches)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
+$(join(string.(':', keys(QUANTITIES.tethers)), ", ")), `:winches`, with one out of
+$(join(string.(':', keys(QUANTITIES.winches)), ", ")), or `:wings` or `:bodies`, with one out of
+$(join(string.(':', keys(QUANTITIES.wings)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
 the length of rope in its first segment [m], and `vel` its rate [m/s].
 The `len` of a tether is its unstretched length [m]. The `vel` of a winch is its reel-out speed [m/s], `force` the negated
 sum of the spring forces of its tethers at its point [N], and `friction` a torque [Nm].
+For a wing and for its body, `pos_w` [m] and `vel_w` [m/s] are those of its origin, and `R_b_to_w` or `Q_b_to_w` turns a
+vector from its frame into that of the world, as a matrix or as a quaternion with the real part first.
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)
@@ -613,7 +629,7 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
     i = item_index(sam, collection, id, quantity, "set_run_value!")
     if collection === :points && point_type(sam.definition.points[i]) == STATIC
         error("points $i: it is fixed; change it in the definition before init!")
-    elseif quantity in (:pos_w, :vel_w)
+    elseif collection === :points && quantity in (:pos_w, :vel_w)
         set_point_state!(sam, i, quantity === :vel_w, value)
     elseif collection === :pulleys && quantity in (:len, :vel)
         set_rope_state!(sam, i, quantity, value)
@@ -628,7 +644,7 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
     elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
     elseif quantity === :body_frame_damping
-        error("points $i: body_frame_damping has no effect without a wing")
+        error("points $i: body_frame_damping has no effect without a wing, and is not supported yet with one")
     else
         error("$collection $i: $quantity follows from the rest of the run; set that instead")
     end
@@ -649,7 +665,7 @@ end
 
 """The quantities of each collection that [`set_parameter!`](@ref) can set."""
 const PARAMETERS = (; points = POINT_PARAMETERS, segments = SEGMENT_PARAMETERS, pulleys = PULLEY_PARAMETERS,
-                      tethers = (), winches = WINCH_PARAMETERS)
+                      tethers = (), winches = WINCH_PARAMETERS, wings = (), bodies = ())
 
 """
     set_unstretched_length!(sam::SymbolicAWEModel, tether, len)

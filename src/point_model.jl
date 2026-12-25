@@ -72,7 +72,7 @@ KiteGeometry.model_columns(::Type{PulleyModel}) = fieldnames(PulleyModel)
     TetherModel(; body_frame_damping)
 
 The columns of a tether that KiteGeometry does not know, as in SymbolicAWEModels.jl: the body frame damping per unit mass
-of its inner points [1/s]. It has no effect, because it needs a wing.
+of its inner points [1/s]. It has no effect without a wing, and is not supported yet with one.
 """
 @kwdef mutable struct TetherModel <: KiteGeometry.AbstractModel
     body_frame_damping::Union{Nothing, Float64, Vector{Float64}} = nothing
@@ -139,6 +139,13 @@ function register_definition_models()
     KiteGeometry.register_model!(:tethers, "sam_tether", TetherModel, ("1/s",); default = true)
     KiteGeometry.register_model!(:winches, "sam_winch", WinchModel,
                                  ("m/s", "-", "-", "rad/s", "N", "N*s/m", "kg*m^2", "-"); default = true)
+    KiteGeometry.register_model!(:wings, "sam_wing", WingModel,
+                                 ("-", "1/s", "-", "m", "-", "-", "-", "-", "-", "m", "m^2", "-", "-"); default = true)
+    KiteGeometry.register_model!(:spanwise_stations, "sam_station", StationModel,
+                                 ("-", "-", "N*m*s/rad", "N*m/rad", "-", "-", "-", "-", "m", "-", "m^2", "rad", "-");
+                                 default = true)
+    KiteGeometry.register_model!(:bodies, "sam_body", BodyModel,
+                                 ("-", "1/s", "1/s", "1/s", "-", "-", "N", "N", "N*m", "-", "kg", "m"); default = true)
     return nothing
 end
 
@@ -158,9 +165,12 @@ end
 
 The dynamics type of `pulley`, from its `type`, which must be given.
 """
-function pulley_type(pulley)
-    pulley.type === nothing && error("pulley $(pulley.name): it needs a type")
-    name = KiteGeometry.parse_dynamics_type(pulley.type)
+pulley_type(pulley) = row_dynamics_type(pulley, "pulley")
+
+"""The dynamics type that the `type` of `item` names, an error if it has none. `kind` is for the error message."""
+function row_dynamics_type(item, kind)
+    item.type === nothing && error("$kind $(item.name): it needs a type")
+    name = KiteGeometry.parse_dynamics_type(item.type)
     return only(type for type in instances(DynamicsType) if string(type) == name)
 end
 

@@ -1,7 +1,7 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers and winches: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points without aerodynamic forces: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
 `winch_force` and `calc_steady_torque`. A script that uses only these
@@ -56,7 +56,14 @@ keeps the torque. After `init!`, a winch starts with its `init_vel`.
 
 These are errors, and never ignored silently:
 
-- a definition with wings, bodies or tubes, or with a block of an unknown name
+- a definition with tubes, canopy faces, bodies without a wing, or with a block of an unknown name
+- wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone` and `AeroPlate`. With `AeroPlate`, a model can be
+  built and read, but `init!` is an error, because the forces of the plates are not implemented yet
+- wings without a body, or without reference points that give two different directions
+- a body of a wing that is `fixed`, or has a mass, a force or a damping: it follows the points of its wing. The original
+  ignores these values
+- points on a body, a `body_frame_damping` other than zero in a definition with a wing, stations of another type than
+  `STATIC` or with a flap, and a point in two stations
 - points with a negative `area` or `drag_coeff`
 - points with `fix_sphere`, `fix_static` or an `apparent_mass`
 - free points without any mass, neither an `extra_mass` nor a segment with a density
@@ -75,4 +82,5 @@ These functions and options of the original do not exist here, among others: `up
 `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `PerPointWind`, the external force on a point (`ext_force_w`),
 and the choice of a backend.
 
-`body_frame_damping` of a point can be read, and a tether can have one, but has no effect, because it needs a wing. To set it during a run is an error.
+`body_frame_damping` of a point can be read, and a tether can have one, but has no effect without a wing.
+With a wing, it is an error, and so is setting it during a run.
