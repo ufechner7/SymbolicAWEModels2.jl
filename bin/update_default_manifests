@@ -2,5 +2,6 @@
 # SPDX-FileCopyrightText: 2026 Bart van de Lint
 # SPDX-License-Identifier: LGPL-3.0-only
 
+cd "$(dirname "${BASH_SOURCE[0]}")/.."  # works from any folder
 ./bin/install --update --no-precompile --version 1.13
 ./bin/install --update --no-precompile --version 1.14
