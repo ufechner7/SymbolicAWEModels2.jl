@@ -125,11 +125,11 @@ function solve_factored!(x, F::SchurFactors, b)
     return x
 end
 
-LinearSolve.init_cacheval(::SchurKLU, A::SparseMatrixCSC, b, u, Pl, Pr, maxiters::Int, abstol,
-                          reltol, verbose::Union{Bool, LinearSolve.LinearVerbosity},
-                          assumptions::OperatorAssumptions) = SchurFactors(A)
+LinearSolve.init_cacheval(::SchurKLU, A::SparseMatrixCSC, _b, _u, _Pl, _Pr, _maxiters::Int, _abstol,
+                          _reltol, _verbose::Union{Bool, LinearSolve.LinearVerbosity},
+                          _assumptions::OperatorAssumptions) = SchurFactors(A)
 
-function SciMLBase.solve!(cache::LinearSolve.LinearCache, alg::SchurKLU; kwargs...)
+function SciMLBase.solve!(cache::LinearSolve.LinearCache, alg::SchurKLU; _kwargs...)
     if cache.isfresh  # a new matrix: factor it once, then solve with the factors until the next
         factor!(cache.cacheval, cache.A)
         cache.isfresh = false

@@ -256,7 +256,7 @@ function create_vsm_wing(wing, set, vsm_set)
 end
 
 """The solver of the VSM for a wing with this number of struts."""
-build_vsm_solver(vsm_aero::VortexStepMethod.BodyAerodynamics{P}, vsm_set, n_struts) where {P} =
+build_vsm_solver(_vsm_aero::VortexStepMethod.BodyAerodynamics{P}, vsm_set, n_struts) where {P} =
     VortexStepMethod.Solver(P, n_struts; VortexStepMethod.solver_kwargs(vsm_set.solver_settings)...)
 
 """The LE and the TE point of each of the `stations`: that with the smaller x in the frame of the wing is the LE."""
@@ -317,17 +317,20 @@ end
 function build_section_interp(vsm_wing)
     sections, struts = vsm_wing.refined_sections, vsm_wing.unrefined_sections
     n, n_struts = Int(vsm_wing.n_panels) + 1, length(struts)
-    left, weight = Int.(vsm_wing.refined_section_left_idx), Float64.(vsm_wing.refined_section_weight)
-    if !(length(left) == length(weight) == n)
+    (; refined_section_left_idx, refined_section_weight) = vsm_wing
+    # assigned only once, so that the closure below does not box them
+    left, weight = if length(refined_section_left_idx) == length(refined_section_weight) == n
+        Int.(refined_section_left_idx), Float64.(refined_section_weight)
+    else
         n_struts == n || error("the VSM gave no place between the struts for its $n sections")
-        # each section is a strut
-        left, weight = min.(1:n, n - 1), Float64.((1:n) .< n)
+        min.(1:n, n - 1), Float64.((1:n) .< n)  # each section is a strut
     end
-    offsets(edge) = stack(1:n) do s
-        a, b = getproperty(struts[left[s]], edge), getproperty(struts[left[s] + 1], edge)
-        getproperty(sections[s], edge) - (weight[s] * a + (1 - weight[s]) * b)
+    offsets(edge_point) = stack(1:n) do s
+        a, b = edge_point(struts[left[s]]), edge_point(struts[left[s] + 1])
+        edge_point(sections[s]) - (weight[s] * a + (1 - weight[s]) * b)
     end
-    return left, weight, Matrix{Float64}(offsets(:LE_point)), Matrix{Float64}(offsets(:TE_point))
+    return left, weight, Matrix{Float64}(offsets(section -> section.LE_point)),
+           Matrix{Float64}(offsets(section -> section.TE_point))
 end
 
 """The wings of `sam` with panels for its kernel, `nothing` if there are none."""

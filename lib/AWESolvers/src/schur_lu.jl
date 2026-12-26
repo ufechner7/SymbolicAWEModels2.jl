@@ -252,11 +252,11 @@ function solve_factored!(x, F::BlockFactors, b)
     return x
 end
 
-LinearSolve.init_cacheval(::SchurLU, A::SparseMatrixCSC, b, u, Pl, Pr, maxiters::Int, abstol,
-                          reltol, verbose::Union{Bool, LinearSolve.LinearVerbosity},
-                          assumptions::OperatorAssumptions) = BlockFactors(A)
+LinearSolve.init_cacheval(::SchurLU, A::SparseMatrixCSC, _b, _u, _Pl, _Pr, _maxiters::Int, _abstol,
+                          _reltol, _verbose::Union{Bool, LinearSolve.LinearVerbosity},
+                          _assumptions::OperatorAssumptions) = BlockFactors(A)
 
-function SciMLBase.solve!(cache::LinearSolve.LinearCache, alg::SchurLU; kwargs...)
+function SciMLBase.solve!(cache::LinearSolve.LinearCache, alg::SchurLU; _kwargs...)
     if cache.isfresh  # a new matrix: factor it once, then solve with the factors until the next
         factor!(cache.cacheval, cache.A)
         cache.isfresh = false

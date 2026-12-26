@@ -744,10 +744,9 @@ function set_tether_length!(sam, i, value)
     integrator === nothing && return nothing
     sam.loads = nothing
     w = tether_winch(sam, i)
-    changed = [i]
+    changed = w > 0 ? Int.(sam.definition.winches[w].tethers) : [i]
     if w > 0
         # what the winch has reeled out so far belongs to the start length of its tethers from now on
-        changed = Int.(sam.definition.winches[w].tethers)
         lengths = [j == i ? value : unstretched_length(sam, j) for j in changed]
         foreach((j, len) -> (sam.parameters[(:tethers, j, :len)] = len), changed, lengths)
         set_reel_limit!(sam, w)
