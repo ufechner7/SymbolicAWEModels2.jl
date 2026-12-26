@@ -67,7 +67,12 @@ trap finish EXIT
 for channel in "${channels[@]}"; do
     ./bin/install --update --no-precompile --version "$channel"
     echo "Running the tests with Julia $channel ..."
-    julia "+$channel" --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+    # with the default options, because Pkg.test would precompile for those of the tests, which a normal session cannot use
+    julia "+$channel" --startup-file=no --project=test -e 'using Pkg; Pkg.precompile()'
+    # as in the CI: Julia 1.13 has no native code cache, so each test process compiles the same code again
+    flags=()
+    [[ $channel == 1.13* ]] && flags=(-O1)
+    julia "+$channel" "${flags[@]}" --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
 done
 passed=true
 
