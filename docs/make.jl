@@ -21,7 +21,7 @@ makedocs(;
     checkdocs = :exports,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://ufechner7.github.io/SymbolicAWEModels2.jl",
+        canonical = "https://ufechner7.github.io/SymbolicAWEModels2.jl/dev",  # /stable once there is a release
         size_threshold = 600 * 1024,  # the page with the internals is long
     ),
     pages = [
