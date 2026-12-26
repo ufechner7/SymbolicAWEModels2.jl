@@ -12,3 +12,4 @@ LocalPreferences.toml
 /data/gui.yml
 /casadi/.venv/
 __pycache__/
+/docs/build/

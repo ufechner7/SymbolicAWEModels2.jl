@@ -126,6 +126,23 @@ function show_bench_table()
     return nothing
 end
 
+"""Build the documentation in a new Julia process, and open it in the web browser. The code of its tutorials runs, too."""
+function build_docu()
+    root = dirname(@__DIR__)
+    println("Building the documentation, this takes about half a minute.\n")
+    command = `$(Base.julia_cmd()) --startup-file=no --project=$(joinpath(root, "docs")) $(joinpath(root, "docs", "make.jl"))`
+    if !success(run(ignorestatus(command)))
+        println("\nThe documentation could not be built. If packages are missing, install them with\n",
+                "bin/install -i, which asks for the docs environment, or in a terminal:\n",
+                "    julia --project=docs -e 'using Pkg; Pkg.instantiate()'")
+        return nothing
+    end
+    page = joinpath(root, "docs", "build", "index.html")
+    println(open_browser(page) ? "\nOpened docs/build/index.html in the web browser." :
+            "\nNo web browser found. The documentation is in docs/build/index.html.")
+    return nothing
+end
+
 """Plot the net at the end of the last simulation in 3D, from the newest log in output/, that of
 sim_saddle, sim_saw or sim_casadi. It uses a new Julia process, because GLMakie
 invalidates compiled code: the next simulation in this session would have to compile it again."""
@@ -270,6 +287,7 @@ function saddle_menu()
                "sim_kite_saw_clean: the same as sim_kite_clean, but with SymbolicAWEModels.jl and FBDF" => sim_kite_saw_clean,
                "sim_2plate_kite:    simulate a kite with ContinuousAero, with the selected solver" => sim_2plate_kite,
                "sim_2plate_kite_clean: delete the native code cache, then run sim_2plate_kite in a new process" => sim_2plate_kite_clean,
+               "sim_2plate_saw_clean: the same as sim_2plate_kite_clean, but with SymbolicAWEModels.jl and FBDF" => sim_2plate_saw_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
@@ -282,7 +300,8 @@ function saddle_menu()
                "plot_pulley:        replay the last simulation of sim_pulley" => plot_pulley,
                "plot_winch:         replay the last simulation of sim_winch" => plot_winch,
                "plot_kite:          replay the last simulation of sim_kite in 3D" => plot_kite,
-               "plot_2plate_kite:   replay the last simulation of sim_2plate_kite in 3D" => plot_2plate_kite]
+               "plot_2plate_kite:   replay the last simulation of sim_2plate_kite in 3D" => plot_2plate_kite,
+               "build_docu:         build the documentation and open it in the web browser" => build_docu]
     menu = RadioMenu([first.(entries); "quit"])
     while true
         choice = request("\nChoose what to run, or `q` to quit:", menu)

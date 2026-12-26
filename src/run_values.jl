@@ -347,7 +347,7 @@ point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) 
     quantity === :world_frame_damping ? per_axis(value) : something(value, 0.0)
 end
 
-"""The `quantity` of segment `k`, one of [`SEGMENT_PARAMETERS`](@ref), as set since `init!`, or as in the
+"""The `quantity` of segment `k`, one of `SEGMENT_PARAMETERS`, as set since `init!`, or as in the
 definition. The `:rest_length` is without what a winch has reeled out. The segments of a tether share its length equally,
 also if their rest lengths differ in the definition, as in SymbolicAWEModels.jl."""
 segment_parameter(sam, k, quantity) = get(sam.parameters, (:segments, k, quantity)) do
@@ -399,7 +399,7 @@ function segment_constants(sam, k)
             cd_tether * segment_parameter(sam, k, :diameter))
 end
 
-"""The `quantity` of pulley `p`, one of [`PULLEY_PARAMETERS`](@ref), as set since `init!`, or as in the definition."""
+"""The `quantity` of pulley `p`, one of `PULLEY_PARAMETERS`, as set since `init!`, or as in the definition."""
 pulley_parameter(sam, p, quantity) = get(sam.parameters, (:pulleys, p, quantity)) do
     pulley = sam.definition.pulleys[p]
     quantity === :efficiency && return something(pulley.efficiency, 0.95)
@@ -420,7 +420,7 @@ function check_rope_mass(sam, p)
     return nothing
 end
 
-"""The `quantity` of winch `w`, one of [`WINCH_PARAMETERS`](@ref) or `:init_vel`, as set since `init!`, or as in the
+"""The `quantity` of winch `w`, one of `WINCH_PARAMETERS` or `:init_vel`, as set since `init!`, or as in the
 definition, or else as in the settings."""
 winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity)) do
     winch = sam.definition.winches[w]

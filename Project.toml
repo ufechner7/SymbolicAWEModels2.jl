@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["Uwe Fechner and contributors"]
 
 [workspace]
-projects = ["examples", "test"]
+projects = ["docs", "examples", "test"]
 
 [deps]
 AWESolvers = "d190181b-72f0-4db7-9fad-ca25be055eec"

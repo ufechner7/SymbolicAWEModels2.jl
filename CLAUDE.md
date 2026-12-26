@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can have flat plates, or panels of the vortex step method. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
+SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can have flat plates, or panels of the vortex step method. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/src/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
 
 ## Commands
 
@@ -13,6 +13,7 @@ julia --project test/runtests.jl             # all tests, in parallel; --jobs=N 
 julia --project test/runtests.jl test_wind   # only the test files whose names start with test_wind
 julia --project test/test_gui_settings.jl    # one test file in this process; there is no filter for single testsets
 bin/jetls                                    # static check of src/, needs bin/install_jetls
+julia docs/make.jl                           # build the documentation in docs/build; runs the code of its tutorials
 bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
 bin/precompile_time                          # time to precompile the package and its sub-package, without the dependencies
 julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
@@ -23,7 +24,7 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 
 ## Dependencies
 
-`examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`, which runs the tests and commits them. GLMakie belongs in `examples/Project.toml` only.
+`docs`, `examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`, which runs the tests and commits them. GLMakie belongs in `examples/Project.toml` only.
 
 ## Architecture
 
@@ -48,6 +49,10 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 - **KiteUtils is a dependency of the package, not only of the examples:** it loads Arrow, which invalidates the compiled solver code. Loaded after the first simulation, the next one compiles for 7 s. `write_log` (`log.jl`) does not use `Logger`, whose type depends on the number of nodes.
 - **`keep_stored_zeros!`** changes internals of LinearSolve to work around its issue 1596. Check it when LinearSolve is updated.
 
+### Documentation
+
+`docs/src` is built with Documenter.jl, and adapted from the docs of SymbolicAWEModels.jl. It describes only what this package can do: when a new part of the API is supported, add it there, and remove it from `docs/src/differences.md`. Each exported name needs a docstring that is listed in `types.md` or `functions.md`, else the build fails, as with a broken `@ref`. The other files in `docs/` are not a part of it.
+
 ### Two problem settings
 
 - **Normal:** the values in `data/saddle_form`. `system.yaml` names the settings and the mesh file. With `prestretch: false` the rest length is 0.01 m, which makes the problem very stiff. Rounding then changes the solver's steps, so tests compare step counts only for the pre-stretched problem.
@@ -58,7 +63,7 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 - `examples/saddle_form.jl` takes its defaults from `data/gui.yml` (solver, grid, prestretch, tolerance, runs), not from `system.yaml` and `settings.yaml`. The file is ignored by git and created from `data/gui.yml.default`; settings it lacks are added from there. `gui_settings.jl` edits it as text to keep the comments.
 - `examples/hanging_line.jl` shows the API of SymbolicAWEModels.jl with points and segments, from `data/hanging_line`. It does not use `data/gui.yml`. `plot_hanging_line.jl` plots its log; the length of its phases must stay equal, or change both.
 - `examples/pulley.jl` is the example of SymbolicAWEModels.jl, with its settings in `data/pulley`. Keep the system the same as there. `plot_pulley.jl` relies on the order of its points and segments, `plot_winch.jl` on that of the points in `winch.jl`, and `plot_kite.jl` on that of the points in `kite_model.jl`: the ground, the five points of the kite, then the tether. `coupled_2plate_kite.jl` is also an example of SymbolicAWEModels.jl; `plot_2plate_kite.jl` relies on the order of the points in its YAML file, and shares `kite_figure.jl` with `plot_kite.jl`.
-- All examples use the API of SymbolicAWEModels.jl. `examples/saddle_form.jl` and `saddle_errors.jl` build the saddle form from points and segments with `saddle_model.jl`, and simulate it with `step_saddle.jl`. `saddle_form_saw.jl` includes `step_saddle.jl` too, and runs in the project of SymbolicAWEModels.jl: that file must work with both packages. So must `fly_winch.jl`, the simulation of `winch.jl` and `winch_saw.jl`, and `fly_kite.jl`, that of `kite.jl` and `kite_saw.jl`. `bin/bench` and the tests of the saddle form use these files too.
+- All examples use the API of SymbolicAWEModels.jl. `examples/saddle_form.jl` and `saddle_errors.jl` build the saddle form from points and segments with `saddle_model.jl`, and simulate it with `step_saddle.jl`. `saddle_form_saw.jl` includes `step_saddle.jl` too, and runs in the project of SymbolicAWEModels.jl: that file must work with both packages. So must `fly_winch.jl`, the simulation of `winch.jl` and `winch_saw.jl`, `fly_kite.jl`, that of `kite.jl` and `kite_saw.jl`, and `fly_2plate_kite.jl`, that of `coupled_2plate_kite.jl` and `coupled_2plate_kite_saw.jl`. `bin/bench` and the tests of the saddle form use these files too.
 - With the argument `bench`, `saddle_form.jl` stops at each sample. `bin/bench` does not, so it takes fewer steps.
 - `select_grid` lists every `saddle_gridsize<g>.yaml` in `data/saddle_form`.
 - Do not load GLMakie in the session that simulates: it invalidates MTK's compiled code, and the next `build_problem` takes about 30 s. `plot_saddle` therefore runs in a new process and reads the newest KiteUtils log in `output/`, which `saddle_form.jl` or `saddle_form_saw.jl` writes (`src/log.jl`).

@@ -1,5 +1,6 @@
 # SymbolicAWEModels2
 
+[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/)
 [![CI](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml)
 
 Julia package for symbolic models of airborne wind energy (AWE) systems, built on
@@ -8,7 +9,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 > **Status:** early development. So far the package simulates nets of point masses
 > and springs in the wind, with pulleys, tethers, winches and wings of flat plates or with the vortex step method. For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
-> compatible with that package; [docs/differences.md](docs/differences.md) lists the differences.
+> compatible with that package; [docs/src/differences.md](docs/src/differences.md) lists the differences.
 
 ## Benchmark
 
@@ -17,13 +18,14 @@ for 30 s:
 
 | Package | Solver | Setup + first run [s] | Best of 3 runs [ms] | Realtime factor | Per step [µs] |
 |---|---|---:|---:|---:|---:|
-| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 3.0 | 52.9 | 567 | 18.9 |
-| SymbolicAWEModels.jl, kernel backend | FBDF | 19.3 | 171.6 | 175 | 80.2 |
+| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 2.5 | 48.0 | 625 | 17.2 |
+| SymbolicAWEModels.jl, kernel backend | FBDF | 17.3 | 147.7 | 203 | 68.9 |
 
-Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include compilation,
-without Julia's native code cache, but not loading the package. The realtime factor is the simulated time divided by the
-best time. Measured with Julia 1.14.0-rc1 on an AMD Ryzen 7 7840U, with `sim_kite_clean` and `sim_kite_saw_clean` of the
-menu. A comparison at a similar error, with more kites and solvers, is in [docs/bench_kite.md](docs/bench_kite.md).
+Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include
+compilation, without Julia's native code cache, but not loading the package. Both packages were precompiled with their
+workload, the default. The realtime factor is the simulated time divided by the best time. Measured with Julia
+1.14.0-rc1 on an AMD Ryzen 9 7950X, with `sim_kite_clean` and `sim_kite_saw_clean` of the menu. A comparison at a
+similar error, with more kites and solvers, is in [docs/bench_kite.md](docs/bench_kite.md).
 
 ## Requirements
 
@@ -155,7 +157,7 @@ A `body_frame_damping` of the points is not supported yet: it is an error, so se
 that function. At equal errors, `dnordsieckbdf_schur` is 2.2 times faster than SymbolicAWEModels.jl for the V3 kite with 72
 panels.
 
-What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
+What differs from SymbolicAWEModels.jl is listed in [docs/src/differences.md](docs/src/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
 the values of a segment, such as its rest length, those of a pulley or a winch, such as its brake, and the twist of a plate. With a
@@ -252,6 +254,18 @@ julia --project test/runtests.jl --jobs=4
 julia --project test/runtests.jl test_wind test_log
 ```
 
+## Building the documentation
+
+The documentation in `docs/src` has tutorials and a reference of all functions and types. To build it:
+
+```bash
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # once, or use bin/install -i
+julia docs/make.jl
+```
+
+Then open `docs/build/index.html`. The entry `build_docu` of the menu does both. The code in the tutorials runs at each build. After a merge into `main`, the CI publishes it
+at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
+
 ## Scripts
 
 | Script | Purpose |
@@ -271,4 +285,5 @@ them are ignored.
 ## License
 
 LGPL-3.0-only, see [LICENSE](LICENSE). The scripts in `bin/` state their own
-license in the file header.
+license in the file header. The files of the V3 kite in `test/data/v3_kite` are
+from V3Kite.jl, under the [MPL-2.0](test/data/v3_kite/LICENSE).
