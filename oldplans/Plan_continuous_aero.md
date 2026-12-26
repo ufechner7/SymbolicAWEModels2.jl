@@ -56,7 +56,7 @@ VortexStepMethod.jl (`panel_axes`, `panel_inflow`, `panel_force_directions`, `dy
 Measured for one panel of the V3, stage 1 only (Julia 1.14.0-rc1, one thread, without `Lanes`):
 
 | | force [µs] | derivatives [µs] | derivatives, 72 panels [µs] |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | 30 inputs, one stage | 0.18 | 4.37 | 315 |
 | 16 inputs, `calculate_cl` etc. of the VSM | 0.11 | 0.91 | 65 |
 | 16 inputs, own table | 0.10 | 0.75 | 54 |
@@ -67,7 +67,7 @@ Each point of a strut depends on the points of the neighboring struts and on the
 with the pattern of the V3 (43 free points, 50 block columns with the pulleys and the winch) and the present `SchurLU`:
 
 | pattern | blocks | factor [µs] | solve [µs] |
-|---|---:|---:|---:|
+| --- | ---: | ---: | ---: |
 | without aerodynamics | 466 | 4.2 | 1.2 |
 | with neighboring struts | 466 | 4.2 | 1.3 |
 | with the reference points too | 528 | 5.2 | 1.5 |
