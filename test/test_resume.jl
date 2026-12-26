@@ -99,7 +99,19 @@ end
     steps!(uninterrupted, 5)
     update_from_sysstate!(resumed, state)
     @test own_state(resumed) == before
-    foreach(model -> steps!(model, 10), (uninterrupted, resumed))
+    # an `init!` keeps the state, also a second one
+    started = build()
+    update_from_sysstate!(started, state)
+    for _ in 1:2
+        init!(started; prn = false)
+        @test own_state(started) == before
+        @test tensions(started) ≈ forces rtol = 1e-12
+        @test circulation(started) ≈ gamma rtol = 1e-5
+        @test started.integrator.t == 0
+    end
+    foreach(model -> steps!(model, 10), (uninterrupted, resumed, started))
+    # the solve of the circulation can stop an iteration earlier or later, which makes 1e-5 m for the V3 kite
+    @test positions(started) ≈ positions(resumed) atol = 1e-4 norm = maximum
     @test positions(resumed) ≈ positions(uninterrupted) atol = 1e-4 norm = maximum
     lengths(model) = [run_value(model, :tethers, i, :len) for i in eachindex(model.definition.tethers)]
     @test lengths(resumed) ≈ lengths(uninterrupted) atol = 1e-4 norm = maximum
@@ -113,6 +125,21 @@ end
         foreach(model -> steps!(model, 2), (uninterrupted, resumed))
         @test lengths(resumed) ≈ lengths(uninterrupted) atol = 1e-4 norm = maximum
     end
+end
+
+@testset "after a step, init! starts anew" begin
+    sam = rope_run(; brake = 0.0)
+    steps!(sam, 5)
+    state = SysState(sam; precision = Float64)
+    update_from_sysstate!(sam, state)
+    steps!(sam, 1)
+    init!(sam; prn = false)
+    @test run_value(sam, :pulleys, 1, :vel) == 0
+    @test run_value(sam, :winches, 1, :vel) == 0.3  # its init_vel
+    @test run_value(sam, :winches, 1, :set_value) == 0
+    update_from_sysstate!(sam, state)
+    empty!(sam.definition.pulleys)
+    @test_throws "number of pulleys or winches has changed" init!(sam; prn = false)
 end
 
 @testset "a Float32 state" begin

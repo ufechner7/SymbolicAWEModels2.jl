@@ -116,7 +116,8 @@ This sets the positions and velocities of the free points, the lengths of the te
 and torques of the winches, the twists of the stations, and the circulation of the panels. All other values follow from these.
 It does not use the time and the wind of `state`, and `sam` keeps its parameters, such as the brakes.
 
-It acts at once, so call [`init!`](@ref) before, and not after it. The solver restarts with the next step. For wings with
+It needs a run, so call [`init!`](@ref) before. It acts at once, and the solver restarts with the next step. Another `init!` is
+not needed, but directly after this function, it keeps the whole state and only sets the time to zero. For wings with
 [`ContinuousAero`](@ref), it solves the circulation, starting from that of the `state`; see [`next_step!`](@ref) for the `vsm`
 options. If that solve fails, the rest of the state is already set.
 
@@ -146,6 +147,7 @@ function update_from_sysstate!(sam::SymbolicAWEModel, state::SysState; vsm_min_w
         mode.gamma .= view(state.gamma_distribution, panels)
         last_panel = last(panels)
     end
+    sam.loaded = true
     refresh_aero!(sam; vsm_min_wind, vsm_warn_on_fail)
     return nothing
 end

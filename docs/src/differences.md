@@ -49,7 +49,7 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 | `set_run_value!` of `pos_w` or `vel_w` during a run | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | The point jumps at once, and the solver restarts with the next step. |
 | Start of `init!` | The current state of the run. `place!` brings the points back to the definition. | The definition, except the positions and velocities that were set with `set_run_value!`: these points start with the values that were set. |
 | `reposition!` during a run | Has an effect only after `init!`, which also solves the circulation. | Acts at once: it solves the circulation, and the solver restarts with the next step. |
-| `update_from_sysstate!` | Can be called before `init!`, and has an effect on the solver only after `init!`. | Needs a run, so call `init!` before it, and acts at once. |
+| `update_from_sysstate!` | Can be called before `init!`, and has an effect on the solver only after `init!`. | Needs a run, so call `init!` before it, and acts at once. An `init!` directly after it keeps the state. |
 | `update_from_sysstate!` with a column that the log lacks, with `NaN`, or with a fixed point at another place | A missing column becomes zero, the others are copied. | An error, and nothing changes. |
 | `reposition!` with a transform that would move a fixed point | Moves it. | An error. |
 | `set_run_value!` for a fixed point | Allowed for some quantities, such as `pos_w`. | An error: change the point in the definition, then call `init!`. |
@@ -57,10 +57,10 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 | `set_run_value!` of `drag_force`, `force` or `wind_vec` | Allowed, but the next step overwrites the value. With `PerPointWind`, `wind_vec` sets the wind at the point. | An error: they follow from the other values. |
 | `drag_force`, `force` and `wind_vec` of a point and the `force` of a segment in `run_value` and `SysState` | Stored after `init!` and each step. | Calculated when they are read, so they include a change by `set_run_value!`. |
 | `set_run_value!` of `len` or `vel` of a pulley | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | Allowed only after `init!`: the rope moves at once, and the solver restarts with the next step. |
-| Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
+| Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest, except directly after `update_from_sysstate!`. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
 | Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`, `remake_vsm` and `vsm_min_wind`. The model is built anew each time, and not saved to a file. |
-| Start of the circulation with `init!` (`ContinuousAero`) | From the last one of the run. | From the VSM settings, as in the first run. |
+| Start of the circulation with `init!` (`ContinuousAero`) | From the last one of the run. | From the VSM settings, as in the first run, except directly after `update_from_sysstate!`. |
 | Relative `geometry_file` in the VSM settings | Only the name of the file is used: it must be directly in the data path. | A path relative to the data path. If there is no such file, only its name is used, as in the original. |
 | `vsm_interval` of `next_step!` | Counts all steps of the model. | Counts the steps since `init!`. It has no effect on flat plates, whose forces are always up to date. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
@@ -104,7 +104,8 @@ A winch has the model of the `TorqueWinch` of the original, and reels all its te
 
 Setting the `vel` of a winch, or the `len` of a tether on a winch, acts at once, and the solver restarts with the next step.
 The other values of a winch, also the `set_values` of `next_step!`, hold until the next `init!`. This sets the torque to 0,
-while the original keeps it. After `init!`, a winch starts with its `init_vel`.
+while the original keeps it. After `init!`, a winch starts with its `init_vel`. Directly after `update_from_sysstate!`, `init!`
+keeps the torque and the speed.
 
 ### Wings
 
