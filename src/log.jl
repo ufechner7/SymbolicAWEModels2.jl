@@ -6,6 +6,7 @@
 
 using KiteUtils: Arrow, default_colmeta, log_metadata
 
+# jetls: disable-next=binding/unused/global -- used by examples/saddle_form.jl and test/test_log.jl
 """
     write_log(file, times, states; name, solver, springs, fixed)
 

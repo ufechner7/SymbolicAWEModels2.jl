@@ -22,7 +22,7 @@ the settings."""
 function run_wind(sam)
     sam.set === nothing && error("$(sam.definition.metadata.name) has no settings, and so no wind")
     sam.integrator === nothing && return reference_wind(sam.set), WindProfile(sam.set)
-    return SVector{3, Float64}(wind_values(sam.integrator.p)), sam.wind_profile
+    return SVector{3, Float64}(wind_values(sam.integrator.p)), something(sam.wind_profile)  # `init!` sets both
 end
 
 """The wind [m/s] at point `i`."""

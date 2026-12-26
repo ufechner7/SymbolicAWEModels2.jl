@@ -4,6 +4,7 @@
 # What a row of the `points` or `segments` block of a structure file holds beyond the columns of KiteGeometry.jl.
 # The same as in SymbolicAWEModels.jl, so that both read the same files.
 
+# jetls: disable-next=binding/unused/global -- used by test/test_segment.jl and test/test_tether_init.jl
 const KVec3 = MVector{3, Float64}
 
 """How a point or body moves: by its forces, not at all, with a body, or as prescribed."""

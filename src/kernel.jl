@@ -412,6 +412,7 @@ kernel_parameters(p::ModelingToolkit.MTKParameters, counts...) =
 current_values(kernel::SpringKernel, p::ModelingToolkit.MTKParameters) =
     current_values(kernel, view(p.tunable, 5:length(p.tunable)))
 
+# jetls: disable-next=binding/unused/global -- only the tests use it, to compare with the integrator
 """The `kernel` with a copy of the values of the parameters `p`."""
 current_kernel(kernel::SpringKernel, p) =
     with_parameter_values(kernel, view(p.tunable, 5:length(p.tunable)))
