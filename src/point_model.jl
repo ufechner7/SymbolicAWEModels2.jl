@@ -29,8 +29,9 @@ in whose frame it is damped, `wing_idx` (0: none).
     anchor_b::Union{Nothing, Vector{Float64}} = nothing
     apparent_mass::Union{Nothing, Float64} = nothing
     wing_idx::Union{Nothing, KiteGeometry.NameRef} = nothing
-    PointModel(columns...) =
-        new(Base.front(columns)..., last(columns) == 0 ? nothing : last(columns))
+    function PointModel(columns...)
+        return new(Base.front(columns)..., last(columns) == 0 ? nothing : last(columns))
+    end
 end
 
 KiteGeometry.model_columns(::Type{PointModel}) = fieldnames(PointModel)
