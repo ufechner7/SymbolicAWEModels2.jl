@@ -45,8 +45,8 @@ Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`
 `plot_2plate_kite` show the last run.
 They use a Julia process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
-`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean` and
-`sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
+`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean`,
+`sim_2plate_kite_clean` and `sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
 their next start is slower. The last one compiles the C code again.
 
 ### Requirements of `sim_saw`, `sim_winch_saw_clean` and `sim_kite_saw_clean`

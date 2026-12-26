@@ -49,6 +49,9 @@ sim_winch_clean(; core = nothing) = run_clean("winch.jl", core)
 """The simulation of sim_kite without the native code cache, in a new Julia process, to see the full compile time."""
 sim_kite_clean(; core = nothing) = run_clean("kite.jl", core)
 
+"""The simulation of sim_2plate_kite without the native code cache, in a new Julia process, to see the full compile time."""
+sim_2plate_kite_clean(; core = nothing) = run_clean("coupled_2plate_kite.jl", core)
+
 """The checkout of SymbolicAWEModels.jl: the environment variable SAW_PATH, or else a folder next to
 this repository. `nothing` if there is none."""
 function saw_directory()

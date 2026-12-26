@@ -269,6 +269,7 @@ function saddle_menu()
                "sim_kite_clean:     delete the native code cache, then run sim_kite in a new process" => sim_kite_clean,
                "sim_kite_saw_clean: the same as sim_kite_clean, but with SymbolicAWEModels.jl and FBDF" => sim_kite_saw_clean,
                "sim_2plate_kite:    simulate a kite with ContinuousAero, with the selected solver" => sim_2plate_kite,
+               "sim_2plate_kite_clean: delete the native code cache, then run sim_2plate_kite in a new process" => sim_2plate_kite_clean,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
