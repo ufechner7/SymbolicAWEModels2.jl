@@ -8,7 +8,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 > **Status:** early development. So far the package simulates nets of point masses
 > and springs in the wind, with pulleys, tethers, winches and wings of flat plates or with the vortex step method. For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
-> compatible with that package; [docs/differences.md](docs/differences.md) lists the differences.
+> compatible with that package; [docs/src/differences.md](docs/src/differences.md) lists the differences.
 
 ## Benchmark
 
@@ -155,7 +155,7 @@ A `body_frame_damping` of the points is not supported yet: it is an error, so se
 that function. At equal errors, `dnordsieckbdf_schur` is 2.2 times faster than SymbolicAWEModels.jl for the V3 kite with 72
 panels.
 
-What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
+What differs from SymbolicAWEModels.jl is listed in [docs/src/differences.md](docs/src/differences.md).
 
 `set_run_value!` changes a free point during the run: its position, velocity, mass, drag or damping,
 the values of a segment, such as its rest length, those of a pulley or a winch, such as its brake, and the twist of a plate. With a
@@ -251,6 +251,18 @@ To set it, or to select test files, start the tests in a terminal:
 julia --project test/runtests.jl --jobs=4
 julia --project test/runtests.jl test_wind test_log
 ```
+
+## Building the documentation
+
+The documentation in `docs/src` has tutorials and a reference of all functions and types. To build it:
+
+```bash
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # once, or use bin/install -i
+julia docs/make.jl
+```
+
+Then open `docs/build/index.html`. The entry `build_docu` of the menu does both. The code in the tutorials runs at each build. After a merge into `main`, the CI publishes it
+at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
 
 ## Scripts
 

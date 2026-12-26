@@ -38,8 +38,9 @@ to the Julia depot.
   -i                   interactive installation for end users: install or select a
                        Julia version, add the alias jl for bin/run_julia, install
                        Revise in the global environment if it is missing,
-                       optionally precompile the test and docs environments and
-                       run the tests
+                       optionally install the docs environment, which is needed to
+                       build the documentation, precompile the test environment
+                       and run the tests
   +X.Y, --version X.Y  use this installed juliaup channel instead of the active
                        Julia, for this run only. A channel with a suffix, such as
                        1.14+opt, uses the manifest of its version, 1.14. If only
@@ -175,7 +176,7 @@ fi
 
 install_revise=false
 precompile_tests=false
-precompile_docs=false
+install_docs=false
 run_tests=false
 
 if $interactive; then
@@ -262,8 +263,8 @@ if $interactive; then
     if $precompile && ask n "Precompile the test environment?"; then
         precompile_tests=true
     fi
-    if $precompile && [ -f docs/Project.toml ] && ask n "Precompile the docs environment?"; then
-        precompile_docs=true
+    if [ -f docs/Project.toml ] && ask n "Install the docs environment, to build the documentation?"; then
+        install_docs=true
     fi
     if ask n "Run the tests after the installation?"; then
         run_tests=true
@@ -350,7 +351,7 @@ run_julia --project=test -e 'using Pkg; Pkg.instantiate(; update_registry=false)
 if $precompile_tests; then
     install_env test
 fi
-if $precompile_docs; then
+if $install_docs; then
     install_env docs
 fi
 if $run_tests; then

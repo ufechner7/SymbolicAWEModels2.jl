@@ -107,7 +107,7 @@ change of the panels in `sam.aero[w].vsm_aero` does not reach this copy before t
 
 **Motion:** without `body_frame_damping` in both packages, and with a tolerance of 1e-8 in the original, the positions agree
 within 2.6e-7 m after 1 s for `2plate_kite`, and within 5.7e-6 m for the V3 kite of V3Kite.jl with 72 panels, see
-[bench_continuous_aero.md](bench_continuous_aero.md).
+[bench_continuous_aero.md](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).
 
 ## Not supported yet
 

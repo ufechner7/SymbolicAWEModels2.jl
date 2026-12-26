@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can have flat plates, or panels of the vortex step method. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
+SymbolicAWEModels2 is a Julia package (1.13 and 1.14) that simulates nets of point masses and springs with ModelingToolkit (MTK). It is at an early stage: wings can have flat plates, or panels of the vortex step method. The complete package is SymbolicAWEModels.jl, whose YAML file format is used here. The API shall stay compatible with SymbolicAWEModels.jl. Record each difference in `docs/src/differences.md`. Reference results in the tests come from the repository mtk-casadi-bench.
 
 ## Commands
 
@@ -13,6 +13,7 @@ julia --project test/runtests.jl             # all tests, in parallel; --jobs=N 
 julia --project test/runtests.jl test_wind   # only the test files whose names start with test_wind
 julia --project test/test_gui_settings.jl    # one test file in this process; there is no filter for single testsets
 bin/jetls                                    # static check of src/, needs bin/install_jetls
+julia docs/make.jl                           # build the documentation in docs/build; runs the code of its tutorials
 bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
 bin/precompile_time                          # time to precompile the package and its sub-package, without the dependencies
 julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
@@ -23,7 +24,7 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 
 ## Dependencies
 
-`examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`, which runs the tests and commits them. GLMakie belongs in `examples/Project.toml` only.
+`docs`, `examples` and `test` are workspace projects of the root `Project.toml`, so all share one manifest per Julia version. `Manifest-vX.Y.toml` is ignored by git; only the `.default` copies are committed, and CI installs from them. After changing a dependency, update both with `bin/update_default_manifests`, which runs the tests and commits them. GLMakie belongs in `examples/Project.toml` only.
 
 ## Architecture
 
@@ -47,6 +48,10 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 - **Precompile workload (`precompile_workload.jl`):** simulates the hanging line, a small kite with a winch and plates, and the kite with panels in `test/data/2plate_kite`, with the API of SymbolicAWEModels.jl and only the solver `dnordsieckbdf_schur` while the package is precompiled, to keep that short. Without it the first simulation takes about 10 s longer. Add a new part of the API there only if its first use compiles for long. The type of the kernel depends on which of pulleys, winches, plates and panels a model has, and only three combinations are covered: none, winches with plates, as KPS4, and pulleys, winches and panels, as the V3 kite. The last one makes precompiling about 11 s longer, and the first run of the V3 9 s shorter; the rest of its compilation is that of VortexStepMethod.jl, which has the number of panels in its types. Pulleys are left out on purpose: with one in the small kite, the first run of KPS4 takes longer.
 - **KiteUtils is a dependency of the package, not only of the examples:** it loads Arrow, which invalidates the compiled solver code. Loaded after the first simulation, the next one compiles for 7 s. `write_log` (`log.jl`) does not use `Logger`, whose type depends on the number of nodes.
 - **`keep_stored_zeros!`** changes internals of LinearSolve to work around its issue 1596. Check it when LinearSolve is updated.
+
+### Documentation
+
+`docs/src` is built with Documenter.jl, and adapted from the docs of SymbolicAWEModels.jl. It describes only what this package can do: when a new part of the API is supported, add it there, and remove it from `docs/src/differences.md`. Each exported name needs a docstring that is listed in `types.md` or `functions.md`, else the build fails, as with a broken `@ref`. The other files in `docs/` are not a part of it.
 
 ### Two problem settings
 

@@ -56,3 +56,35 @@ jobs:
 
       - name: Run the tests
         run: julia ${{ matrix.flags }} --project test/runtests.jl  # the test processes get the flags, too
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write  # to publish it in the branch gh-pages
+      statuses: write
+    env:
+      JULIA_CPU_TARGET: haswell,-rdrnd  # as for the tests
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.14'
+          include-all-prereleases: true
+
+      - uses: julia-actions/cache@v3
+        with:
+          cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=haswell
+          delete-old-caches: 'false'
+
+      - name: Install the dependencies
+        run: |
+          cp Manifest-v1.14.toml.default Manifest-v1.14.toml
+          julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+
+      - name: Build the documentation, and publish it if this is the main branch
+        run: julia docs/make.jl
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
