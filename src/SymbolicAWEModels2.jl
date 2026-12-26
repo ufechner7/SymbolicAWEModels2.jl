@@ -22,7 +22,7 @@ using AWESolvers: SchurLU, implicit_problem, keep_stored_zeros!, set_start_rates
 using YAML: YAML  # also for examples/saddle_model.jl
 using SIMD: SIMD
 using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
-using KiteGeometry: load_authoring
+using KiteGeometry: load_authoring, reposition!
 using KiteUtils: KiteUtils, Logger, Settings, SysState, get_data_path, init!, load_log, log!, next_step!, save_log
 using KiteUtils: set_data_path, update_sys_state!
 using ModelingToolkit: t_nounits as t, D_nounits as D
@@ -43,7 +43,7 @@ export set_run_value!, SysState, Logger, log!, update_sys_state!, save_log, load
 export Settings, get_data_path, set_data_path
 export system_definition, Point, Pulley, PulleyModel, pulley_type
 export Winch, WinchModel, TorqueWinch, Tether, TetherModel, set_unstretched_length!, unstretched_length, tether_length
-export winch_force, calc_steady_torque, set_body_frame_damping, set_world_frame_damping
+export winch_force, calc_steady_torque, set_body_frame_damping, set_world_frame_damping, reposition!
 export Wing, WingModel, WingType, RIGID_DYNAMICS, PARTICLE_DYNAMICS, SpanwiseStation, StationModel, station_type
 export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate, ContinuousAero, create_plate_interpolations
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type
@@ -67,6 +67,7 @@ include("wing_loads.jl")
 include("frame_damping.jl")
 include("awe_model.jl")
 include("run_values.jl")
+include("reposition.jl")
 include("sys_state.jl")
 include("precompile_workload.jl")
 

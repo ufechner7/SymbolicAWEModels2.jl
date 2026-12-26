@@ -133,6 +133,9 @@ the names of the transform and the point.
    - tensions, and each velocity seen from the kite, stay the same within rounding
    - positions and velocities are those of the original within 1e-9, also with chained transforms and with `update_vel = true`
    - the next step works with `fbdf`, `rodas5p` and `dnordsieckbdf`, each also with `_schur`
+
+   State: done. The results are those of the original within 1e-9, and all six solvers agree within 1e-5 m after a turn. See
+   the risks for the measurements.
 2. **`update_from_sysstate!`** with its checks.
    Done when:
    - a state written with `save_log` and read with `load_log` comes back exactly in `Float64`, after all values were changed in
@@ -151,11 +154,12 @@ Each step ends with the full test suite. A benchmark is not needed, because the 
 
 ## Risks
 
-- **Failed solve after a large turn.** The solver starts from the circulation before the turn, which can be far away: in the
-  prototype, it changed by a factor of 2 to 3. If this is a problem in step 1, a failed solve is tried again from the start that
-  the VSM settings give.
-- **Cost of restarts.** Each call restarts the solver. In the prototype, this did not make the next step noticeably more
-  expensive, but V3Kite.jl calls `reposition!` very often. Step 1 measures it for the V3 kite with `dnordsieckbdf_schur`.
+- **Failed solve after a large turn.** Measured in step 1 with 1000 random turns, with elevations of 11° to 80°, azimuths of ±57°
+  and headings of ±172°, at the same speed of the kite: the solve failed for 96 of them with two plates, and for 313 with the V3
+  kite. Starting from the VSM settings instead of the last circulation failed for the same turns, but for two more with the V3
+  kite. So a second try would not help, and there is none. A script can use `vsm_warn_on_fail`.
+- **Cost of restarts.** Measured in step 1 with `dnordsieckbdf_schur`: for the V3 kite, a step of 0.05 s takes 4.0 ms, and with
+  `reposition!` before each one 6.6 ms, of which `reposition!` itself takes 0.5 ms. With two plates, it is 0.21 ms and 0.45 ms.
 - **A log of another model with the same sizes** cannot be recognised, apart from its fixed points. The original has the same
   problem.
 

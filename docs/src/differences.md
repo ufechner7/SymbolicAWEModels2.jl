@@ -8,7 +8,7 @@ A script should need no change except the name of the package if it uses only su
 of the differences below matters to it: `load_authoring`, `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`,
 `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`, `log!`, `save_log`, `load_log`,
 `set_unstretched_length!`, `unstretched_length`, `tether_length`, `winch_force`, `calc_steady_torque`,
-`set_body_frame_damping` and `set_world_frame_damping`.
+`set_body_frame_damping`, `set_world_frame_damping` and `reposition!`.
 
 This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
 
@@ -47,6 +47,8 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 |---|---|---|
 | `set_run_value!` of `pos_w` or `vel_w` during a run | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | The point jumps at once, and the solver restarts with the next step. |
 | Start of `init!` | The current state of the run. `place!` brings the points back to the definition. | The definition, except the positions and velocities that were set with `set_run_value!`: these points start with the values that were set. |
+| `reposition!` during a run | Has an effect only after `init!`, which also solves the circulation. | Acts at once: it solves the circulation, and the solver restarts with the next step. |
+| `reposition!` with a transform that would move a fixed point | Moves it. | An error. |
 | `set_run_value!` for a fixed point | Allowed for some quantities, such as `pos_w`. | An error: change the point in the definition, then call `init!`. |
 | `set_run_value!` of the `force` of a segment | Allowed, but the next step overwrites the value. | An error: it follows from the other values. |
 | `set_run_value!` of `drag_force`, `force` or `wind_vec` | Allowed, but the next step overwrites the value. With `PerPointWind`, `wind_vec` sets the wind at the point. | An error: they follow from the other values. |
