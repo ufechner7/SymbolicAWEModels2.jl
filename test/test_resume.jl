@@ -8,6 +8,7 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
+using KiteUtils: KiteUtils
 using LinearAlgebra, SymbolicAWEModels2, Test
 
 @isdefined(vsm_kite_model) || include(joinpath(dirname(@__DIR__), "examples", "vsm_kite_model.jl"))
@@ -124,6 +125,34 @@ end
         end
         foreach(model -> steps!(model, 2), (uninterrupted, resumed))
         @test lengths(resumed) ≈ lengths(uninterrupted) atol = 1e-4 norm = maximum
+    end
+end
+
+"""The states of a log file like the one of `sam` now, but without the `missing_columns`."""
+function log_without(sam, missing_columns)
+    path = mktempdir()
+    logger = Logger(sam, 1; precision = Float64)
+    log!(logger, SysState(sam; precision = Float64))
+    save_log(logger, "all", false; path)
+    (; colmeta, metadata) = load_log("all"; path)
+    table = load_log("all"; path, debug = true)
+    columns = filter(name -> !(name in missing_columns), propertynames(table))
+    KiteUtils.Arrow.write(joinpath(path, "some.arrow"), NamedTuple(name => getproperty(table, name) for name in columns);
+                          colmetadata = colmeta, metadata = merge(metadata, KiteUtils.log_metadata()))
+    return load_log("some"; path).syslog
+end
+
+@testset "the logs of old versions of KiteUtils.jl are refused" begin
+    sam = rope_run(; brake = 0.0)
+    steps!(sam, 2)
+    # what is missing before version 0.12.2, and then also what `load_log` fills with zeros: only the segments show it
+    new_columns = (:spring_force, :gamma_distribution)
+    for missing_columns in (new_columns, (new_columns..., :VX, :VY, :VZ, :pulley_vel, :set_torque))
+        state = only(log_without(sam, missing_columns))
+        steps!(sam, 1)
+        before = own_state(sam)
+        @test_throws "0 segments, but the model 6" update_from_sysstate!(sam, state)
+        @test own_state(sam) == before
     end
 end
 

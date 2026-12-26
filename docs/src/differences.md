@@ -54,7 +54,7 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 | Start of `init!` | The current state of the run. `place!` brings the points back to the definition. | The definition, except the positions and velocities that were set with `set_run_value!`: these points start with the values that were set. |
 | `reposition!` during a run | Has an effect only after `init!`, which also solves the circulation. | Acts at once: it solves the circulation, and the solver restarts with the next step. |
 | `update_from_sysstate!` | Can be called before `init!`, and has an effect on the solver only after `init!`. | Needs a run, so call `init!` before it, and acts at once. An `init!` directly after it keeps the state. |
-| `update_from_sysstate!` with a column that the log lacks, with `NaN`, or with a fixed point at another place | A missing column becomes zero, the others are copied. | An error, and nothing changes. |
+| `update_from_sysstate!` with a column that the log lacks, with `NaN`, or with a fixed point at another place | A missing column becomes zero, the others are copied. | An error, and nothing changes. Only if a file lacks a single column that `load_log` fills with zeros, such as the velocities, this is not noticed. The logs of old versions of KiteUtils.jl lack more than that, and are refused. |
 | `reposition!` with a transform that would move a fixed point | Moves it. | An error. |
 | `set_run_value!` for a fixed point | Allowed for some quantities, such as `pos_w`. | An error: change the point in the definition, then call `init!`. |
 | `set_run_value!` of the `force` of a segment | Allowed, but the next step overwrites the value. | An error: it follows from the other values. |

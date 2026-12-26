@@ -123,7 +123,9 @@ options. If that solve fails, the rest of the state is already set.
 
 Before anything changes, it is an error if the `state` has other numbers of components than the model, values that are not
 finite or not possible, or a fixed point that is more than 1 mm away from that of the model. So the `state` must not have a
-`zoom`. To go on from a state as exactly as possible, log it with `precision = Float64`.
+`zoom`. This also refuses the logs of KiteUtils.jl before version 0.12.2, which lack some of the columns. But `load_log` fills a
+column that is missing in a file with zeros, so if for example only the velocities were removed from a newer log, they are zero
+here, without an error. To go on from a state as exactly as possible, log it with `precision = Float64`.
 """
 function update_from_sysstate!(sam::SymbolicAWEModel, state::SysState; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
     check_state(sam, state)
@@ -152,7 +154,9 @@ function update_from_sysstate!(sam::SymbolicAWEModel, state::SysState; vsm_min_w
     return nothing
 end
 
-"""An error if [`update_from_sysstate!`](@ref) cannot put `sam` into the `state`."""
+"""An error if [`update_from_sysstate!`](@ref) cannot put `sam` into the `state`. `load_log` replaces missing velocities, torques
+and speeds of pulleys by zeros of the right size. KiteUtils.jl had all of these before `spring_force`, which is empty if it is
+missing, so `check_sizes` finds the logs of the old versions."""
 function check_state(sam, state)
     (; metadata, points, tethers, pulleys) = sam.definition
     sam.integrator === nothing && error("update_from_sysstate!: $(metadata.name) has no run yet, call init! first")
