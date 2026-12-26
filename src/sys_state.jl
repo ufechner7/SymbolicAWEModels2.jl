@@ -38,6 +38,24 @@ function KiteUtils.Logger(sam::SymbolicAWEModel, steps::Int; precision = KiteUti
     return Logger(points, steps; counts..., precision)
 end
 
+"""An error if `state` does not have the numbers of a model: of positions, panels, wings, stations, segments, pulleys, tethers
+and winches."""
+function check_sizes(state, (places, panels, wings, stations, segments, pulleys, tethers, winches))
+    check(column, count, name) = length(column) == count ||
+        error("the SysState has $(length(column)) $name, but the model $count")
+    check(state.gamma_distribution, panels, "panels")
+    check(state.X, places, "positions")
+    check(state.AoAs, wings, "wings")
+    check(state.twist_angles, stations, "stations")
+    check(state.spring_force, segments, "segments")
+    check(state.pulley_len, pulleys, "pulleys")
+    check(state.pulley_vel, pulleys, "pulleys")
+    check(state.l_tether, tethers, "tethers")
+    check(state.v_reelout, winches, "winches")
+    check(state.set_torque, winches, "winches")
+    return nothing
+end
+
 """
     update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
 
@@ -56,26 +74,13 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     (; positions, velocities, drags, forces, tensions, wind) = loads
     (; wings) = loads
     places = length(positions) + 4 * (length(wings.plate_points) + length(state.gamma_distribution)) + length(wings.states)
-    length(state.gamma_distribution) == panel_count(wings.panels) ||
-        error("the SysState has $(length(state.gamma_distribution)) panels, but the model $(panel_count(wings.panels))")
-    length(state.X) == places || error("the SysState has $(length(state.X)) positions, but the model $places")
-    length(state.AoAs) == length(wings.states) ||
-        error("the SysState has $(length(state.AoAs)) wings, but the model $(length(wings.states))")
-    length(state.twist_angles) == length(wings.twists) ||
-        error("the SysState has $(length(state.twist_angles)) stations, but the model $(length(wings.twists))")
-    length(state.spring_force) == length(tensions) ||
-        error("the SysState has $(length(state.spring_force)) segments, but the model $(length(tensions))")
-    length(state.pulley_len) == length(loads.pulleys) ||
-        error("the SysState has $(length(state.pulley_len)) pulleys, but the model $(length(loads.pulleys))")
+    check_sizes(state, (places, panel_count(wings.panels), length(wings.states), length(wings.twists), length(tensions),
+                        length(loads.pulleys), length(loads.tether_lengths), length(loads.drums)))
     for p in eachindex(loads.pulleys)
         len, rate = loads.ropes[p]
         state.pulley_len[p], state.pulley_vel[p] = len, shown_speed(sam, p, rate)
     end
-    length(state.l_tether) == length(loads.tether_lengths) ||
-        error("the SysState has $(length(state.l_tether)) tethers, but the model $(length(loads.tether_lengths))")
     copyto!(state.l_tether, loads.tether_lengths)
-    length(state.v_reelout) == length(loads.drums) ||
-        error("the SysState has $(length(state.v_reelout)) winches, but the model $(length(loads.drums))")
     for (w, drum) in enumerate(loads.drums)
         p = length(loads.pulleys) + w
         speed = shown_speed(sam, p, last(loads.ropes[p]))
@@ -93,5 +98,77 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     end
     copyto!(state.spring_force, tensions)
     isempty(wings.states) || write_wings!(state, loads, zoom)
+    return nothing
+end
+
+const MAX_BASE_SHIFT = 1e-3  # [m]: farther away, a fixed point of a log is not that of the model
+
+"""
+    update_from_sysstate!(sam::SymbolicAWEModel, state::SysState; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
+
+Put the run `sam` into the `state` of a run of the same model, for example one of a log, to look at it or to go on from there:
+
+    init!(sam)
+    log = load_log("my_run")
+    update_from_sysstate!(sam, log.syslog[end])
+
+This sets the positions and velocities of the free points, the lengths of the tethers, the ropes of the pulleys, the speeds
+and torques of the winches, the twists of the stations, and the circulation of the panels. All other values follow from these.
+It does not use the time and the wind of `state`, and `sam` keeps its parameters, such as the brakes.
+
+It acts at once, so call [`init!`](@ref) before, and not after it. The solver restarts with the next step. For wings with
+[`ContinuousAero`](@ref), it solves the circulation, starting from that of the `state`; see [`next_step!`](@ref) for the `vsm`
+options. If that solve fails, the rest of the state is already set.
+
+Before anything changes, it is an error if the `state` has other numbers of components than the model, values that are not
+finite or not possible, or a fixed point that is more than 1 mm away from that of the model. So the `state` must not have a
+`zoom`. To go on from a state as exactly as possible, log it with `precision = Float64`.
+"""
+function update_from_sysstate!(sam::SymbolicAWEModel, state::SysState; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
+    check_state(sam, state)
+    for i in eachindex(sam.definition.points)
+        sam.free[i] == 0 && continue
+        set_point_state!(sam, i, false, SVector(state.X[i], state.Y[i], state.Z[i]))
+        set_point_state!(sam, i, true, SVector(state.VX[i], state.VY[i], state.VZ[i]))
+    end
+    foreach((i, len) -> set_tether_length!(sam, i, len), eachindex(state.l_tether), state.l_tether)
+    for (p, len) in enumerate(state.pulley_len)
+        set_rope_state!(sam, p, :len, len)
+        set_rope_state!(sam, p, :vel, state.pulley_vel[p])
+    end
+    foreach((w, speed) -> set_winch_speed!(sam, w, speed), eachindex(state.v_reelout), state.v_reelout)
+    isempty(state.set_torque) || set_torques!(sam, state.set_torque)
+    foreach((s, twist) -> set_station_twist!(sam, s, twist), eachindex(state.twist_angles), state.twist_angles)
+    last_panel = 0
+    for mode in sam.aero
+        mode isa ContinuousAero || continue
+        panels = last_panel .+ eachindex(mode.gamma)
+        mode.gamma .= view(state.gamma_distribution, panels)
+        last_panel = last(panels)
+    end
+    refresh_aero!(sam; vsm_min_wind, vsm_warn_on_fail)
+    return nothing
+end
+
+"""An error if [`update_from_sysstate!`](@ref) cannot put `sam` into the `state`."""
+function check_state(sam, state)
+    (; metadata, points, tethers, pulleys) = sam.definition
+    sam.integrator === nothing && error("update_from_sysstate!: $(metadata.name) has no run yet, call init! first")
+    places, counts = sysstate_counts(sam)
+    check_sizes(state, (places, counts.panels, counts.wings, counts.deflections, counts.segments, counts.pulleys, counts.tethers,
+                        counts.winches))
+    for column in (:l_tether, :pulley_len, :pulley_vel, :v_reelout, :set_torque, :twist_angles, :gamma_distribution)
+        all(isfinite, getproperty(state, column)) || error("update_from_sysstate!: $column has a value that is not finite")
+    end
+    for (i, point) in enumerate(points)
+        position = SVector{3, Float64}(state.X[i], state.Y[i], state.Z[i])
+        all(isfinite, position) && all(isfinite, (state.VX[i], state.VY[i], state.VZ[i])) ||
+            error("update_from_sysstate!: the point $(point.name) has a position or velocity that is not finite")
+        sam.free[i] > 0 || norm(position - point_state(sam, i)) <= MAX_BASE_SHIFT ||
+            error("update_from_sysstate!: the fixed point $(point.name) is at $position in the SysState, but at " *
+                  "$(point_state(sam, i)) in the model")
+    end
+    foreach(i -> check_tether_length(sam, i, state.l_tether[i]), eachindex(tethers))
+    foreach(p -> check_rope_length(sam, p, state.pulley_len[p]), eachindex(pulleys))
     return nothing
 end

@@ -771,14 +771,17 @@ function set_tether_length!(sam, i, value)
     return nothing
 end
 
+"""An error if the first segment of pulley `p` cannot have the length `len` [m]."""
+check_rope_length(sam, p, len) = 0 < len < rope_length(sam, p) ||
+    error("pulleys $p: len must be between 0 and the length of the rope, $(rope_length(sam, p)) m, not $len")
+
 """Set the length of rope in the first segment of pulley `p`, or its rate, now."""
 function set_rope_state!(sam, p, quantity, value)
     sam.integrator === nothing && error("pulleys $p: $quantity can be set only after init!")
     isfinite(value) || error("pulleys $p: $quantity must be finite, not $value")
     len, rate = rope_places(sam, p)
     if quantity === :len
-        0 < value < rope_length(sam, p) ||
-            error("pulleys $p: len must be between 0 and the length of the rope, $(rope_length(sam, p)) m, not $value")
+        check_rope_length(sam, p, value)
         sam.integrator.u[len] = value
     else
         if !isnan(sam.held_speeds[p])  # braked: the rope stays at rest

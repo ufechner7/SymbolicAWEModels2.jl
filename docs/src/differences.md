@@ -8,7 +8,8 @@ A script should need no change except the name of the package if it uses only su
 of the differences below matters to it: `load_authoring`, `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`,
 `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`, `log!`, `save_log`, `load_log`,
 `set_unstretched_length!`, `unstretched_length`, `tether_length`, `winch_force`, `calc_steady_torque`,
-`set_body_frame_damping`, `set_world_frame_damping` and `reposition!`.
+`set_body_frame_damping`, `set_world_frame_damping`, `reposition!` and
+`update_from_sysstate!`.
 
 This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
 
@@ -48,6 +49,8 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 | `set_run_value!` of `pos_w` or `vel_w` during a run | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | The point jumps at once, and the solver restarts with the next step. |
 | Start of `init!` | The current state of the run. `place!` brings the points back to the definition. | The definition, except the positions and velocities that were set with `set_run_value!`: these points start with the values that were set. |
 | `reposition!` during a run | Has an effect only after `init!`, which also solves the circulation. | Acts at once: it solves the circulation, and the solver restarts with the next step. |
+| `update_from_sysstate!` | Can be called before `init!`, and has an effect on the solver only after `init!`. | Needs a run, so call `init!` before it, and acts at once. |
+| `update_from_sysstate!` with a column that the log lacks, with `NaN`, or with a fixed point at another place | A missing column becomes zero, the others are copied. | An error, and nothing changes. |
 | `reposition!` with a transform that would move a fixed point | Moves it. | An error. |
 | `set_run_value!` for a fixed point | Allowed for some quantities, such as `pos_w`. | An error: change the point in the definition, then call `init!`. |
 | `set_run_value!` of the `force` of a segment | Allowed, but the next step overwrites the value. | An error: it follows from the other values. |
@@ -190,6 +193,5 @@ Others:
 - a change of the wind profile during a run, that is of `profile_law`, `h_ref`, `alpha` or `z0`, and for the law 6 of
   `heights` or `speeds`: call `init!` again. The wind itself and `g_earth` can change during a run
 
-These functions and options of the original, among others, do not exist here: `update_from_sysstate!`, `place!`, `reinit!`,
-`sim!`, `find_steady_state!`, `linearize!`, `remake_wing_aero!`, `PerPointWind`, the external force on a point
+These functions and options of the original, among others, do not exist here: `place!`, `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `remake_wing_aero!`, `PerPointWind`, the external force on a point
 (`ext_force_w`), and the choice of a backend.

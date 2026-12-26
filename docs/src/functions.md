@@ -55,6 +55,7 @@ save_log(logger, "my_run")
 SysState(::SymbolicAWEModel)
 Logger(::SymbolicAWEModel, ::Int)
 update_sys_state!
+update_from_sysstate!
 ```
 
 ## Functions of other packages

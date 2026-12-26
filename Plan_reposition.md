@@ -142,6 +142,10 @@ the names of the transform and the point.
      between, for both kites and for the models with a pulley and with a winch, braked or not
    - a resumed run differs from the uninterrupted one after 10 steps by less than 1e-4 m with `Float64`
    - each failed check leaves the run unchanged
+
+   State: done. The state comes back exactly, but for the circulation, which is solved again and agrees within 1e-5. After 10
+   steps of 0.05 s with tolerances of 1e-7, the largest difference of a position is 1.2e-5 m for the V3 kite and 5e-7 m with two
+   plates; with a state in `Float32`, it is 4.7e-4 m and 1.4e-6 m. Loading takes 1.4 ms and 0.1 ms.
 3. **`init!` directly after loading.**
    Done when `update_from_sysstate!` followed by `init!` gives the same run as without the `init!`, except for the time, and all
    existing tests of `init!` pass unchanged.
