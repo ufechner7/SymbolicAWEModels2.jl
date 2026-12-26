@@ -67,12 +67,13 @@ trap finish EXIT
 for channel in "${channels[@]}"; do
     ./bin/install --update --no-precompile --version "$channel"
     echo "Running the tests with Julia $channel ..."
-    # with the default options, because Pkg.test would precompile for those of the tests, which a normal session cannot use
+    # with the default optimization, which a normal session needs, too
     julia "+$channel" --startup-file=no --project=test -e 'using Pkg; Pkg.precompile()'
-    # as in the CI: Julia 1.13 has no native code cache, so each test process compiles the same code again
+    # As in the CI, and not with Pkg.test, which would check the environment and precompile once more. Julia 1.13 has no
+    # native code cache, so each test process compiles the same code again: optimize it less.
     flags=()
     [[ $channel == 1.13* ]] && flags=(-O1)
-    julia "+$channel" "${flags[@]}" --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+    julia "+$channel" "${flags[@]}" --startup-file=no --project test/runtests.jl
 done
 passed=true
 
