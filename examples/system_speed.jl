@@ -17,7 +17,8 @@
 #     kite:<kind>x<m> a kite with plates on a tether of m segments, see kite_model.jl: kps4 or wing20. The winch is braked,
 #                     and the twist at the tips steers the kite to the left after 1 s, to the right after 2.5 s, and
 #                     straight ahead after 4 s.
-#     vsm:<kind>      a kite with ContinuousAero, see vsm_kite_model.jl: 2plate or v3. The circulation is solved after each
+#     vsm:<kind>      a kite with ContinuousAero, see vsm_kite_model.jl: 2plate or v3, or with body_frame_damping
+#                     2plate_damped, v3_damped or v3_z32. The circulation is solved after each
 #                     sample. The winch is braked, and nothing steers the kite.
 #
 # The reference is a file with the positions of all points at each sample. If it does not exist, this script writes it, and

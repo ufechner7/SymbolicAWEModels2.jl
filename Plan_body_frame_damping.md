@@ -194,6 +194,11 @@ origin agrees with the original within 1e-5 at a tolerance of 1e-9, and within a
 
 Done when the tables are in `docs/bench_continuous_aero.md`.
 
+State: done, see `docs/bench_continuous_aero.md`. With damping, the positions of both kites agree with the original within 1.4e-7 m
+after 1 s, and within 5.3e-6 m after 5 s. At equal errors, this package is 3.3 times faster than the kernel backend for
+`2plate_kite`, and 1.6 times for the V3, where the circulation takes two thirds of the time. Systems without damping take the same
+number of steps as before and are not slower. `DNordsieckBDF` has no problem with the damping.
+
 ### Step 5: Examples, documentation and precompilation
 
 - Do not remove the damping any more in `test/two_plate_kite.jl`, `examples/fly_2plate_kite.jl` and

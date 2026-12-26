@@ -9,7 +9,9 @@
 #
 # It works as bench_kite.jl, with the same settings, but these are different:
 #
-#     KITES      the kites: "2plate", and "v3" for the V3 kite with 72 panels (default "2plate", and v3 with V3_DATA)
+#     KITES      the kites: "2plate", and "v3" for the V3 kite with 72 panels (default "2plate", and v3 with V3_DATA). With
+#                "2plate_damped" and "v3_damped", the points have the body_frame_damping of their files, and
+#                with "v3_z32" that of [0, 0, 32] 1/s instead
 #     V3_DATA    the folder data of V3Kite.jl, with the file format of SymbolicAWEModels.jl 0.20, for the V3 kite
 
 include("bench_systems.jl")
