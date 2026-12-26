@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# The figure of plot_kite.jl and plot_2plate_kite.jl, which load GLMakie first.
+# The figure of plot_kite.jl, plot_2plate_kite.jl and plot_reposition.jl, which load GLMakie first.
 
 include("replay.jl")
 

@@ -42,6 +42,21 @@ transforms)`, see the [tutorial](tutorial_julia.md#Step-1:-a-simple-tether). Giv
 point is the origin of the `elevation` and the `azimuth` of the wing. Without a transform, the points start where they were
 defined.
 
+### Turning a running kite
+
+`sam.transforms` are the transforms of a run. Change their angles, then call [`reposition!`](@ref), to turn the kite with its
+tether to another place in the sky:
+
+```julia
+sam.transforms[1].elevation = deg2rad(60)
+sam.transforms[1].heading = deg2rad(20)
+reposition!(sam)
+```
+
+The velocities turn with the points, and the lengths and tensions stay the same. The simulation goes on from there with the next
+`next_step!`, without an `init!`. The example
+[`reposition.jl`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/examples/reposition.jl) does this several times.
+
 ## Body frame of a wing
 
 The frame of a wing follows from the present positions of its reference points, so it moves with the wing and follows its

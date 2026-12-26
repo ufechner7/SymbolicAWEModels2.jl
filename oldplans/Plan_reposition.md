@@ -150,12 +150,15 @@ the names of the transform and the point.
    Done when `update_from_sysstate!` followed by `init!` gives the same run as without the `init!`, except for the time, and all
    existing tests of `init!` pass unchanged.
 
-   State: done. The run is the same within 2e-5 m for the V3 kite. The rest comes from the solve of the circulation, whose relative
-   tolerance is 1e-6 in the settings of this kite: with 1e-7, and 1e-9 for the solver, it is 2e-8 m.
+   State: done. The run is the same within 2e-5 m for the V3 kite. The rest comes from the solve of the circulation, whose
+   relative tolerance is 1e-6 in the settings of this kite: with 1e-7, and 1e-9 for the solver, it is 2e-8 m.
 4. **Example and documentation.** `examples/reposition.jl` turns the kite every few seconds while `calc_steady_torque` holds the
    winch, as `sim_reposition!` of the original does. The documentation gets the two functions, how to resume from a log, and the
    differences to the original.
    Done when the documentation builds, the example runs, and `bin/jetls` finds nothing new.
+
+   State: done. The kite of the example turns every 1.5 s, because it dives soon without control. The menu has the entries
+   `sim_reposition` and `plot_reposition`.
 
 Each step ends with the full test suite. A benchmark is not needed, because the code that runs in a step does not change.
 

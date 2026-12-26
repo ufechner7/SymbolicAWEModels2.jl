@@ -24,6 +24,7 @@ tolerance. All its entries are explained in
 | `saddle_form.jl` | `sim_saddle`, `plot_saddle` | a net with a fixed, saddle-shaped boundary, which moves to its equilibrium |
 | `kite.jl` | `sim_kite`, `plot_kite` | the four-point kite KPS4 with flat plates, steered to both sides, then pulling out its tether |
 | `coupled_2plate_kite.jl` | `sim_2plate_kite`, `plot_2plate_kite` | a kite with two plates and the vortex step method, steered to one side |
+| `reposition.jl` | `sim_reposition`, `plot_reposition` | the same kite, turned to several places in the sky while it flies |
 
 The scripts save a log to the folder `output`. The package itself has no plotting functions: the plots of the menu use the
 scripts `examples/plot_*.jl`.

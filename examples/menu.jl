@@ -40,6 +40,10 @@ sim_kite() = include(joinpath(@__DIR__, "kite.jl"))
 selected solver and the settings in test/data/2plate_kite. Leaves `sam` and `logger` in the session."""
 sim_2plate_kite() = include(joinpath(@__DIR__, "coupled_2plate_kite.jl"))
 
+"""Turn the kite with two plates to several places in the sky with `reposition!`, with the selected solver. Leaves `sam` and
+`logger` in the session."""
+sim_reposition() = include(joinpath(@__DIR__, "reposition.jl"))
+
 """Run bin/bench for all solvers. It uses new Julia processes, so this session does not affect
 the timings."""
 function bench_saddle()
@@ -183,6 +187,12 @@ function plot_2plate_kite()
     return open_plot("plot_2plate_kite.jl")
 end
 
+"""Replay the last simulation of sim_reposition, also in a new Julia process."""
+function plot_reposition()
+    isfile(joinpath(dirname(@__DIR__), "output", "reposition.arrow")) || sim_reposition()
+    return open_plot("plot_reposition.jl")
+end
+
 """Run the script `name` of this folder, which opens a window, in a new Julia process."""
 function open_plot(name)
     script = joinpath(@__DIR__, name)
@@ -208,7 +218,7 @@ function select_setting(key, options)
     return nothing
 end
 
-"""Select the solver of sim_saddle, sim_winch, sim_kite and sim_2plate_kite, also of those with _clean."""
+"""Select the solver of sim_saddle, sim_winch, sim_kite, sim_2plate_kite and sim_reposition, also of those with _clean."""
 select_solver() = select_setting("solver", ["fbdf", "fbdf_schur", "rodas5p", "rodas5p_schur", "dnordsieckbdf", "dnordsieckbdf_schur"])
 
 """Select if the springs of sim_saddle are pre-stretched."""
@@ -260,7 +270,7 @@ function reset_defaults()
 end
 
 function saddle_menu()
-    entries = ["select_solver:      select the solver of sim_saddle, sim_winch, sim_kite and sim_2plate_kite" => select_solver,
+    entries = ["select_solver:      select the solver of sim_saddle, sim_winch, sim_kite, sim_2plate_kite and sim_reposition" => select_solver,
                "select_grid:        select the grid size of sim_saddle" => select_grid,
                "select_prestretch:  select if the springs of sim_saddle are pre-stretched" => select_prestretch,
                "select_dyneema:     select if the springs are of Dyneema, always pre-stretched" => select_dyneema,
@@ -288,6 +298,7 @@ function saddle_menu()
                "sim_2plate_kite:    simulate a kite with ContinuousAero, with the selected solver" => sim_2plate_kite,
                "sim_2plate_kite_clean: delete the native code cache, then run sim_2plate_kite in a new process" => sim_2plate_kite_clean,
                "sim_2plate_saw_clean: the same as sim_2plate_kite_clean, but with SymbolicAWEModels.jl and FBDF" => sim_2plate_saw_clean,
+               "sim_reposition:     turn a flying kite to several places in the sky, with the selected solver" => sim_reposition,
                "bench_saddle:       benchmark the solvers for g = 4, 10 and 20" => bench_saddle,
                "bench_all:          compare CasADi and this package, each without caches" => bench_all,
                "bench_pulley:       compare SymbolicAWEModels.jl and this package for pulleys" => bench_pulley,
@@ -301,6 +312,7 @@ function saddle_menu()
                "plot_winch:         replay the last simulation of sim_winch" => plot_winch,
                "plot_kite:          replay the last simulation of sim_kite in 3D" => plot_kite,
                "plot_2plate_kite:   replay the last simulation of sim_2plate_kite in 3D" => plot_2plate_kite,
+               "plot_reposition:    replay the last simulation of sim_reposition in 3D" => plot_reposition,
                "build_docu:         build the documentation and open it in the web browser" => build_docu]
     menu = RadioMenu([first.(entries); "quit"])
     while true
