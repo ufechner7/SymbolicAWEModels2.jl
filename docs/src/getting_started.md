@@ -83,6 +83,7 @@ include("test/runtests.jl")
 ## Building this documentation
 
 ```bash
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # only the first time
 julia docs/make.jl
 ```
 

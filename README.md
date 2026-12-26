@@ -257,10 +257,11 @@ julia --project test/runtests.jl test_wind test_log
 The documentation in `docs/src` has tutorials and a reference of all functions and types. To build it:
 
 ```bash
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # only the first time
 julia docs/make.jl
 ```
 
-Then open `docs/build/index.html`. The code in the tutorials runs at each build. After a merge into `main`, the CI publishes it
+Then open `docs/build/index.html`. The entry `build_docu` of the menu does both. The code in the tutorials runs at each build. After a merge into `main`, the CI publishes it
 at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
 
 ## Scripts

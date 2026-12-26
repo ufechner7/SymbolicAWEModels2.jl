@@ -94,3 +94,8 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
   with two plates of the tests, and the V3 kite if the environment variable `V3_DATA` is the folder `data` of V3Kite.jl. The
   time to solve the circulation has a column of its own. The results are in
   [bench_continuous_aero.md](bench_continuous_aero.md).
+
+## Documentation
+
+`build_docu` builds the documentation in a new Julia process, and opens it in the web browser. It runs the code of the
+tutorials and examples, too. The pages are in `docs/build`.
