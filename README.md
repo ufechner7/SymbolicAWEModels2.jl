@@ -159,7 +159,8 @@ The function `reposition!` turns a kite with its tether to another elevation, az
 
 A `body_frame_damping` of the points or of a tether slows down their motion relative to the wing, but not the flight of the whole
 kite. It can be changed during a run with `set_run_value!`, and before with `set_body_frame_damping`. At equal errors, `dnordsieckbdf_schur` is 2.2 times faster than SymbolicAWEModels.jl for the V3 kite with 72
-panels, and 1.6 to 1.7 times with damping.
+panels, and 1.6 to 1.8 times with damping. With a `body_frame_damping` of `[0, 0, 32]` and a tolerance of 1e-4, this kite is
+simulated 16 times faster than real time.
 
 What differs from SymbolicAWEModels.jl is listed in [docs/src/differences.md](docs/src/differences.md).
 

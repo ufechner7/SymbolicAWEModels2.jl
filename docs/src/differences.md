@@ -15,7 +15,7 @@ This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5
 
 ## Performance
 
-At an equal error, this package simulates 2.2 to 3.9 times faster than the kernel backend of the original, in these benchmarks.
+At an equal error, this package simulates 1.8 to 3.9 times faster than the kernel backend of the original, in these benchmarks.
 Each one simulates 5 s with one thread:
 
 | System | The original [ms] | This package [ms] | Times faster | Times real time |
@@ -26,15 +26,19 @@ Each one simulates 5 s with one thread:
 | Four-point kite KPS4, tether with 50 segments | 145.8 | 55.5 | 2.6 | 90 |
 | Wing with 20 flat plates | 99.4 | 29.5 | 3.4 | 170 |
 | Kite with two plates, `ContinuousAero`, 10 panels | 172.2 | 44.4 | 3.9 | 113 |
-| V3 kite, `ContinuousAero`, 72 panels | 1486.8 | 667.3 | 2.2 | 7.5 |
+| V3 kite, `ContinuousAero`, 72 panels, without damping | 1486.8 | 667.3 | 2.2 | 7.5 |
+| V3 kite, `ContinuousAero`, 72 panels, `body_frame_damping` of `[0, 0, 32]` | 579.4 | 315.0 | 1.8 | 15.9 |
 
 - **Solvers:** the original uses `FBDF`, this package `dnordsieckbdf_schur`. With the same method, `fbdf_schur`, this package is
-  1.8 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
+  1.7 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
 - **Conditions:** the times are the best of 10 runs, without compilation, with Julia 1.14.0-rc1 and commit `492d79b4` of the
-  original. The last two rows are from an AMD Ryzen 7 7840U, the others from an AMD Ryzen 9 7950X. The tolerance of each
-  solver is adjusted, so that the largest error of any point is equal within 10 %.
+  original. The two kites with `ContinuousAero` and without damping are from an AMD Ryzen 7 7840U, the others from an AMD
+  Ryzen 9 7950X. The tolerance of each solver is adjusted, so that the largest error of any point is equal within 10 %. The V3
+  kite with damping needs no adjustment: with a tolerance of 1e-4, the error is 3.4 mm in both packages. Its times are the best
+  of 20 runs.
 - **`ContinuousAero`:** both packages need nearly the same time to solve the circulation, because they use the same code of
-  VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package.
+  VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package without
+  damping, and 70 % with it.
 - **Start:** the setup and the first run take 2.5 s for KPS4 and 1.6 s for the kite with two plates, and 17 s for each of them
   with the original. This includes compilation, but not loading the package, and was measured on the Ryzen 9 without Julia's
   native code cache. Both packages were precompiled with their workload, the default.
