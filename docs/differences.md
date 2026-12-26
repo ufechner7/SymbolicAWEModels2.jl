@@ -1,11 +1,11 @@
 # Differences from SymbolicAWEModels.jl
 
 This package has the first part of the API of
-[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points with flat plates: `load_authoring`,
+[SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), for systems of points, segments, pulleys, tethers, winches and wings of points, with flat plates or `ContinuousAero`: `load_authoring`,
 `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`, `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`,
 `log!`, `save_log`, `load_log`, `set_unstretched_length!`, `unstretched_length`, `tether_length`,
 `winch_force` and `calc_steady_torque`. A script that uses only these
-functions, with free and fixed points, segments, pulleys, tethers, winches and wings of flat plates, should need no
+functions, with free and fixed points, segments, pulleys, tethers, winches and such wings, should need no
 change except the name of the package, unless one of the differences below matters to it.
 
 Compared with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
@@ -77,6 +77,10 @@ velocity of the solve in it. In the original, they are still those from before t
 `sam.aero[w]`, and as in the original in the `gamma_distribution` of a `SysState`. The coefficients of the panels
 are copied by `init!`: a later change of the panels in `sam.aero[w].vsm_aero` has no effect on the forces before the next
 `init!`.
+
+Without `body_frame_damping` in both packages, and with a tolerance of 1e-8 in the original, the positions agree within
+2.6e-7 m after 1 s for `2plate_kite`, and within 5.7e-6 m for the V3 kite of V3Kite.jl with 72 panels, see
+[bench_continuous_aero.md](bench_continuous_aero.md).
 
 ## Not supported yet
 

@@ -33,6 +33,9 @@ The computer differs from that of [bench_kite.md](bench_kite.md), so do not comp
 that of V3Kite.jl#87 (commit 801efcf), which has the file format of SymbolicAWEModels.jl 0.20. The time per step is without the
 circulation.
 
+The setup and the first run are from before a kite with panels was added to the precompile workload. With it, they take 3.3 s
+together for `2plate`, and 9.1 s for `v3`, with `DNordsieckBDF_schur`.
+
 ## The same results as SymbolicAWEModels.jl
 
 Largest distance of any point between SymbolicAWEModels.jl at a tolerance of 1e-8 and an accurate solution of this package, with

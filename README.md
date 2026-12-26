@@ -6,7 +6,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
 > **Status:** early development. So far the package simulates nets of point masses
-> and springs in the wind, with pulleys, tethers, winches and wings of flat plates, such as a simple kite. For a complete package, see
+> and springs in the wind, with pulleys, tethers, winches and wings of flat plates or with the vortex step method. For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
 > compatible with that package; [docs/differences.md](docs/differences.md) lists the differences.
 
@@ -81,7 +81,7 @@ run_value(sam, :points, :lamp, :pos_w)
 ```
 
 This is the first part of the API of SymbolicAWEModels.jl, so far only for systems of points,
-segments, pulleys, tethers, torque-controlled winches and wings of points with flat plates. The length of a tether can change during a run, with
+segments, pulleys, tethers, torque-controlled winches and wings of points, with flat plates or `ContinuousAero`. The length of a tether can change during a run, with
 `set_unstretched_length!(sam, :name, length)`, and `next_step!(sam; set_values = [torque])` sets the torque of each winch [Nm]. The wind can depend on the height, with the `profile_law` 0 to 3 or 6 of the
 settings. For 6, a power law with a low-level jet, the wind speed comes from the measured `speeds` at `heights`,
 and `v_wind` only has to be larger than 0.
@@ -131,6 +131,26 @@ twist is set with `set_run_value!(sam, :spanwise_stations, :left_tip, :twist, an
 `sim_kite` and `plot_kite`, which replays the last run in 3D. The speed of such kites is in
 [docs/bench_kite.md](docs/bench_kite.md), and that of kites with `ContinuousAero` in
 [docs/bench_continuous_aero.md](docs/bench_continuous_aero.md).
+
+### Wings with the vortex step method
+
+A wing of points can have the aerodynamics of
+[VortexStepMethod.jl](https://github.com/OpenSourceAWE/VortexStepMethod.jl), as in SymbolicAWEModels.jl:
+
+```julia
+sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = Dict(:main_wing => ContinuousAero()))
+init!(sam)
+next_step!(sam; dt = 0.05, vsm_interval = 1)
+```
+
+The circulation of its panels is solved after each `vsm_interval`-th step. In between, the induced velocity stays, and the
+forces follow the motion of the points. `vsm_set` are the VSM settings, by default those that `system.yaml` names; their
+`spanwise_panel_distribution` must be `BILLOWING`. The function `vsm_kite_model` in `examples/vsm_kite_model.jl` prepares a
+complete kite.
+
+A `body_frame_damping` of the points is not supported yet: it is an error, so set it to `nothing` in the definition, as in
+that function. At equal errors, `dnordsieckbdf_schur` is 2.2 times faster than SymbolicAWEModels.jl for the V3 kite with 72
+panels.
 
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 

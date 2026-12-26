@@ -202,6 +202,10 @@ V3. Decided: no `Lanes` for the panels, because they take only 7 % of the time o
 - `docs/differences.md`, README, `CLAUDE.md`.
 - Precompile workload: measure first if a small wing with panels is worth its time.
 
+State: done. The workload simulates `2plate_kite`, which has the same combination of parts as the V3. Precompiling takes 11 s
+longer, 43 instead of 32 s. Setup and first run with `DNordsieckBDF_schur` take 3.3 instead of 15.7 s for `2plate_kite`, and
+9.1 instead of 17.7 s for the V3. KPS4 and a pulley are not slower. All steps of this plan are done.
+
 ## Risks
 
 - **Different sections:** if the order or the frame of the sections differs, all later results are wrong. This is why

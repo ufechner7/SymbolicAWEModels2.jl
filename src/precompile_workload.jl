@@ -1,12 +1,14 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Simulate the hanging line and a small kite with the API of SymbolicAWEModels.jl and the solver dnordsieckbdf_schur, the
-# default of the menu, while the package is precompiled, so that Julia saves the compiled code with it. This helps other
-# nets too: only the code that depends on the function that ModelingToolkit generates for each model is compiled again,
-# and what depends on the type of the kernel, if the model has another combination of pulleys, winches and plates than
-# these two: none of them, or winches and plates, as KPS4. With a pulley in the small kite, the first run of KPS4 takes
-# longer. The other solvers are left out for a shorter precompilation: their first run compiles more.
+# Simulate the hanging line, a small kite and a kite with panels with the API of SymbolicAWEModels.jl and the solver
+# dnordsieckbdf_schur, the default of the menu, while the package is precompiled, so that Julia saves the compiled code
+# with it. This helps other nets too: only the code that depends on the function that ModelingToolkit generates for each
+# model is compiled again, and what depends on the type of the kernel, if the model has another combination of pulleys,
+# winches, plates and panels than these three: none of them, winches and plates, as KPS4, or pulleys, winches and panels,
+# as the V3 kite. With a pulley in the small kite, the first run of KPS4 takes longer. VortexStepMethod.jl has the number
+# of panels in its types, so a part of its code is compiled again for a wing with another number of them. The other
+# solvers are left out for a shorter precompilation: their first run compiles more.
 # To switch it off while working on the package, write to LocalPreferences.toml in the root folder:
 #
 #     [SymbolicAWEModels2]
@@ -74,9 +76,26 @@ function run_small_kite(solver)
     return nothing
 end
 
+"""Simulate the kite with two plates and [`ContinuousAero`](@ref) in the folder `data` shortly with the solver named
+`solver`. The data path must be this folder."""
+function run_panel_kite(data, solver)
+    set = Settings("system.yaml")
+    set.solver = solver
+    definition, transforms = load_authoring(joinpath(data, "particle_structural_geometry.yaml"); set)
+    foreach(point -> point.model.body_frame_damping = nothing, definition.points)  # not supported yet
+    vsm_set = VortexStepMethod.VSMSettings(joinpath(data, "vsm_settings.yaml"); data_prefix = false)
+    only(vsm_set.wings).spanwise_panel_distribution = VortexStepMethod.BILLOWING
+    sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = Dict(:main_wing => ContinuousAero()))
+    init!(sam; prn = false)
+    next_step!(sam; dt = 0.05)
+    run_value(sam, :points, :le_left, :aero_force), run_value(sam, :wings, 1, :pos_w)
+    return nothing
+end
+
 @setup_workload begin
     data = joinpath(dirname(@__DIR__), "data")
     hanging_line = joinpath(data, "hanging_line")
+    panel_kite = joinpath(dirname(@__DIR__), "test", "data", "2plate_kite")
     data_path = get_data_path()
     register_definition_models()  # __init__ has not run yet
     @compile_workload begin
@@ -84,6 +103,8 @@ end
         run_hanging_line(hanging_line, "dnordsieckbdf_schur")
         set_data_path(joinpath(data, "kps4"))
         run_small_kite("dnordsieckbdf_schur")
+        set_data_path(panel_kite)
+        run_panel_kite(panel_kite, "dnordsieckbdf_schur")
     end
     set_data_path(data_path)
 end
