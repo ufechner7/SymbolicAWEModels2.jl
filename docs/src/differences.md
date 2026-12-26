@@ -28,14 +28,14 @@ Each one simulates 5 s with one thread:
 
 - **Solvers:** the original uses `FBDF`, this package `dnordsieckbdf_schur`. With the same method, `fbdf_schur`, this package is
   1.8 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
-- **Conditions:** the times are the best of 10 runs, without compilation, with Julia 1.14.0-rc1 and commit `492d79b4` of
-  the original. The last two rows are from an
-  AMD Ryzen 7 7840U, the others from an AMD Ryzen 9 7950X. The tolerance of each solver is adjusted, so that the largest error
-  of any point is equal within 10 %.
+- **Conditions:** the times are the best of 10 runs, without compilation, with Julia 1.14.0-rc1 and commit `492d79b4` of the
+  original. The last two rows are from an AMD Ryzen 7 7840U, the others from an AMD Ryzen 9 7950X. The tolerance of each
+  solver is adjusted, so that the largest error of any point is equal within 10 %.
 - **`ContinuousAero`:** both packages need nearly the same time to solve the circulation, because they use the same code of
   VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package.
-- **Start:** the setup and the first run of KPS4 for 30 s take 3 s, and 19 s with the original. This includes compilation, but
-  not loading the package, and was measured without Julia's native code cache.
+- **Start:** the setup and the first run take 2.5 s for KPS4 and 1.6 s for the kite with two plates, and 17 s for each of them
+  with the original. This includes compilation, but not loading the package, and was measured on the Ryzen 9 without Julia's
+  native code cache. Both packages were precompiled with their workload, the default.
 
 All results, with more solvers, are in the benchmarks of [winches](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_winch.md), [kites with flat plates](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_kite.md)
 and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).

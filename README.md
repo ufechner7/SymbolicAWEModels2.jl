@@ -18,13 +18,14 @@ for 30 s:
 
 | Package | Solver | Setup + first run [s] | Best of 3 runs [ms] | Realtime factor | Per step [µs] |
 |---|---|---:|---:|---:|---:|
-| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 3.0 | 52.9 | 567 | 18.9 |
-| SymbolicAWEModels.jl, kernel backend | FBDF | 19.3 | 171.6 | 175 | 80.2 |
+| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 2.5 | 48.0 | 625 | 17.2 |
+| SymbolicAWEModels.jl, kernel backend | FBDF | 17.3 | 147.7 | 203 | 68.9 |
 
-Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include compilation,
-without Julia's native code cache, but not loading the package. The realtime factor is the simulated time divided by the
-best time. Measured with Julia 1.14.0-rc1 on an AMD Ryzen 7 7840U, with `sim_kite_clean` and `sim_kite_saw_clean` of the
-menu. A comparison at a similar error, with more kites and solvers, is in [docs/bench_kite.md](docs/bench_kite.md).
+Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include
+compilation, without Julia's native code cache, but not loading the package. Both packages were precompiled with their
+workload, the default. The realtime factor is the simulated time divided by the best time. Measured with Julia
+1.14.0-rc1 on an AMD Ryzen 9 7950X, with `sim_kite_clean` and `sim_kite_saw_clean` of the menu. A comparison at a
+similar error, with more kites and solvers, is in [docs/bench_kite.md](docs/bench_kite.md).
 
 ## Requirements
 

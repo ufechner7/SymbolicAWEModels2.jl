@@ -33,6 +33,10 @@ Simulated time 5 s with 100 samples, one thread on core 2
 
 SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error is the largest distance of any point, at any sample, from a solution of SymbolicAWEModels2 with a tolerance of at most 1e-9. The first row of each system has the given tolerance. That of the others is adjusted to an error within 10 % of the first one. Several tolerances match, because the error jumps up and down; this is their median.
 
+The setup times of SymbolicAWEModels.jl are from a computer where its precompile workload was switched off. It is on by default,
+and then the setup is shorter: about 16 s for KPS4 with 6 tether segments (`sim_kite_saw_clean`). The best times are without
+compilation, so this does not affect them.
+
 ## The same results as SymbolicAWEModels.jl
 
 For `kps4x6`, with the same steering, the positions of all points at all samples of the 5 s differ by at most 9.6e-6 m
