@@ -50,6 +50,13 @@ run_value(sam, :points, :mass, :pos_w)
 The full tutorials are [Building a system using Julia](tutorial_julia.md) and
 [Building a system using YAML](tutorial_yaml.md).
 
+## Performance
+
+In benchmarks with winches and kites, this package is 2.2 to 3.9 times faster than the kernel backend of SymbolicAWEModels.jl at
+an equal error. It simulates the four-point kite KPS4 about 570 times faster than real time, and the V3 kite with 72 panels
+about 7 times. The table and the conditions are in
+[Differences from SymbolicAWEModels.jl](differences.md#Performance).
+
 ## What can it model?
 
 - Point **masses** ([`PointModel`](@ref)): fixed, or moved by their forces

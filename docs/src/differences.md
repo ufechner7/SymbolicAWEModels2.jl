@@ -11,6 +11,35 @@ of the differences below matters to it: `load_authoring`, `system_definition`, `
 
 This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
 
+## Performance
+
+At an equal error, this package simulates 2.2 to 3.9 times faster than the kernel backend of the original, in these benchmarks.
+Each one simulates 5 s with one thread:
+
+| System | The original [ms] | This package [ms] | Times faster | Times real time |
+|---|---:|---:|---:|---:|
+| 1 winch, tether with 20 segments | 9.0 | 3.0 | 3.0 | 1680 |
+| 3 winches, tethers with 100 segments each | 260.9 | 91.3 | 2.9 | 55 |
+| Four-point kite KPS4, tether with 6 segments | 27.3 | 8.8 | 3.1 | 570 |
+| Four-point kite KPS4, tether with 50 segments | 145.8 | 55.5 | 2.6 | 90 |
+| Wing with 20 flat plates | 99.4 | 29.5 | 3.4 | 170 |
+| Kite with two plates, `ContinuousAero`, 10 panels | 172.2 | 44.4 | 3.9 | 113 |
+| V3 kite, `ContinuousAero`, 72 panels | 1486.8 | 667.3 | 2.2 | 7.5 |
+
+- **Solvers:** the original uses `FBDF`, this package `dnordsieckbdf_schur`. With the same method, `fbdf_schur`, this package is
+  1.8 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
+- **Conditions:** the times are the best of 10 runs, without compilation, with Julia 1.14.0-rc1 and commit `492d79b4` of
+  the original. The last two rows are from an
+  AMD Ryzen 7 7840U, the others from an AMD Ryzen 9 7950X. The tolerance of each solver is adjusted, so that the largest error
+  of any point is equal within 10 %.
+- **`ContinuousAero`:** both packages need nearly the same time to solve the circulation, because they use the same code of
+  VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package.
+- **Start:** the setup and the first run of KPS4 for 30 s take 3 s, and 19 s with the original. This includes compilation, but
+  not loading the package, and was measured without Julia's native code cache.
+
+All results, with more solvers, are in the benchmarks of [winches](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_winch.md), [kites with flat plates](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_kite.md)
+and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).
+
 ## Different behavior
 
 | | SymbolicAWEModels.jl | this package |
