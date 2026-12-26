@@ -345,7 +345,7 @@ live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
 """The `quantity` of point `i`, as set since `init!`, or as in the definition."""
 point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) do
     quantity === :extra_mass && return own_point_mass(sam, i)
-    value = getproperty(sam.definition.points[i], quantity)
+    value = getproperty(sam.definition.points[i].model, quantity)
     quantity === :world_frame_damping ? per_axis(value) : something(value, 0.0)
 end
 
@@ -359,8 +359,8 @@ segment_parameter(sam, k, quantity) = get(sam.parameters, (:segments, k, quantit
         i > 0 && return start_length(sam, i) / length(sam.definition.tethers[i].segments)
         return something(segment.rest_length, 0.0)
     end
-    quantity === :compression_frac && return something(segment.compression_frac, 0.1)
-    quantity === :compression_damping_frac && return something(segment.compression_damping_frac, 1.0)
+    quantity === :compression_frac && return something(segment.model.compression_frac, 0.1)
+    quantity === :compression_damping_frac && return something(segment.model.compression_damping_frac, 1.0)
     quantity === :unit_damping && return segment_unit_damping(sam, segment)
     segment.diameter === nothing && error("segment $(segment.name): it needs a diameter")
     quantity === :diameter && return segment.diameter
@@ -382,7 +382,8 @@ end
 """The damping force per unit strain rate [Ns] of `segment` in its definition: its `unit_damping`, else its
 `damping_per_stiffness`, else the `rel_damping` of the settings, both times its stiffness."""
 function segment_unit_damping(sam, segment)
-    (; name, unit_damping, damping_per_stiffness) = segment
+    (; name, model) = segment
+    (; unit_damping, damping_per_stiffness) = model
     unit_damping === nothing || damping_per_stiffness === nothing ||
         error("segment $name: give either unit_damping or damping_per_stiffness, not both")
     unit_damping === nothing || return unit_damping
@@ -403,11 +404,11 @@ end
 
 """The `quantity` of pulley `p`, one of `PULLEY_PARAMETERS`, as set since `init!`, or as in the definition."""
 pulley_parameter(sam, p, quantity) = get(sam.parameters, (:pulleys, p, quantity)) do
-    pulley = sam.definition.pulleys[p]
-    quantity === :efficiency && return something(pulley.efficiency, 0.95)
-    quantity === :damping && return something(pulley.damping, 0.0)
-    quantity === :brake && return something(pulley.brake, false)
-    return something(pulley.friction_epsilon, 0.1)
+    (; model) = sam.definition.pulleys[p]
+    quantity === :efficiency && return something(model.efficiency, 0.95)
+    quantity === :damping && return something(model.damping, 0.0)
+    quantity === :brake && return something(model.brake, false)
+    return something(model.friction_epsilon, 0.1)
 end
 
 """The values of pulley `p` for [`pulley_rates`](@ref), see [`PULLEY_ROWS`](@ref)."""
@@ -426,15 +427,16 @@ end
 definition, or else as in the settings."""
 winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity)) do
     winch = sam.definition.winches[w]
+    (; model) = winch
     quantity === :set_value && return 0.0
-    quantity === :init_vel && return something(winch.init_vel, 0.0)
-    quantity === :brake && return something(winch.brake, 0.0) > 0.5
-    quantity === :speed_controlled && return something(winch.speed_controlled, false)
+    quantity === :init_vel && return something(model.init_vel, 0.0)
+    quantity === :brake && return something(model.brake, 0.0) > 0.5
+    quantity === :speed_controlled && return something(model.speed_controlled, false)
     if quantity === :friction_epsilon
-        winch.dynamics === nothing || return torque_winch(winch.dynamics, winch.name).friction_epsilon
-        return something(winch.friction_epsilon, 6.0)
+        model.dynamics === nothing || return torque_winch(model.dynamics, winch.name).friction_epsilon
+        return something(model.friction_epsilon, 6.0)
     end
-    value = getproperty(winch, quantity)
+    value = quantity in (:gear_ratio, :drum_radius) ? getproperty(winch, quantity) : getproperty(model, quantity)
     value === nothing || return value
     sam.set === nothing && return NaN
     return Float64(quantity === :coulomb_friction ? sam.set.f_coulomb :

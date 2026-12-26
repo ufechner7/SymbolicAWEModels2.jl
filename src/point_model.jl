@@ -171,8 +171,9 @@ pulley_type(pulley) = row_dynamics_type(pulley, "pulley")
 
 """The dynamics type that the `type` of `item` names, an error if it has none. `kind` is for the error message."""
 function row_dynamics_type(item, kind)
-    item.type === nothing && error("$kind $(item.name): it needs a type")
-    name = KiteGeometry.parse_dynamics_type(item.type)
+    type_name = item.model.type
+    type_name === nothing && error("$kind $(item.name): it needs a type")
+    name = KiteGeometry.parse_dynamics_type(type_name)
     return only(type for type in instances(DynamicsType) if string(type) == name)
 end
 

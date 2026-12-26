@@ -142,7 +142,7 @@ AeroPlate() = AeroPlate(nothing, nothing; drag_corr = 0.93)
 wing_aero(wing, aero, set) = run_aero(wing_aero_mode(wing, aero), wing, set)
 run_aero(mode::AbstractAeroModel, _wing, _set) = mode
 function run_aero(mode::AeroPlate, wing, set)
-    drag_corr = something(wing.drag_corr, mode.drag_corr)
+    drag_corr = something(wing.model.drag_corr, mode.drag_corr)
     mode.calc_cl === nothing && set !== nothing || return AeroPlate(mode.calc_cl, mode.calc_cd, drag_corr)
     polars = create_plate_interpolations(set.alpha_cl, set.cl_list, set.cd_list; set.alpha_cd)
     return AeroPlate(polars...; drag_corr)
@@ -151,12 +151,12 @@ end
 function wing_aero_mode(wing, aero)
     wing.model isa WingModel || error("wing $(wing.name): it needs a WingModel")
     haskey(aero, wing.name) && return aero[wing.name]
-    wing.aero_mode === nothing && error("wing $(wing.name): it needs an aero_mode, AeroNone, AeroPlate or ContinuousAero")
-    key = lowercase(replace(wing.aero_mode, "_" => ""))
+    wing.model.aero_mode === nothing && error("wing $(wing.name): it needs an aero_mode, AeroNone, AeroPlate or ContinuousAero")
+    key = lowercase(replace(wing.model.aero_mode, "_" => ""))
     key in ("aeronone", "none") && return AeroNone()
     key in ("aeroplate", "plate") && return AeroPlate()
     key in ("continuousaero", "continuous") && return ContinuousAero()
-    error("wing $(wing.name): the aero_mode $(wing.aero_mode) is not supported yet, only AeroNone, AeroPlate and " *
+    error("wing $(wing.name): the aero_mode $(wing.model.aero_mode) is not supported yet, only AeroNone, AeroPlate and " *
           "ContinuousAero")
 end
 
@@ -194,7 +194,7 @@ function check_wings(definition, aero)
     isempty(wings) && return nothing
     # without a wing, it has no effect
     for (kind, items) in (("point", points), ("tether", tethers)), item in items
-        item.model isa KiteGeometry.NoModel || is_unset(item.body_frame_damping) ||
+        item.model isa KiteGeometry.NoModel || is_unset(item.model.body_frame_damping) ||
             error("$kind $(item.name): body_frame_damping is not supported yet")
     end
     check_stations(definition, aero)
@@ -225,7 +225,7 @@ function check_stations(definition, aero)
         station.model isa StationModel || error("station $name: it needs a StationModel")
         station_type(station) == STATIC || error("station $name: only the type STATIC is supported yet")
         for column in (:bodies, :flap_bodies, :flap_points)
-            value = getproperty(station, column)
+            value = getproperty(station.model, column)
             value === nothing || isempty(value) || error("station $name: $column are not supported yet")
         end
         for i in station.points
@@ -239,7 +239,7 @@ function check_stations(definition, aero)
     end
     for (w, (wing, mode)) in enumerate(zip(definition.wings, aero))
         mode isa AeroPlate && check_drag_corr(wing, mode)
-        mode isa AeroPlate && !is_unset(wing.aero_scale_chord) &&
+        mode isa AeroPlate && !is_unset(wing.model.aero_scale_chord) &&
             error("wing $(wing.name): aero_scale_chord has no effect on plates, use drag_corr or their area")
         mode isa ContinuousAero && check_struts(definition, w)
     end
@@ -253,17 +253,18 @@ check_drag_corr(wing, mode) =
 
 """An error if wing `w` with [`ContinuousAero`](@ref) has too few stations, or an impossible factor for its forces."""
 function check_struts(definition, w)
-    (; name, aero_scale_chord) = definition.wings[w]
+    (; name, model) = definition.wings[w]
     count(station -> station.wing == w, definition.spanwise_stations) >= 2 ||
         error("wing $name: ContinuousAero needs at least two stations")
-    scale = something(aero_scale_chord, 0.0)
+    scale = something(model.aero_scale_chord, 0.0)
     isfinite(scale) && scale >= -1 || error("wing $name: its aero_scale_chord must be at least -1, not $scale")
     return nothing
 end
 
 """An error if `station` cannot be a flat plate."""
 function check_plate(station)
-    (; name, chord, y_airf, area) = station
+    (; name, model) = station
+    (; chord, y_airf, area) = model
     length(station.points) == 1 || error("station $name: a plate needs one point, not $(length(station.points))")
     for (column, value) in pairs((; chord, y_airf))
         value !== nothing && length(value) == 3 && all(isfinite, value) && !iszero(value) ||
@@ -271,7 +272,7 @@ function check_plate(station)
     end
     area !== nothing && isfinite(area) && area >= 0 ||
         error("station $name: a plate needs an area that is zero or positive")
-    isfinite(something(station.twist, 0.0)) || error("station $name: the twist must be finite")
+    isfinite(something(model.twist, 0.0)) || error("station $name: the twist must be finite")
     return nothing
 end
 
@@ -315,13 +316,14 @@ plate_stations(sam) = [s for (s, station) in enumerate(sam.definition.spanwise_s
 
 """The twist of station `s` [rad], as set or as in the definition."""
 station_twist(sam, s) = get(sam.station_twists, sam.definition.spanwise_stations[s].name) do
-    something(sam.definition.spanwise_stations[s].twist, 0.0)
+    something(sam.definition.spanwise_stations[s].model.twist, 0.0)
 end
 
 """The values of the plate of station `s`, see [`PLATE_ROWS`](@ref)."""
 function plate_values(sam, s)
     station = sam.definition.spanwise_stations[s]
-    return Float64[station.area; station_twist(sam, s); station.chord; station.y_airf;
+    (; model) = station
+    return Float64[model.area; station_twist(sam, s); model.chord; model.y_airf;
                    sam.aero[station.wing].drag_corr]
 end
 

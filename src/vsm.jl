@@ -90,7 +90,7 @@ function with_engine(::ContinuousAero, definition, w, set, vsm_set)
     match_sections_to_struts!(vsm_wing, wing, wing_segments, points_b)
     VortexStepMethod.reinit!(vsm_aero)
     n = length(vsm_aero.panels)
-    return ContinuousAero(VSMEngine(vsm_wing, vsm_aero, vsm_solver, wing_segments, something(wing.aero_scale_chord, 0.0),
+    return ContinuousAero(VSMEngine(vsm_wing, vsm_aero, vsm_solver, wing_segments, something(wing.model.aero_scale_chord, 0.0),
                                     build_section_interp(vsm_wing)..., strut_points(wing_segments, points_b), zeros(n),
                                     zeros(3, n), fill(0.5, n)))
 end
@@ -124,7 +124,7 @@ function start_engines!(sam, remake_vsm)
         end
         wing, points_b = definition.wings[w], initial_points_b(definition, w)
         segments = identify_wing_segments(wing_stations(definition, w), points_b)
-        segments == mode.wing_segments && something(wing.aero_scale_chord, 0.0) == mode.aero_scale_chord &&
+        segments == mode.wing_segments && something(wing.model.aero_scale_chord, 0.0) == mode.aero_scale_chord &&
             isapprox(strut_points(segments, points_b), mode.strut_points; rtol = 0, atol = 1e-8) ||
             error("init!: the wing $(wing.name) has changed, use remake_vsm = true")
         fill!(mode.gamma, 0.0)
