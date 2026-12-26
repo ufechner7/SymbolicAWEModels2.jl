@@ -175,6 +175,7 @@ end
     station(definition) = definition.spanwise_stations[:main]
     cases = [
         "aero_mode direct is not supported" => d -> wing_model!(d; aero_mode = "direct"),
+        "aero_scale_chord has no effect on plates" => d -> wing_model!(d; aero_scale_chord = 0.1),
         "needs an aero_mode" => d -> wing_model!(d; aero_mode = nothing),
         "only the dynamics_type PARTICLE_DYNAMICS" => d -> wing_model!(d; dynamics_type = "RIGID_DYNAMICS"),
         "unknown dynamics_type" => d -> wing_model!(d; dynamics_type = "other"),

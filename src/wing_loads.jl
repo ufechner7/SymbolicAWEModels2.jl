@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Bart van de Lint, Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# What a run shows of its wings: the forces of the plates, and the motion of the frame of each wing with the angles that
-# follow from it. The definitions are those of SymbolicAWEModels.jl. A part of `PointLoads`, so that a log needs no memory
+# What a run shows of its wings: the forces of the plates and panels, and the motion of the frame of each wing with the
+# angles that follow from it. The definitions are those of SymbolicAWEModels.jl. A part of `PointLoads`, so that a log needs no memory
 # for each step.
 
 """The frame of a wing and what acts on it. `_b` is a vector in the frame of the wing, the others are in that of the world."""
@@ -13,8 +13,20 @@ struct WingState
     acc_w::SVector{3, Float64}          # [m/s²]
     ω_b::SVector{3, Float64}            # [rad/s]
     wind_vec::SVector{3, Float64}       # at the origin [m/s]
-    aero_force_b::SVector{3, Float64}   # of all plates [N]
+    aero_force_b::SVector{3, Float64}   # of all plates or panels [N]
     aero_moment_b::SVector{3, Float64}  # about the origin [Nm]
+end
+
+"""The sections of a wing with panels, see [`VSMEngine`](@ref), whose vectors these are. `place` is the place in a `SysState`
+before the first corner of its panels."""
+struct WingSections
+    place::Int
+    struts::Vector{Tuple{Int, Int}}
+    left_strut::Vector{Int}
+    left_weight::Vector{Float64}
+    le_offset::Matrix{Float64}
+    te_offset::Matrix{Float64}
+    gamma::Vector{Float64}
 end
 
 """The wings of a run for [`add_wing_loads!`](@ref), and the results. `values` are those of the `plates`."""
@@ -31,7 +43,13 @@ struct WingLoads
     plate_points::Vector{Int}
     plate_wings::Vector{Int}                # not the numbers in `plates`, which leave out wings without plates
     corners::Vector{Int}                    # of each plate: the place in a `SysState` before its first corner
-    forces::Vector{SVector{3, Float64}}     # of the plate on each point [N]
+    panels::Union{Nothing, PanelWings}      # its own `values` are those of the start
+    panel_values::Matrix{Float64}           # see `PANEL_ROWS`
+    air::Vector{SVector{4, Float64}}        # see `point_air`, of each point of the panels
+    sections::Vector{Union{Nothing, WingSections}}  # of each wing, nothing: without panels
+    aero_points::Vector{Int}                # those with a plate, then those of the panels
+    aero_wings::Vector{Int}
+    forces::Vector{SVector{3, Float64}}     # of the plate or of the panels on each point [N]
     states::Vector{WingState}               # of each wing
 end
 
@@ -41,21 +59,42 @@ function wing_loads(sam)
     vectors() = zeros(SVector{3, Float64}, length(points))
     plates, numbers = sam.integrator === nothing ? (plate_wings(sam), plate_stations(sam)) : (sam.plates, sam.plate_stations)
     values = plates === nothing ? zeros(PLATE_ROWS, 0) :
-             sam.integrator === nothing ? plates.values : Matrix(last(run_parameters(sam)))
+             sam.integrator === nothing ? plates.values : Matrix(run_parameters(sam)[5])
     plates === nothing ||
         (plates = PlateWings(plates.points, plates.wings, plates.z_refs, plates.y_refs, plates.polars, values))
     owners = Int[spanwise_stations[s].wing for s in numbers]
-    corners = zeros(Int, length(numbers))
-    corners[sortperm(owners)] .= length(points) .+ 4 .* (0:length(numbers)-1)  # sorted by the wing, then by the station
+    plate_points = Int[only(spanwise_stations[s].points) for s in numbers]
+    # during a run those of the kernel, because the VSM can have changed
+    panels = sam.integrator === nothing ? panel_wings(sam) : sam.panels
+    panel_points = panels === nothing ? Int[] : panels.points
+    station_wings = Dict(Int(i) => Int(station.wing) for station in spanwise_stations for i in station.points)
+    # the corners in a `SysState` are sorted by the wing, then by the station or the panel
+    corners, sections, place = zeros(Int, length(numbers)), Union{Nothing, WingSections}[], length(points)
+    for (w, mode) in enumerate(sam.aero)
+        push!(sections, mode isa ContinuousAero ? wing_sections(running_engine(sam, w), place) : nothing)
+        for p in findall(==(w), owners)
+            corners[p] = place
+            place += 4
+        end
+        mode isa ContinuousAero && (place += 4 * length(mode.gamma))
+    end
     return WingLoads([wing_frame_points(wing) for wing in wings], [wing.body for wing in wings],
                      [transform_base_point(sam.transforms, wing.body) for wing in wings],
                      [findall(station -> station.wing == w, spanwise_stations) for w in eachindex(wings)],
                      [station_twist(sam, s) for s in eachindex(spanwise_stations)],
                      [point_type(point) != STATIC for point in points],
                      [point_parameter(sam, i, :world_frame_damping) for i in eachindex(points)],
-                     plates, values, Int[only(spanwise_stations[s].points) for s in numbers], owners, corners, vectors(),
+                     plates, values, plate_points, owners, corners, panels,
+                     panels === nothing ? zeros(PANEL_ROWS, 0) :
+                     sam.integrator === nothing ? panels.values : Matrix(run_parameters(sam)[6]),
+                     zeros(SVector{4, Float64}, length(panel_points)), sections, [plate_points; panel_points],
+                     [owners; Int[station_wings[i] for i in panel_points]], vectors(),
                      Vector{WingState}(undef, length(wings)))
 end
+
+wing_sections(engine, place) =
+    WingSections(place, engine.wing_segments, engine.section_left_strut, engine.section_left_weight, engine.section_le_offset,
+                 engine.section_te_offset, engine.gamma)
 
 """The point from which the elevation and the azimuth of `body` count: the base of the first of the `transforms` that moves
 it, or 0 for the origin of the world."""
@@ -64,12 +103,14 @@ function transform_base_point(transforms, body)
     return k === nothing ? 0 : something(transforms[k].base_point, 0)
 end
 
-"""Add the forces of the plates to those of the points in the [`PointLoads`](@ref), and calculate the state of each wing."""
+"""Add the forces of the plates and panels to those of the points in the [`PointLoads`](@ref), and calculate the state of
+each wing."""
 function add_wing_loads!(loads)
     (; positions, velocities, wind, own_drag) = loads
     wings = loads.wings
     fill!(wings.forces, zero(eltype(wings.forces)))
     plate_forces!(loads, wings.plates)
+    panel_forces!(loads, wings.panels)
     loads.forces .+= wings.forces
     for (w, frame) in enumerate(wings.frames)
         R_b_to_w, origin = KiteGeometry.wing_frame(positions, frame)
@@ -79,7 +120,7 @@ function add_wing_loads!(loads)
             wings.moving[i] || continue
             acc_w += weight * (loads.forces[i] / loads.live_masses[i] - wings.dampings[i] .* velocities[i])
         end
-        for (i, owner) in zip(wings.plate_points, wings.plate_wings)
+        for (i, owner) in zip(wings.aero_points, wings.aero_wings)
             owner == w || continue
             force += wings.forces[i]
             moment += cross(positions[i] - origin, wings.forces[i])
@@ -101,6 +142,22 @@ function plate_forces!(loads, plates::PlateWings)
         inputs = [positions[i]; velocities[i]; point_sum(positions, plates.z_refs[w]); point_sum(positions, plates.y_refs[w])]
         plate = ntuple(r -> plates.values[r, p], Val(PLATE_ROWS))
         loads.wings.forces[i] = plate_force(plate, calc_cl, calc_cd, loads.own_drag, inputs, wind)
+    end
+    return nothing
+end
+
+"""Write the forces of the panels on each point into the `loads`."""
+panel_forces!(_loads, ::Nothing) = nothing
+function panel_forces!(loads, panels::PanelWings)
+    (; positions, velocities, wind, own_drag) = loads
+    (; air, forces, panel_values) = loads.wings
+    for (s, i) in enumerate(panels.points)
+        air[s] = point_air(own_drag, positions[i], velocities[i], wind)
+    end
+    directions(w) = [point_sum(positions, panels.z_refs[w]); point_sum(positions, panels.y_refs[w])]
+    sum_panels!(panels, i -> positions[i], directions, air, panel_values) do i, force
+        forces[i] += force
+        return nothing
     end
     return nothing
 end
@@ -170,8 +227,40 @@ function plate_corners(values, point, R_b_to_w)
     return front + half_span, back + half_span, back - half_span, front - half_span
 end
 
-"""Write the wings in the [`PointLoads`](@ref) into the `state`: after the points, four corners for each plate, then the
-origin of each wing at the place of its body."""
+"""The leading and the trailing edge of section `s` of a wing [m], at which the forces of its panels are calculated."""
+function section_edges(sections, s, positions, R_b_to_w)
+    left, weight = sections.left_strut[s], sections.left_weight[s]
+    (le_a, te_a), (le_b, te_b) = sections.struts[left], sections.struts[left + 1]
+    edge(a, b, offset) = weight * positions[a] + (1 - weight) * positions[b] +
+                         R_b_to_w * SVector(offset[1, s], offset[2, s], offset[3, s])
+    return edge(le_a, le_b, sections.le_offset), edge(te_a, te_b, sections.te_offset)
+end
+
+"""Write the corners of the panels of each wing and their circulation into the `state`."""
+function write_panel_corners!(state, loads, zoom)
+    (; wings, positions) = loads
+    first_panel = 0
+    for (w, sections) in enumerate(wings.sections)
+        sections === nothing && continue
+        (; place, gamma) = sections
+        R_b_to_w = wings.states[w].R_b_to_w
+        le, te = section_edges(sections, 1, positions, R_b_to_w)
+        for p in eachindex(gamma)
+            next_le, next_te = section_edges(sections, p + 1, positions, R_b_to_w)
+            for corner in (le, te, next_te, next_le)
+                place += 1
+                state.X[place], state.Y[place], state.Z[place] = corner .* zoom
+            end
+            le, te = next_le, next_te
+            state.gamma_distribution[first_panel + p] = gamma[p]
+        end
+        first_panel += length(gamma)
+    end
+    return nothing
+end
+
+"""Write the wings in the [`PointLoads`](@ref) into the `state`: after the points, four corners for each plate and panel,
+then the origin of each wing at the place of its body."""
 function write_wings!(state, loads, zoom)
     (; wings, positions) = loads
     (; states, bodies, forces, values, corners) = wings
@@ -186,7 +275,8 @@ function write_wings!(state, loads, zoom)
             state.X[place], state.Y[place], state.Z[place] = corner .* zoom
         end
     end
-    first_body = length(positions) + 4 * length(corners)
+    write_panel_corners!(state, loads, zoom)
+    first_body = length(positions) + 4 * (length(corners) + length(state.gamma_distribution))
     for (w, wing) in enumerate(states)
         body = bodies[w]
         place = first_body + body

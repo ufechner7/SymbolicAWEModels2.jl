@@ -4,13 +4,16 @@
 # The state of a run as a `SysState` of KiteUtils.jl, and a `Logger` for it, as in SymbolicAWEModels.jl.
 
 """The number of positions and the numbers of the components, as `SysState` and `Logger` of KiteUtils need them.
-After the points, there are four positions for each plate and one for each body. There is always one oriented frame."""
-sysstate_counts(sam) =
-    length(sam.definition.points) + 4 * length(plate_stations(sam)) + length(sam.definition.bodies),
+After the points, there are four positions for each plate and each panel, and one for each body. There is always one
+oriented frame."""
+function sysstate_counts(sam)
+    panels = sum(w -> length(running_engine(sam, w).gamma), findall(mode -> mode isa ContinuousAero, sam.aero); init = 0)
+    return length(sam.definition.points) + 4 * (length(plate_stations(sam)) + panels) + length(sam.definition.bodies),
     (wings = length(sam.definition.wings), orients = max(1, length(sam.definition.bodies)),
      deflections = length(sam.definition.spanwise_stations), pulleys = length(sam.definition.pulleys),
      winches = length(sam.definition.winches),
-     tethers = length(sam.definition.tethers), segments = length(sam.definition.segments), panels = 0)
+     tethers = length(sam.definition.tethers), segments = length(sam.definition.segments), panels)
+end
 
 """
     SysState(sam::SymbolicAWEModel, zoom = 1.0; precision = KiteUtils.MyFloat)
@@ -42,9 +45,9 @@ Write the present state of `sam` into `state`: the time, the wind of the setting
 fixed ones, the position, multiplied by `zoom`, the velocity, the air drag, the net force without the damping,
 and the wind, the tension of each segment, the length of rope in the first segment of each pulley with its rate, the
 unstretched length of each tether, and of each winch the speed, the force of its tethers, the torque of the motor, the
-acceleration and the friction torque. For wings, also the forces of the plates, the twist of the stations, and of each wing
-the pose, the motion, the force and the moment of its plates and its angles. Their corners and origins follow the points in
-the positions. The apparent wind, the side slip, the wind and the velocity of the kite are those of the first wing. The air drag of a point has half of that of each of its segments.
+acceleration and the friction torque. For wings, also the forces of the plates and panels, the circulation of the panels, the twist of
+the stations, and of each wing the pose, the motion, the force and the moment of its plates or panels, and its angles. The
+corners of the plates and panels of each wing, and then the origins of the wings, follow the points in the positions. The apparent wind, the side slip, the wind and the velocity of the kite are those of the first wing. The air drag of a point has half of that of each of its segments.
 During a run, it allocates nothing, but for the first call and the first one after a change of a parameter.
 """
 function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
@@ -52,7 +55,9 @@ function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoo
     loads = point_loads!(sam)
     (; positions, velocities, drags, forces, tensions, wind) = loads
     (; wings) = loads
-    places = length(positions) + 4 * length(wings.plate_points) + length(wings.states)
+    places = length(positions) + 4 * (length(wings.plate_points) + length(state.gamma_distribution)) + length(wings.states)
+    length(state.gamma_distribution) == panel_count(wings.panels) ||
+        error("the SysState has $(length(state.gamma_distribution)) panels, but the model $(panel_count(wings.panels))")
     length(state.X) == places || error("the SysState has $(length(state.X)) positions, but the model $places")
     length(state.AoAs) == length(wings.states) ||
         error("the SysState has $(length(state.AoAs)) wings, but the model $(length(wings.states))")

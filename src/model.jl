@@ -117,3 +117,55 @@ struct PlateWings{P <: AbstractVector}
     polars::P
     values::Matrix{Float64}
 end
+
+"""The lift, drag and moment coefficient of a panel, straight between the angles of attack `alpha` [rad]. Beyond them, the
+lift and the moment stay and the drag goes on with its last slope, as in the VSM. An angle outside of `low` and `high`
+counts as the closest one of them."""
+struct PolarTable
+    alpha::Vector{Float64}
+    coefficients::Vector{SVector{3, Float64}}
+    low::Float64
+    high::Float64
+end
+
+"""What a panel has to do with one of its points, that with the number `strut_point` in `points` of [`PanelWings`](@ref).
+The panel has two edges, 1 and 2, each from a leading to a trailing edge corner (LE, TE)."""
+struct PanelPoint
+    strut_point::Int
+    corners::SVector{3, Float64}  # the factors of its position in TE 1, LE 2 and TE 2, each minus LE 1
+    air::Float64                  # its share in the apparent wind and in the density of the panel
+    force::Float64                # its share of the force of the panel
+    couple::Float64               # the factor of the force pair that has the moment of the panel
+end
+
+"""
+    PanelWings
+
+The wings of a [`SymbolicAWEModel`](@ref) with panels of the vortex step method, for [`ContinuousAero`](@ref). `points` are
+the leading and trailing edge points of their struts, and `owners` the wing of each. For each wing, `panels` are the numbers
+of its panels, `z_refs` and `y_refs` as in [`PlateWings`](@ref), `spanwise` the direction of its span in its own frame, and
+`scales` the factor for its forces.
+
+For each panel, `ranges` are its places in `shares`, `offsets` what the billowing adds to TE 1, LE 2 and TE 2, each minus
+LE 1, in the frame of the wing [m], one column for each, and `tables` its coefficients. `values` has a column for each
+panel, see [`PANEL_ROWS`](@ref).
+"""
+struct PanelWings
+    points::Vector{Int}
+    owners::Vector{Int}
+    panels::Vector{UnitRange{Int}}
+    z_refs::Vector{Vector{Pair{Int, Float64}}}
+    y_refs::Vector{Vector{Pair{Int, Float64}}}
+    spanwise::Vector{SVector{3, Float64}}
+    scales::Vector{Float64}
+    shares::Vector{PanelPoint}
+    ranges::Vector{UnitRange{Int}}
+    offsets::Vector{SMatrix{3, 3, Float64, 9}}
+    tables::Vector{PolarTable}
+    values::Matrix{Float64}
+end
+
+"""The `wings` with other `values`."""
+with_values(wings::PanelWings, values) =
+    PanelWings(wings.points, wings.owners, wings.panels, wings.z_refs, wings.y_refs, wings.spanwise, wings.scales,
+               wings.shares, wings.ranges, wings.offsets, wings.tables, values)

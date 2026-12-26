@@ -11,10 +11,11 @@
     WingModel
 
 The columns of a `wings` row that KiteGeometry.jl does not read itself, each `nothing` where the row leaves it unset. A wing
-needs a `dynamics_type`, which must be `PARTICLE_DYNAMICS`, an `aero_mode`, `AeroNone` or `AeroPlate`, and the points that
-define its frame: `origin_idx`, and the two `z_ref_points` and `y_ref_points`, between which the z-axis and about the
-y-axis run. Each is one point, a list of points, or a list of points with weights. `drag_corr` is the factor for the drag
-of its plates. The other columns are for the aerodynamic models and the rigid wings of SymbolicAWEModels.jl.
+needs a `dynamics_type`, which must be `PARTICLE_DYNAMICS`, an `aero_mode`, `AeroNone`, `AeroPlate` or `ContinuousAero`, and
+the points that define its frame: `origin_idx`, and the two `z_ref_points` and `y_ref_points`, between which the z-axis and
+about the y-axis run. Each is one point, a list of points, or a list of points with weights. `drag_corr` is the factor for
+the drag of its plates, and `1 + aero_scale_chord` that for all forces of a wing with `ContinuousAero`. The other columns are
+for the aerodynamic models and the rigid wings of SymbolicAWEModels.jl.
 """
 @kwdef struct WingModel <: KiteGeometry.AbstractModel
     aero_mode::Union{Nothing, String} = nothing
@@ -57,7 +58,8 @@ end
 The columns of a `spanwise_stations` row that KiteGeometry.jl does not read itself, each `nothing` where the row leaves it
 unset. A station needs the `type` `STATIC`. One of a wing with [`AeroPlate`](@ref) is a flat plate: it needs the `chord` and
 the direction `y_airf` along the span, both in the frame of the wing, and the `area` [m²], and can have a `twist` [rad]
-about `y_airf`. The other columns are for the stations of SymbolicAWEModels.jl that twist by their loads or have a flap.
+about `y_airf`. One of a wing with [`ContinuousAero`](@ref) needs two points, at the leading and the trailing edge. The other
+columns are for the stations of SymbolicAWEModels.jl that twist by their loads or have a flap.
 """
 @kwdef mutable struct StationModel <: KiteGeometry.AbstractModel
     type::Union{Nothing, String} = nothing
@@ -149,11 +151,13 @@ end
 function wing_aero_mode(wing, aero)
     wing.model isa WingModel || error("wing $(wing.name): it needs a WingModel")
     haskey(aero, wing.name) && return aero[wing.name]
-    wing.aero_mode === nothing && error("wing $(wing.name): it needs an aero_mode, AeroNone or AeroPlate")
+    wing.aero_mode === nothing && error("wing $(wing.name): it needs an aero_mode, AeroNone, AeroPlate or ContinuousAero")
     key = lowercase(replace(wing.aero_mode, "_" => ""))
     key in ("aeronone", "none") && return AeroNone()
     key in ("aeroplate", "plate") && return AeroPlate()
-    error("wing $(wing.name): the aero_mode $(wing.aero_mode) is not supported yet, only AeroNone and AeroPlate")
+    key in ("continuousaero", "continuous") && return ContinuousAero()
+    error("wing $(wing.name): the aero_mode $(wing.aero_mode) is not supported yet, only AeroNone, AeroPlate and " *
+          "ContinuousAero")
 end
 
 """The points that define the frame of `wing`, a `KiteGeometry.WingFrame`."""
@@ -168,8 +172,9 @@ function check_wings(definition, aero)
     (; wings, bodies, points, tethers) = definition
     length(aero) == length(wings) || error("the number of wings has changed: make a new SymbolicAWEModel")
     for (wing, mode) in zip(wings, aero)
-        mode isa Union{AeroNone, AeroPlate} ||
-            error("wing $(wing.name): the aerodynamic model $(typeof(mode)) is not supported yet, only AeroNone and AeroPlate")
+        mode isa Union{AeroNone, AeroPlate, ContinuousAero} ||
+            error("wing $(wing.name): the aerodynamic model $(typeof(mode)) is not supported yet, only AeroNone, AeroPlate " *
+                  "and ContinuousAero")
         check_wing(definition, wing)
     end
     owners = [wing.body for wing in wings]
@@ -228,9 +233,15 @@ function check_stations(definition, aero)
             push!(used, i)
         end
         aero[station.wing] isa AeroPlate && check_plate(station)
+        aero[station.wing] isa ContinuousAero && length(station.points) != 2 &&
+            error("station $name: with ContinuousAero, it needs two points, at the leading and the trailing edge, " *
+                  "not $(length(station.points))")
     end
-    for (wing, mode) in zip(definition.wings, aero)
+    for (w, (wing, mode)) in enumerate(zip(definition.wings, aero))
         mode isa AeroPlate && check_drag_corr(wing, mode)
+        mode isa AeroPlate && !is_unset(wing.aero_scale_chord) &&
+            error("wing $(wing.name): aero_scale_chord has no effect on plates, use drag_corr or their area")
+        mode isa ContinuousAero && check_struts(definition, w)
     end
     return nothing
 end
@@ -239,6 +250,16 @@ end
 check_drag_corr(wing, mode) =
     isfinite(mode.drag_corr) && mode.drag_corr >= 0 ||
         error("wing $(wing.name): its drag_corr must be zero or positive, not $(mode.drag_corr)")
+
+"""An error if wing `w` with [`ContinuousAero`](@ref) has too few stations, or an impossible factor for its forces."""
+function check_struts(definition, w)
+    (; name, aero_scale_chord) = definition.wings[w]
+    count(station -> station.wing == w, definition.spanwise_stations) >= 2 ||
+        error("wing $name: ContinuousAero needs at least two stations")
+    scale = something(aero_scale_chord, 0.0)
+    isfinite(scale) && scale >= -1 || error("wing $name: its aero_scale_chord must be at least -1, not $scale")
+    return nothing
+end
 
 """An error if `station` cannot be a flat plate."""
 function check_plate(station)
@@ -304,17 +325,20 @@ function plate_values(sam, s)
                    sam.aero[station.wing].drag_corr]
 end
 
+"""The points and factors whose sum is the direction between two reference points of a wing."""
+ref_factors((from, to)) = [[i => -weight for (i, weight) in from]; [i => weight for (i, weight) in to]]
+
 """The wings of `sam` with plates for its kernel, `nothing` if there are none."""
 function plate_wings(sam)
     stations = plate_stations(sam)
     isempty(stations) && return nothing
     (; wings, spanwise_stations) = sam.definition
     used = unique(Int(spanwise_stations[s].wing) for s in stations)
-    direction((from, to)) = [[i => -weight for (i, weight) in from]; [i => weight for (i, weight) in to]]
     frames = [wing_frame_points(wings[w]) for w in used]
     return PlateWings([Int(only(spanwise_stations[s].points)) for s in stations],
                       [findfirst(==(spanwise_stations[s].wing), used)::Int for s in stations],
-                      [direction(frame.z_ref_points) for frame in frames], [direction(frame.y_ref_points) for frame in frames],
+                      [ref_factors(frame.z_ref_points) for frame in frames],
+                      [ref_factors(frame.y_ref_points) for frame in frames],
                       [(sam.aero[w].calc_cl, sam.aero[w].calc_cd) for w in used],
                       stack(s -> plate_values(sam, s), stations))
 end

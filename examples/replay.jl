@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Replay a log in a figure, for plot_hanging_line.jl and plot_pulley.jl, which load GLMakie first.
+# Replay a log in a figure, for plot_hanging_line.jl, plot_pulley.jl, plot_winch.jl and kite_figure.jl, which load GLMakie first.
 
 """Add a button to play and pause, and a slider for the time, at `position` of the figure. Returns the observable row
 of the log to show, whose times are `times` [s]."""

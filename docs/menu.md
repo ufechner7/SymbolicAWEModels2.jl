@@ -9,7 +9,7 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 
 | Entry | Setting | Meaning |
 |---|---|---|
-| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch` and `sim_kite`, also of those with `_clean` |
+| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch`, `sim_kite` and `sim_2plate_kite`, also of those with `_clean` |
 | `select_grid` | `grid` | the grid size of the net |
 | `select_prestretch` | `prestretch` | pre-stretched springs or not; replaces the value in the mesh file |
 | `select_dyneema` | `dyneema` | springs of Dyneema, see below |
@@ -39,12 +39,14 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_winch_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `winch_saw.arrow` |
 | `sim_kite` | the four-point kite KPS4, steered to both sides, with the selected solver and otherwise its own settings | `kite.arrow` |
 | `sim_kite_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `kite_saw.arrow` |
+| `sim_2plate_kite` | a kite with two plates and `ContinuousAero`, steered to one side, with the selected solver and otherwise its own settings | `2plate_kite.arrow` |
 
-Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch` and `plot_kite` show the last run.
+Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch`, `plot_kite` and
+`plot_2plate_kite` show the last run.
 They use a Julia process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
-`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean` and
-`sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
+`sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean`,
+`sim_2plate_kite_clean` and `sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
 their next start is slower. The last one compiles the C code again.
 
 ### Requirements of `sim_saw`, `sim_winch_saw_clean` and `sim_kite_saw_clean`
@@ -88,3 +90,7 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
 - **`bench_kite`** (`examples/bench_kite.jl`) does the same for two kites with flat plates that are steered by the twist of
   their tips: the four-point kite KPS4 on 6 or 50 tether segments, and a wing with 20 plates. The results are in
   [bench_kite.md](bench_kite.md).
+- **`bench_continuous_aero`** (`examples/bench_continuous_aero.jl`) does the same for kites with `ContinuousAero`: the kite
+  with two plates of the tests, and the V3 kite if the environment variable `V3_DATA` is the folder `data` of V3Kite.jl. The
+  time to solve the circulation has a column of its own. The results are in
+  [bench_continuous_aero.md](bench_continuous_aero.md).

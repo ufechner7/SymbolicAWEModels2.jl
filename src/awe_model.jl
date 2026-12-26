@@ -68,15 +68,16 @@ mutable struct PointLoads
 end
 
 """
-    SymbolicAWEModel(set, definition::SystemDefinition; transforms = [], aero = Dict())
+    SymbolicAWEModel(set, definition::SystemDefinition; transforms = [], aero = Dict(), vsm_set = nothing)
 
 A run of `definition` with the settings `set`, as in SymbolicAWEModels.jl. `set` can be `nothing` for a
 model that is only read. The rates of the `transforms`, which `load_authoring` returns, start the points
 moving. The model has its own copy of `definition`. Call [`init!`](@ref) before [`next_step!`](@ref), and
 read the results with [`run_value`](@ref).
 
-`aero` can have the aerodynamic model of a wing by its name, [`AeroNone`](@ref) or [`AeroPlate`](@ref), instead of that of
-its row.
+`aero` can have the aerodynamic model of a wing by its name, [`AeroNone`](@ref), [`AeroPlate`](@ref) or
+[`ContinuousAero`](@ref), instead of that of its row. `vsm_set` are the settings of VortexStepMethod.jl for the last one, by
+default those that the project file names as `vsm_settings`.
 
 So far only points, segments, pulleys, tethers, winches and wings of points are supported: a `definition` with other bodies
 or tubes is an error.
@@ -110,6 +111,10 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
     plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
     plate_stations::Vector{Int}  # of these plates
+    panels::Any  # the `PanelWings` in the kernel of the integrator, nothing: none
+    engines::Vector{Any}  # the `VSMEngine` of each wing in the kernel of the integrator, nothing: another model
+    vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
+    steps::Int  # calls of `next_step!` since `init!`
 end
 
 """
@@ -131,9 +136,12 @@ function system_definition(name::AbstractString, set; points = KiteGeometry.Poin
     return KiteGeometry.place!(definition; ignore_l0)
 end
 
-function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [], aero = Dict())
+function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefinition; transforms = [], aero = Dict(),
+                          vsm_set = nothing)
     models = AbstractAeroModel[wing_aero(wing, aero, set) for wing in definition.wings]
     check_supported(definition, models)
+    vsm_set = model_vsm_set(vsm_set, models, set)
+    models = AbstractAeroModel[with_engine(mode, definition, w, set, vsm_set) for (w, mode) in enumerate(models)]
     pose = KiteGeometry.Pose([SVector{3, Float64}(point.pos_ENU) for point in definition.points],
                              [SVector{3, Float64}(body.pos_ENU) for body in definition.bodies],
                              SMatrix{3, 3, Float64, 9}[KiteGeometry.quaternion_to_rotation_matrix(body.Q_KA2ENU)
@@ -145,16 +153,15 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[])
+                            nothing, Int[], nothing, Any[], vsm_set, 0)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
 `aero` has the aerodynamic models of the wings."""
 function check_supported(definition, aero)
-    blocks = (:canopy_faces, :tubes)
-    used = filter(block -> !isempty(getproperty(definition, block)), blocks)
-    isempty(used) || error("$(definition.metadata.name): $(join(used, ", ")) are not supported yet, " *
-                             "only points, segments, pulleys, tethers, winches and wings")
+    # canopy_faces are allowed: SymbolicAWEModels.jl does not use them either
+    isempty(definition.tubes) || error("$(definition.metadata.name): tubes are not supported yet, only points, segments, " *
+                                       "pulleys, tethers, winches and wings")
     isempty(definition.extras) || error("$(definition.metadata.name): unknown blocks: " *
                                         "$(join(keys(definition.extras), ", ")). Only points, segments, pulleys, " *
                                         "tethers, winches and wings are supported")
@@ -238,7 +245,7 @@ function make_kernel(sam)
                       column(3), column(1), column(2))
     law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
     return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
-                        plate_wings(sam))
+                        plate_wings(sam), panel_wings(sam))
 end
 
 """The pulleys of `sam` for its kernel, `nothing` if there are none."""
@@ -362,18 +369,23 @@ end
 const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer than any run
 
 """
-    init!(sam::SymbolicAWEModel; prn = true)
+    init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, vsm_min_wind = 0.5)
 
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
 positions and velocities, as the start of these points, the lengths of the tethers and the twists of the stations, and
 drops the others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
 print the name of the model. Returns the integrator.
+
+For wings with [`ContinuousAero`](@ref), it also solves the first circulation, see [`refresh_aero!`](@ref) for
+`vsm_min_wind`. With `remake_vsm`, it reads the files of VortexStepMethod.jl again and uses the present `sam.vsm_set`, which is
+needed after a change of them or of the wing in the definition.
 """
-function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
+function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, vsm_min_wind = 0.5)
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
     check_supported(sam.definition, sam.aero)  # it can have changed
+    start_engines!(sam, remake_vsm)
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
@@ -388,10 +400,13 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
                          for w in eachindex(winches)]]
     sam.loads = nothing
     sam.am = AtmosphericModel(set)
+    # before the solver starts, because it needs the accelerations at the start
+    refresh_aero!(sam; vsm_min_wind)
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
-    sam.plates, sam.plate_stations = kernel.wings, plate_stations(sam)
+    sam.plates, sam.plate_stations, sam.panels = kernel.wings, plate_stations(sam), kernel.panel_wings
+    sam.engines = [mode isa ContinuousAero ? mode.engine : nothing for mode in sam.aero]
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)
     integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
@@ -403,20 +418,24 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true)
     sam.integrator = integrator
     resize!(sam.reel_limits, length(winches))
     foreach(w -> set_reel_limit!(sam, w), eachindex(winches))
+    sam.steps = 0
     return integrator
 end
 
 """
-    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+    next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
+               vsm_min_wind = 0.5, vsm_warn_on_fail = false)
 
 Simulate the next `dt` seconds, with the torques `set_values` [Nm] of the motors of all winches, positive to reel out.
 `nothing` keeps the last ones, and [`init!`](@ref) sets them to 0. A change of the wind, of `g_earth` or of `cd_tether` in `sam.set`,
 or of the `drag_corr` of an [`AeroPlate`](@ref) in `sam.aero`, acts from this step on. A change of the wind profile (`profile_law`, `h_ref`, `alpha`, `z0`, and for the law 6 `heights` and
 `speeds`) is an error: it needs a new `init!`.
-`vsm_interval` is there for the compatibility with SymbolicAWEModels.jl, and has no effect: it is for
-aerodynamic models that are not supported yet.
+
+The `vsm` options are only for wings with [`ContinuousAero`](@ref): at the end of each `vsm_interval`-th step since `init!`,
+the circulation is solved, never if it is 0. See [`refresh_aero!`](@ref) for the other two.
 """
-function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1)
+function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
+                              vsm_min_wind = 0.5, vsm_warn_on_fail = false)
     integrator = sam.integrator
     integrator === nothing && error("next_step! called before init!")
     profile_settings(sam.set) == sam.profile_settings ||
@@ -446,6 +465,8 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 
     end
     code = SciMLBase.check_error(integrator)
     code == SciMLBase.ReturnCode.Success || error("Solver unstable at t = $(round(integrator.t; digits = 4)): $code")
+    sam.steps += 1
+    vsm_interval != 0 && sam.steps % vsm_interval == 0 && refresh_aero!(sam; vsm_min_wind, vsm_warn_on_fail)
     return nothing
 end
 
