@@ -18,8 +18,8 @@ Lanes(x::Lanes) = x
 """The number with the value `f(l)` in lane `l`."""
 @inline Lanes(f::Function) = Lanes(SIMD.Vec{LANES, Float64}(ntuple(f, Val(LANES))))
 
-Base.convert(::Type{Lanes}, x::Real) = Lanes(x)
-Base.convert(::Type{Lanes}, x::Lanes) = x
+# No methods of `convert`: those of `Base` for numbers do the same, and own ones invalidate the compiled code of AWESolvers,
+# which makes precompiling 7 s longer.
 Base.promote_rule(::Type{Lanes}, ::Type{<:Union{AbstractFloat, Integer}}) = Lanes
 Base.zero(::Type{Lanes}) = Lanes(0.0)
 Base.one(::Type{Lanes}) = Lanes(1.0)

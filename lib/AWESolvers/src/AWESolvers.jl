@@ -13,6 +13,8 @@ using FunctionWrappers: FunctionWrapper
 # Not used here, but they load Arrow, which invalidates the compiled code of the solver if it is loaded after it
 using KiteGeometry: KiteGeometry
 using KiteUtils: KiteUtils
+# Not used here either, but it also invalidates compiled code if it is loaded after it
+using VortexStepMethod: VortexStepMethod
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqBDF: DNordsieckBDF
 using PrecompileTools: @compile_workload

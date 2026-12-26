@@ -16,6 +16,7 @@ SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 SymbolicIndexingInterface = "2efcf032-c050-4f8e-a9bb-153293bab1f5"
 Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
+VortexStepMethod = "ed3cd733-9f0f-46a9-93e0-89b8d4998dd9"
 
 [compat]
 FunctionWrappers = "1.1"
@@ -30,4 +31,5 @@ SciMLBase = "3.61"
 SparseArrays = "1"
 SymbolicIndexingInterface = "0.3.57"
 Symbolics = "7.53"
+VortexStepMethod = "~6.1"
 julia = "1.13, 1.14"
