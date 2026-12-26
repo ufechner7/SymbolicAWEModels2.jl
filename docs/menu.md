@@ -40,16 +40,17 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_kite` | the four-point kite KPS4, steered to both sides, with the selected solver and otherwise its own settings | `kite.arrow` |
 | `sim_kite_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `kite_saw.arrow` |
 | `sim_2plate_kite` | a kite with two plates and `ContinuousAero`, steered to one side, with the selected solver and otherwise its own settings | `2plate_kite.arrow` |
+| `sim_2plate_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `2plate_kite_saw.arrow` |
 
 Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch`, `plot_kite` and
 `plot_2plate_kite` show the last run.
 They use a Julia process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
 `sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean`,
-`sim_2plate_kite_clean` and `sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
+`sim_2plate_kite_clean`, `sim_2plate_saw_clean` and `sim_casadi_clean` show the full compile time. All but the last one delete Julia's native code cache (`~/.julia/cache`, since Julia 1.14). All projects share it, so
 their next start is slower. The last one compiles the C code again.
 
-### Requirements of `sim_saw`, `sim_winch_saw_clean` and `sim_kite_saw_clean`
+### Requirements of `sim_saw`, `sim_winch_saw_clean`, `sim_kite_saw_clean` and `sim_2plate_saw_clean`
 
 - An installed checkout of SymbolicAWEModels.jl next to this repository, in the folder `SymbolicAWEModels.jl` or
   `SymbolicAWEModels`, or in that given by the environment variable `SAW_PATH`. There is a warning if it is not the latest

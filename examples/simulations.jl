@@ -117,6 +117,9 @@ sim_winch_saw_clean(; options...) = run_saw("winch_saw.jl"; clean = true, option
 """The simulation of sim_kite_clean with SymbolicAWEModels.jl and its kernel backend."""
 sim_kite_saw_clean(; options...) = run_saw("kite_saw.jl"; clean = true, options...)
 
+"""The simulation of sim_2plate_kite_clean with SymbolicAWEModels.jl and its kernel backend."""
+sim_2plate_saw_clean(; options...) = run_saw("coupled_2plate_kite_saw.jl"; clean = true, options...)
+
 """The simulation of sim_saddle with CasADi from Python, see casadi/saddle_form.py. `uv` installs the
 Python packages on the first call. Its solver is always Rodas5P. With `clean`, compile the C code
 again."""
