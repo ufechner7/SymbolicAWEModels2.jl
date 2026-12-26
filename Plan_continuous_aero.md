@@ -199,7 +199,7 @@ V3. Decided: no `Lanes` for the panels, because they take only 7 % of the time o
 
 ### Step 6: Documentation and precompilation
 
-- `docs/differences.md`, README, `CLAUDE.md`.
+- `docs/src/differences.md`, README, `CLAUDE.md`.
 - Precompile workload: measure first if a small wing with panels is worth its time.
 
 State: done. The workload simulates `2plate_kite`, which has the same combination of parts as the V3. Precompiling takes 11 s

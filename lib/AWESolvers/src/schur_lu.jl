@@ -14,7 +14,7 @@
 
 Linear solver for LinearSolve.jl: an LU factorization with blocks of 3 × 3 numbers on the Schur complement of
 the positions. Only for a state of the positions of all nodes, then their velocities, three numbers each,
-and a matrix whose blocks for two nodes are stored completely or not at all. See also [`SchurKLU`](@ref).
+and a matrix whose blocks for two nodes are stored completely or not at all. See also `SchurKLU` of SymbolicAWEModels2.
 """
 struct SchurLU <: LinearSolve.AbstractFactorization end
 
