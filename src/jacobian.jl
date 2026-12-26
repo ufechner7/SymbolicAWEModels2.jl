@@ -28,6 +28,7 @@ struct SpringJacobian{K <: SpringKernel}
     reel_columns::Vector{Int}
     plate_blocks::Vector{Vector{PlateBlock}}  # see `plate_blocks`
     panels::Union{Nothing, PanelDerivatives}  # its memory is for one integrator
+    frame_places::Vector{NTuple{3, Int}}      # see `frame_places`
 end
 
 function SpringJacobian(kernel::SpringKernel)
@@ -47,6 +48,7 @@ function SpringJacobian(kernel::SpringKernel)
     append!(used, winch_entries(kernel, kernel.winches))
     append!(used, plate_entries(kernel, kernel.wings))
     append!(used, panel_entries(kernel, kernel.panel_wings))
+    append!(used, frame_entries(kernel, kernel.frames))
     # with the whole diagonal, so that the solvers' W = M/(γh) - J has the same pattern
     pattern = sparse([1:6nfree; positions; first.(used)],
                      [1:6nfree; velocities; last.(used)], 0.0)
@@ -73,7 +75,7 @@ function SpringJacobian(kernel::SpringKernel)
                           point_places, pulley_places(kernel, kernel.pulleys, place),
                           winch_places(kernel, kernel.winches, place),
                           lane_blocks(1:length(reel_columns)), reel_columns, plate_blocks(kernel, kernel.wings, place),
-                          panel_derivatives(kernel, kernel.panel_wings, place))
+                          panel_derivatives(kernel, kernel.panel_wings, place), frame_places(kernel, kernel.frames, place))
 end
 
 """The `items` in blocks of `LANES`. The last item fills up the last block."""
@@ -81,7 +83,7 @@ lane_blocks(items) = [ntuple(l -> items[min(first + l - 1, end)], Val(LANES)) fo
 
 function (jac::SpringJacobian)(J, u, p, _t)
     k = jac.kernel
-    nodes, columns, ropes, drums, plates, panels = current_values(k, p)
+    nodes, columns, ropes, drums, plates, panels, dampings = current_values(k, p)
     m = k.mesh
     nfree = length(u) ÷ 6
     position = reshape(view(u, 1:3nfree), 3, nfree)
@@ -115,6 +117,7 @@ function (jac::SpringJacobian)(J, u, p, _t)
     add_plate_derivatives!(values, jac, k.wings, nodes, plates, position, velocity, wind)
     add_panel_derivatives!(values, jac, k.panel_wings, nodes, panels, position, velocity, wind)
     add_point_drag_derivatives!(values, jac, nodes, k.point_drag, position, velocity, wind)
+    add_frame_derivatives!(values, jac, k.frames, dampings, position, velocity)
     return nothing
 end
 

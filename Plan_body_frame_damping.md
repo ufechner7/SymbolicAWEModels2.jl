@@ -109,8 +109,8 @@ instead of 1.5 µs. So the solvers need no change.
   tether.
 - New: `set_body_frame_damping(definition, damping[, point_idxs])`, and `set_world_frame_damping` likewise, for use before
   `init!`. V3Kite.jl calls the first one.
-- The damping of a tether is spread in the copy of the definition that `SymbolicAWEModel` makes, so that the one of the user
-  stays as it is.
+- The damping of a tether is looked up for its inner points at each `init!` (`frame_dampings`), and never written into the
+  definition. So a later change of the tether in `sam.definition` counts too.
 
 ### Files
 
@@ -151,6 +151,25 @@ differences, or with ForwardDiff through the whole kernel, for:
 
 Done when the Jacobian tests pass, all solvers simulate `2plate_kite` with damping, and the accelerations agree with the
 original within 1e-10 (relative).
+
+State: done. The change of the accelerations of `2plate_kite` by the damping agrees with the original within 1e-10, and the
+Jacobian with ForwardDiff through the whole kernel within 1e-12. The six solvers agree within 1e-6 m after 0.1 s. The damping of
+tethers, planned for step 3, works already. The damping needs no memory.
+
+Measured with `SchurLU` (µs, one thread, best of 3000), `V3, 50` with 50 instead of 6 segments of the tether. The blocks include
+the diagonal ones of the positions:
+
+| kite | damped points | blocks | right-hand side | Jacobian | factor + solve | solve |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2plate | none | 110 | 2.20 | 24.2 | 1.41 | 0.35 |
+| 2plate | wing | 118 | 2.45 | 28.7 | 1.52 | 0.39 |
+| V3 | none | 466 | 10.02 | 115.7 | 7.03 | 1.51 |
+| V3 | wing | 586 | 10.52 | 130.8 | 8.71 | 1.78 |
+| V3 | wing and tether | 624 | 10.54 | 130.7 | 9.28 | 1.95 |
+| V3, 50 | none | 701 | 12.38 | 133.9 | 10.29 | 2.50 |
+| V3, 50 | wing and tether | 1211 | 13.21 | 164.3 | 17.40 | 3.82 |
+
+So the damping of the wing of the V3 makes the Jacobian 13 % slower, and long damped tethers are no problem.
 
 ### Step 3: Run values and API
 

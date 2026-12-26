@@ -11,9 +11,12 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 using ForwardDiff, LinearAlgebra, SymbolicAWEModels2, Test
-using SymbolicAWEModels2: RunVectors, SVector, damping_wings, flight_frame, frame_damping_acceleration, frame_relative_velocity
-using SymbolicAWEModels2: small_earth_motion, transform_base, wing_frame_points, wing_motion
+using SparseArrays: nonzeros
+using SymbolicAWEModels2: SVector, SpringJacobian, add_frame_damping!, add_frame_derivatives!, damping_frames
+using SymbolicAWEModels2: damping_wings, flight_frame, frame_damping_acceleration, frame_relative_velocity
+using SymbolicAWEModels2: point_kernel, small_earth_motion
 
+@isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
 
 # from SymbolicAWEModels.jl, commit 492d79b4, with the KernelBackend: the accelerations of the free points [m/s²] with the
@@ -106,26 +109,116 @@ end
     @test small_earth_motion(zero(x), x, y, zero(x)) == (; spin = zero(x), stretch = 0.0)
 end
 
+"""The kite with two plates, whose free points have different dampings on the three axes, after `change!(definition)`."""
+function damped_kite(change! = identity; solver = "FBDF")
+    return circulation_model() do set, definition, _
+        set.solver, set.abs_tol, set.rel_tol = solver, 1e-9, 1e-9
+        for (i, point) in enumerate(definition.points)
+            point.fixed || (point.model.body_frame_damping = [10.0, 20.0, 30.0] .+ i)
+        end
+        change!(definition)
+    end
+end
+
+"""The accelerations of the free points with the state and the parameters of the integrator of `sam`, with the
+`body_frame_damping` multiplied by `factor`."""
+function present_accelerations(sam, factor)
+    kernel, (; p, u) = point_kernel(sam), sam.integrator
+    values = p.tunable[5:end]
+    values[end-3length(kernel.frames.points)+1:end] .*= factor
+    result = kernel(reshape(u[1:end÷2], 3, :), reshape(u[end÷2+1:end], 3, :), p.tunable[1:3], p.tunable[4], values)
+    return [result[:, f] for f in eachindex(kernel.inv_mass)]
+end
+
 @testset "the same damping as SymbolicAWEModels.jl" begin
-    set, definition, transforms, vsm_set = two_plate_kite()
-    sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = CONTINUOUS)
+    sam = damped_kite()
     init!(sam; prn = false)
-    wing = only(sam.definition.wings)
-    base = transform_base(sam.transforms, wing.body)
-    @test sam.definition.points[base].name == :ground
-    @test transform_base([], wing.body) === nothing
-    free = findall(point -> !point.fixed, sam.definition.points)
     for (n, reference) in enumerate(TWO_PLATE_DAMPING)
         move!(sam, n)
-        positions, velocities = RunVectors(sam, false), RunVectors(sam, true)
-        motion = wing_motion(positions, velocities, wing_frame_points(wing))
-        (; R_b_to_w, spin, stretch) = flight_frame(motion, SVector{3}(positions[base]))
-        accelerations = map(free) do i
-            relative = frame_relative_velocity(positions[i] - motion[1:3], velocities[i] - motion[4:6], spin, stretch)
-            frame_damping_acceleration(SVector(10.0, 20.0, 30.0) .+ i, R_b_to_w, SVector{3}(relative))
-        end
-        @test accelerations ≈ reference rtol = 1e-10
+        @test present_accelerations(sam, 1) - present_accelerations(sam, 0) ≈ reference rtol = 1e-10
     end
+end
+
+@testset "the Jacobian with damped points" begin
+    fix!(names...) = definition -> foreach(name -> definition.points[name].fixed = true, names)
+    # then the points of the tether do not hang from the wing any more
+    fix_origin!(definition) = (fix!(:kcu)(definition);
+                               foreach(i -> definition.points[Symbol(:main_tether_point_, i)].model.body_frame_damping = nothing, 1:5))
+    zero!(definition) = foreach(point -> point.model.body_frame_damping = 0.0, definition.points)
+    # also points of pulleys and of a tether on a winch, whose masses change
+    for change! in (identity, zero!, fix_origin!, fix!(:le_center, :le_left))
+        test_init!(damped_kite(change!))
+    end
+    @testset "a base that is $name" for (name, change!) in (
+            "a free point" => (sam -> sam.transforms[1].base_point = findfirst(p -> p.name == :main_tether_point_3,
+                                                                                sam.definition.points)),
+            "the origin of the world" => (sam -> sam.transforms[1].base_point = nothing),
+            "missing" => (sam -> empty!(sam.transforms[1].bodies)))
+        sam = damped_kite()
+        change!(sam)
+        test_init!(sam)
+    end
+    @testset "weighted reference points" begin
+        sam = damped_kite() do definition
+            (; name, pos_ENU, body, model) = definition.wings[1]
+            weighted = WingModel(; model.aero_mode, model.dynamics_type, origin_idx = [Any[9, 0.75], Any[3, 0.25]],
+                                 z_ref_points = [9, [3, 4]], y_ref_points = [5, [Any[1, 0.8], Any[2, 0.2]]])
+            definition.wings[1] = Wing(; name, pos_ENU, body, model = weighted)
+        end
+        test_init!(sam)
+        @test length(only(point_kernel(sam).frames.origins)) == 2
+    end
+end
+
+@testset "the damping needs no memory" begin
+    sam = damped_kite()
+    integrator = init!(sam; prn = false)
+    kernel = point_kernel(sam)
+    jac, half = SpringJacobian(kernel), length(integrator.u) ÷ 2
+    position, velocity = reshape(integrator.u[1:half], 3, :), reshape(integrator.u[half+1:end], 3, :)
+    values = kernel.frames.values
+    bytes(f, args...) = (f(args...); @allocated f(args...))
+    @test bytes(add_frame_damping!, zero(position), kernel, kernel.frames, position, velocity, values) == 0
+    @test bytes(add_frame_derivatives!, copy(nonzeros(jac.pattern)), jac, kernel.frames, values, position, velocity) == 0
+end
+
+@testset "the values of tethers and of points" begin
+    sam = damped_kite() do definition
+        only(definition.tethers).model = TetherModel(; body_frame_damping = 0.5)
+        for (i, point) in enumerate(definition.points)
+            tether = startswith(string(point.name), "main_tether")
+            point.model.body_frame_damping = point.name == :main_tether_point_2 ? [0.0, 0.0, 3.0] : tether ? nothing :
+                                             point.name == :kcu ? 0.0 : nothing
+        end
+    end
+    damping(name) = run_value(sam, :points, name, :body_frame_damping)
+    @test damping(:main_tether_point_1) == fill(0.5, 3) && damping(:main_tether_point_2) == [0.0, 0.0, 3.0]
+    @test damping(:le_left) == zeros(3)
+    @test sam.definition.points[:main_tether_point_1].model.body_frame_damping === nothing
+    (; points, values, wings) = damping_frames(sam)
+    @test Set(sam.definition.points[i].name for i in points) == Set([:kcu; Symbol.(:main_tether_point_, 1:5)])
+    @test all(==(1), wings) && size(values) == (3, 6) && sum(values) ≈ 4 * 1.5 + 3
+    test_init!(sam)
+    @test damping_frames(circulation_model()) === nothing
+    @test_throws "must be finite" init!(damped_kite(d -> d.points[:kcu].model.body_frame_damping = NaN); prn = false)
+end
+
+@testset "all solvers give the same motion with damping" begin
+    names = ["FBDF", "Rodas5P", "DNordsieckBDF", "FBDF_schur", "Rodas5P_schur", "DNordsieckBDF_schur"]
+    ends = map(names) do solver
+        sam = damped_kite(; solver)
+        init!(sam; prn = false)
+        foreach(_ -> next_step!(sam; dt = 0.02), 1:5)
+        reduce(vcat, run_value(sam, :points, i, :pos_w) for i in eachindex(sam.definition.points))
+    end
+    undamped = damped_kite(d -> foreach(point -> point.model.body_frame_damping = nothing, d.points))
+    init!(undamped; prn = false)
+    foreach(_ -> next_step!(undamped; dt = 0.02), 1:5)
+    without = reduce(vcat, run_value(undamped, :points, i, :pos_w) for i in eachindex(undamped.definition.points))
+    for (name, positions) in zip(names[2:end], ends[2:end])
+        @test maximum(abs, positions - ends[1]) < 1e-6
+    end
+    @test maximum(abs, without - ends[1]) > 1e-4  # so the damping counts
 end
 
 @testset "the wing in whose frame a point is damped" begin

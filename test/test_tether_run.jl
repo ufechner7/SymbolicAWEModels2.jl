@@ -150,6 +150,8 @@ end
         """)
     definition, transforms = load_authoring(file; set)
     @test definition.tethers[:main].model.body_frame_damping == 0.5
+    @test_throws "belongs to no wing" SymbolicAWEModel(set, definition; transforms)
+    definition.tethers[:main].model.body_frame_damping = 0.0
     sam = SymbolicAWEModel(set, definition; transforms)
     @test unstretched_length(sam) ≈ [60.0]
     @test length(sam.definition.segments) == 3

@@ -120,7 +120,7 @@ end
     init!(sam; prn = false)
     @test_throws "follows from the rest" set!(:a, :drag_force, zeros(3))
     @test_throws "follows from the rest" set!(:a, :total_mass, 1.0)
-    @test_throws "without a wing" set!(:a, :body_frame_damping, 1.0)
+    @test_throws "cannot be changed during a run yet" set!(:a, :body_frame_damping, 1.0)
     @test_throws "fixed" set!(:anchor, :pos_w, zeros(3))
     @test_throws "no quantity" set!(:a, :colour, 1.0)
     @test_throws "3 values" set!(:a, :pos_w, [1.0, 2.0])

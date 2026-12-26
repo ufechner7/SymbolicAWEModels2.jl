@@ -74,7 +74,7 @@ KiteGeometry.model_columns(::Type{PulleyModel}) = fieldnames(PulleyModel)
     TetherModel(; body_frame_damping)
 
 The columns of a tether that KiteGeometry does not know, as in SymbolicAWEModels.jl: the body frame damping per unit mass
-of its inner points [1/s]. It has no effect without a wing, and is not supported yet with one.
+of its inner points [1/s] that have none themselves. It needs a wing: they are damped in its frame.
 """
 @kwdef mutable struct TetherModel <: KiteGeometry.AbstractModel
     body_frame_damping::Union{Nothing, Float64, Vector{Float64}} = nothing

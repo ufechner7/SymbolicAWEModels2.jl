@@ -187,7 +187,6 @@ end
         "ext_force_w is not possible" => d -> (d.bodies[1].model.ext_force_w = [1.0, 0, 0]),
         "extra_mass is not possible" => d -> (d.bodies[1].extra_mass = 1.0),
         "points on a body or a tube" => d -> (d.points[:nose].body = 1),
-        "body_frame_damping is not supported" => d -> (d.points[:top].model = PointModel(; body_frame_damping = 1.0)),
         "only the type STATIC" => d -> (station(d).model.type = "DYNAMIC"),
         "it needs a type" => d -> (station(d).model.type = nothing),
         "flap_points are not supported" => d -> (station(d).model.flap_points = [3, 4, 5]),

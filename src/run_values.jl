@@ -550,7 +550,7 @@ const QUANTITIES = (
         wind_vec = point_wind,
         is_wing_node = (sam, i) -> any(station -> i in station.points, sam.definition.spanwise_stations),
         total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
-        body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
+        body_frame_damping = (sam, i) -> per_axis(frame_dampings(sam.definition)[i]),
         NamedTuple(q => ((sam, i) -> point_parameter(sam, i, q)) for q in POINT_PARAMETERS)...,
     ),
     segments = (;
@@ -701,7 +701,7 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
     elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
     elseif quantity === :body_frame_damping
-        error("points $i: body_frame_damping has no effect without a wing, and is not supported yet with one")
+        error("points $i: body_frame_damping cannot be changed during a run yet")
     else
         error("$collection $i: $quantity follows from the rest of the run; set that instead")
     end
@@ -936,7 +936,8 @@ end
 run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments),
                                         length(sam.definition.pulleys), length(sam.definition.winches),
                                         length(sam.plate_stations),
-                                        sum(engine -> length(engine.gamma), filter(!isnothing, sam.engines); init = 0))
+                                        sum(engine -> length(engine.gamma), filter(!isnothing, sam.engines); init = 0),
+                                        damped_count(sam.frames))
 
 """Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
 function write_pulley!(sam, p)

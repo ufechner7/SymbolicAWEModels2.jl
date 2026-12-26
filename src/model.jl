@@ -169,3 +169,22 @@ end
 with_values(wings::PanelWings, values) =
     PanelWings(wings.points, wings.owners, wings.panels, wings.z_refs, wings.y_refs, wings.spanwise, wings.scales,
                wings.shares, wings.ranges, wings.offsets, wings.tables, values)
+
+"""The points and factors of a sum over points, such as the origin of a wing."""
+const PointRefs = Vector{Pair{Int, Float64}}
+
+"""The points of a kernel with `body_frame_damping`, and the wings in whose frame it acts. Each vector of the `origins`, `z_refs`,
+`y_refs` and `bases` has one entry for each wing."""
+struct DampingFrames
+    origins::Vector{PointRefs}
+    z_refs::Vector{PointRefs}  # whose sum is the direction of the z-axis
+    y_refs::Vector{PointRefs}  # and about that of the y-axis
+    bases::Vector{Union{Nothing, PointRefs}}  # empty: the origin of the world, nothing: no transform moves the wing
+    points::Vector{Int}        # the free nodes that are damped, as indices among all nodes
+    wings::Vector{Int}         # of each of these points: the place in the vectors above
+    values::Matrix{Float64}    # the coefficients at the start [1/s]: three for each point
+end
+
+"""The `frames` with other `values`."""
+with_values(frames::DampingFrames, values) =
+    DampingFrames(frames.origins, frames.z_refs, frames.y_refs, frames.bases, frames.points, frames.wings, values)

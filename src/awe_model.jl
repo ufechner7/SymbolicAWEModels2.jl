@@ -112,6 +112,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
     plate_stations::Vector{Int}  # of these plates
     panels::Any  # the `PanelWings` in the kernel of the integrator, nothing: none
+    frames::Union{Nothing, DampingFrames}  # those in the kernel of the integrator, nothing: none
     engines::Vector{Any}  # the `VSMEngine` of each wing in the kernel of the integrator, nothing: another model
     vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
     steps::Int  # calls of `next_step!` since `init!`
@@ -153,7 +154,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[], nothing, Any[], vsm_set, 0)
+                            nothing, Int[], nothing, nothing, Any[], vsm_set, 0)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -168,6 +169,7 @@ function check_supported(definition, aero)
     check_tethers(definition)
     check_winches(definition)
     check_wings(definition, aero)
+    damping_wings(definition)  # an error for a damped point without a wing
     return nothing
 end
 
@@ -249,7 +251,7 @@ function make_kernel(sam)
                       column(3), column(1), column(2))
     law = SegmentLaw(am.rho0, am.height_gnd, profile, column(4), column(5), column(6))
     return SpringKernel(mesh, 1 ./ masses, damping, set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
-                        plate_wings(sam), panel_wings(sam))
+                        plate_wings(sam), panel_wings(sam), damping_frames(sam))
 end
 
 """The pulleys of `sam` for its kernel, `nothing` if there are none."""
@@ -414,6 +416,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
     sam.plates, sam.plate_stations, sam.panels = kernel.wings, plate_stations(sam), kernel.panel_wings
+    sam.frames = kernel.frames
     sam.engines = [mode isa ContinuousAero ? mode.engine : nothing for mode in sam.aero]
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)

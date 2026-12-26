@@ -18,12 +18,14 @@ With `pulleys`, the positions and velocities have one more column for each pulle
 length of rope in its first segment [m] and its rate [m/s], then two numbers that stay zero. So the state is still
 three positions for each node, then three velocities, as the Jacobian and [`SchurLU`](@ref) need it. With `winches`,
 one more column follows for each of them, in the same way: the length [m] reeled out since the start and its speed [m/s].
-The `wings`, those with plates, and the `panel_wings` have no columns: they only add forces on the nodes.
+The `wings`, those with plates, and the `panel_wings` have no columns: they only add forces on the nodes. The `frames` are
+those of the wings for the `body_frame_damping`.
 
 Do not change a kernel after `build_problem`: models with equal kernels can share the generated function, and so
 one of the kernels."""
 struct SpringKernel{Pulleys <: Union{Nothing, RopePulleys}, Winches <: Union{Nothing, TetherWinches},
-                    Wings <: Union{Nothing, PlateWings}, Panels <: Union{Nothing, PanelWings}}
+                    Wings <: Union{Nothing, PlateWings}, Panels <: Union{Nothing, PanelWings},
+                    Frames <: Union{Nothing, DampingFrames}}
     mesh::SpringMesh
     inv_mass::Vector{Float64}
     damping::Vector{SVector{3, Float64}}
@@ -34,6 +36,7 @@ struct SpringKernel{Pulleys <: Union{Nothing, RopePulleys}, Winches <: Union{Not
     winches::Winches
     wings::Wings
     panel_wings::Panels
+    frames::Frames
 end
 
 pulley_count(::Nothing) = 0
@@ -42,6 +45,8 @@ winch_count(::Nothing) = 0
 winch_count(winches::TetherWinches) = length(winches.ranges)
 plate_count(::Nothing) = 0
 plate_count(wings::PlateWings) = length(wings.points)
+damped_count(::Nothing) = 0
+damped_count(frames::DampingFrames) = length(frames.points)
 
 """The number of columns of the positions: the free nodes, then the pulleys, then the winches."""
 moving_count(k::SpringKernel) = length(k.inv_mass) + pulley_count(k.pulleys) + winch_count(k.winches)
@@ -201,7 +206,8 @@ end
 (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real) =
     k(position, velocity, wind, gravity, parameter_values(k))
 
-"""The accelerations [m/s²] of the free nodes. The values of the nodes are read from `nodes` with
+"""The accelerations [m/s²] of the free nodes, without the `body_frame_damping`, which does not depend on the masses and is
+added by [`add_frame_damping!`](@ref). The values of the nodes are read from `nodes` with
 [`node_values`](@ref), those of the springs from `columns`, see [`constant_columns`](@ref), and those of the pulleys
 from `ropes`, see [`PULLEY_ROWS`](@ref). `drums` are the `values` of the winches, see [`WINCH_ROWS`](@ref), and half of
 the `masses` of a meter of each segment on a winch [kg/m], `plates` the values of the plates, see
@@ -271,7 +277,7 @@ const PLATE_ROWS = 9
 """The parameter values of `kernel`: the [`NODE_ROWS`](@ref) of each free node, then the [`SEGMENT_ROWS`](@ref) of
 each segment, then the [`PULLEY_ROWS`](@ref) of each pulley, then the [`WINCH_ROWS`](@ref) of each winch, then half of the
 mass of a meter of each segment on a winch [kg/m], then the [`PLATE_ROWS`](@ref) of each plate, then the
-[`PANEL_ROWS`](@ref) of each panel."""
+[`PANEL_ROWS`](@ref) of each panel, then the three coefficients of the `body_frame_damping` of each damped point."""
 function parameter_values(kernel::SpringKernel)
     nodes = zeros(NODE_ROWS, length(kernel.inv_mass))
     nodes[1, :] .= 1 ./ kernel.inv_mass
@@ -284,18 +290,20 @@ function parameter_values(kernel::SpringKernel)
     kernel.winches === nothing || append!(start, kernel.winches.values, kernel.winches.masses)
     kernel.wings === nothing || append!(start, kernel.wings.values)
     kernel.panel_wings === nothing || append!(start, kernel.panel_wings.values)
+    kernel.frames === nothing || append!(start, kernel.frames.values)
     return start
 end
 
 """The parameter `values` as three matrices, with a column for each free node, for each segment, and for each
-pulley, the values of the winches, and matrices with a column for each plate and for each panel, see
+pulley, the values of the winches, and matrices with a column for each plate, for each panel, and for each damped point, see
 [`accelerations`](@ref)."""
-function split_parameters(values, nfree, nsegments, npulleys, nwinches, nplates, npanels)
+function split_parameters(values, nfree, nsegments, npulleys, nwinches, nplates, npanels, ndamped)
     first_segment = NODE_ROWS * nfree + 1
     first_pulley = first_segment + SEGMENT_ROWS * nsegments
     first_winch = first_pulley + PULLEY_ROWS * npulleys
     first_mass = first_winch + WINCH_ROWS * nwinches
-    first_panel = length(values) + 1 - PANEL_ROWS * npanels
+    first_damping = length(values) + 1 - 3ndamped
+    first_panel = first_damping - PANEL_ROWS * npanels
     first_plate = first_panel - PLATE_ROWS * nplates
     return reshape(view(values, 1:first_segment-1), NODE_ROWS, nfree),
            reshape(view(values, first_segment:first_pulley-1), SEGMENT_ROWS, nsegments),
@@ -303,11 +311,12 @@ function split_parameters(values, nfree, nsegments, npulleys, nwinches, nplates,
            (; values = reshape(view(values, first_winch:first_mass-1), WINCH_ROWS, nwinches),
             masses = view(values, first_mass:first_plate-1)),
            reshape(view(values, first_plate:first_panel-1), PLATE_ROWS, nplates),
-           reshape(view(values, first_panel:length(values)), PANEL_ROWS, npanels)
+           reshape(view(values, first_panel:first_damping-1), PANEL_ROWS, npanels),
+           reshape(view(values, first_damping:length(values)), 3, ndamped)
 end
 split_parameters(values, k::SpringKernel) =
     split_parameters(values, length(k.inv_mass), length(k.mesh.springs), pulley_count(k.pulleys), winch_count(k.winches),
-                     plate_count(k.wings), panel_count(k.panel_wings))
+                     plate_count(k.wings), panel_count(k.panel_wings), damped_count(k.frames))
 
 """The values of the free node `f`: one over its mass [1/kg], its world-frame damping [Ns/m] and its drag
 coefficient times the area [m²]. `nodes` is the first matrix of [`split_parameters`](@ref)."""
@@ -315,11 +324,11 @@ Base.@propagate_inbounds node_values(nodes::AbstractMatrix, f) =
     (; inv_mass = 1 / nodes[1, f], damping = SVector(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f],
      cd_area = nodes[5, f])
 
-"""The nodes, the columns, the ropes, the drums, the plates and the panels for [`accelerations`](@ref) from the parameter
-`values`. They are views and not copies, because this is called for each evaluation of the right-hand side."""
+"""The nodes, the columns, the ropes, the drums, the plates and the panels for [`accelerations`](@ref), and the coefficients for
+[`add_frame_damping!`](@ref), from the parameter `values`. They are views and not copies, because this is called for each evaluation of the right-hand side."""
 function current_values(k::SpringKernel, values)
-    nodes, segments, ropes, drums, plates, panels = split_parameters(values, k)
-    return nodes, segment_columns(segments), ropes, drums, plates, panels
+    nodes, segments, ropes, drums, plates, panels, dampings = split_parameters(values, k)
+    return nodes, segment_columns(segments), ropes, drums, plates, panels, dampings
 end
 
 """The [`constant_columns`](@ref) in the matrix `segments` of the parameters."""
@@ -328,7 +337,7 @@ segment_columns(segments) = ntuple(r -> view(segments, r, :), Val(SEGMENT_ROWS))
 """The kernel `k` with a copy of other parameter `values`, see [`parameter_values`](@ref). It is slow: the tests use
 it to compare."""
 function with_parameter_values(k::SpringKernel, values)
-    nodes, segments, ropes, drums, plates, panels = split_parameters(values, k)
+    nodes, segments, ropes, drums, plates, panels, dampings = split_parameters(values, k)
     damping = [SVector{3, Float64}(nodes[2, f], nodes[3, f], nodes[4, f]) * nodes[1, f] for f in axes(nodes, 2)]
     point_drag = PointDrag(k.point_drag.rho0, k.point_drag.height_gnd, k.point_drag.profile, nodes[5, :])
     stiffness, spring_damping, rest, compression, compression_damping, width = ntuple(r -> segments[r, :], SEGMENT_ROWS)
@@ -339,14 +348,17 @@ function with_parameter_values(k::SpringKernel, values)
     wings = k.wings === nothing ? nothing :
             PlateWings(k.wings.points, k.wings.wings, k.wings.z_refs, k.wings.y_refs, k.wings.polars, Matrix(plates))
     panel_wings = k.panel_wings === nothing ? nothing : with_values(k.panel_wings, Matrix(panels))
-    return SpringKernel(mesh, 1 ./ nodes[1, :], damping, k.gravity, law, point_drag, pulleys, winches, wings, panel_wings)
+    frames = k.frames === nothing ? nothing : with_values(k.frames, Matrix(dampings))
+    return SpringKernel(mesh, 1 ./ nodes[1, :], damping, k.gravity, law, point_drag, pulleys, winches, wings, panel_wings, frames)
 end
 
 function (k::SpringKernel)(position::AbstractMatrix, velocity::AbstractMatrix, wind::AbstractVector, gravity::Real,
                            values::AbstractVector)
-    nodes, columns, ropes, drums, plates, panels = current_values(k, values)
+    nodes, columns, ropes, drums, plates, panels, dampings = current_values(k, values)
     nodes = present_nodes(k, nodes, columns, ropes, drums, position)
-    return accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums, plates, panels)
+    result = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums, plates, panels)
+    add_frame_damping!(result, k, k.frames, position, velocity, dampings)
+    return result
 end
 
 """The `nodes` with the present masses, which the pulleys and the winches change."""
@@ -402,13 +414,12 @@ wind_values(p::ModelingToolkit.MTKParameters) = view(p.tunable, 1:3)
 """Gravity [m/s²] in the parameters `p` of a problem or an integrator."""
 gravity_value(p::ModelingToolkit.MTKParameters) = p.tunable[4]
 
-"""The parameters of the free nodes, of the segments, of the pulleys, of the winches, of the plates and of the panels in the
-parameters `p` of a problem or an integrator, which can be changed, see [`split_parameters`](@ref). `counts` are the numbers of each."""
+"""The parameters of the free nodes, of the segments, of the pulleys, of the winches, of the plates, of the panels and of the
+`body_frame_damping` in the parameters `p` of a problem or an integrator, which can be changed, see [`split_parameters`](@ref). `counts` are the numbers of each."""
 kernel_parameters(p::ModelingToolkit.MTKParameters, counts...) =
     split_parameters(view(p.tunable, 5:length(p.tunable)), counts...)
 
-"""The nodes, the columns, the ropes, the drums, the plates and the panels for [`accelerations`](@ref), from the parameters
-`p` of a problem or an integrator."""
+"""The [`current_values`](@ref) in the parameters `p` of a problem or an integrator."""
 current_values(kernel::SpringKernel, p::ModelingToolkit.MTKParameters) =
     current_values(kernel, view(p.tunable, 5:length(p.tunable)))
 

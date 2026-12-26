@@ -174,7 +174,7 @@ is_unset(value) = value === nothing || all(iszero, value)
 """An error if a wing, a station or a body of `definition` is not supported yet, or not possible. `aero` has the aerodynamic
 models of the wings."""
 function check_wings(definition, aero)
-    (; wings, bodies, points, tethers) = definition
+    (; wings, bodies, points) = definition
     length(aero) == length(wings) || error("the number of wings has changed: make a new SymbolicAWEModel")
     for (wing, mode) in zip(wings, aero)
         mode isa Union{AeroNone, AeroPlate, ContinuousAero} ||
@@ -197,11 +197,6 @@ function check_wings(definition, aero)
             error("point $(point.name): points on a body or a tube are not supported yet")
     end
     isempty(wings) && return nothing
-    # without a wing, it has no effect
-    for (kind, items) in (("point", points), ("tether", tethers)), item in items
-        item.model isa KiteGeometry.NoModel || is_unset(item.model.body_frame_damping) ||
-            error("$kind $(item.name): body_frame_damping is not supported yet")
-    end
     check_stations(definition, aero)
     return nothing
 end
