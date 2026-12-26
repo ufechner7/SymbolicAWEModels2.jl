@@ -2265,10 +2265,10 @@ version = "2.42.4+0"
 
 [[deps.LineSearch]]
 deps = ["ADTypes", "CommonSolve", "ConcreteStructs", "FastClosures", "LinearAlgebra", "MaybeInplace", "PrecompileTools", "ReactantCore", "SciMLBase", "SciMLJacobianOperators", "StaticArraysCore"]
-git-tree-sha1 = "1608aa5d43aefb5dbd427a2b0eb3a461c95802c2"
+git-tree-sha1 = "8f5245a1315db20c734ca36bcb0c444486e7686a"
 registries = "General"
 uuid = "87fe0de2-c867-4266-b59a-2f0a94fc965b"
-version = "0.1.24"
+version = "0.1.25"
 
     [deps.LineSearch.extensions]
     LineSearchLineSearchesExt = "LineSearches"
@@ -2858,10 +2858,10 @@ version = "2.59.1"
 
 [[deps.NonlinearSolveFirstOrder]]
 deps = ["ADTypes", "ArrayInterface", "CommonSolve", "ConcreteStructs", "FiniteDiff", "ForwardDiff", "LineSearch", "LinearAlgebra", "LinearSolve", "MaybeInplace", "NonlinearSolveBase", "PrecompileTools", "Reexport", "SciMLBase", "SciMLJacobianOperators", "SciMLLogging", "SciMLOperators", "Setfield", "Sobol", "StaticArraysCore"]
-git-tree-sha1 = "ccb88a78addfe44100c1004efd3194534c3af0f2"
+git-tree-sha1 = "16f40c7193131f0b2b9b3cee8e609044fb2763d8"
 registries = "General"
 uuid = "5959db7a-ea39-4486-b5fe-2dd0bf03d60d"
-version = "2.11.3"
+version = "2.11.4"
 
     [deps.NonlinearSolveFirstOrder.julia]
     edition = "1.13"
@@ -3813,10 +3813,10 @@ version = "2.1.1"
 
 [[deps.SciMLOperators]]
 deps = ["Accessors", "Adapt", "ArrayInterface", "DocStringExtensions", "LinearAlgebra", "PrecompileTools", "SciMLPublic"]
-git-tree-sha1 = "58452f6106fd290e726f765eff6428a4da8bf770"
+git-tree-sha1 = "3e309e1ac8fa14211003b54003f8b157261c9384"
 registries = "General"
 uuid = "c0aeaf25-5076-4817-a8d5-81caf7dfa961"
-version = "1.31.0"
+version = "1.31.1"
 
     [deps.SciMLOperators.extensions]
     SciMLOperatorsLoopVectorizationExt = "LoopVectorization"
