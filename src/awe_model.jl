@@ -192,7 +192,9 @@ function check_winches(definition)
     (; winches, tethers, segments, points) = definition
     used = Set{Int}()
     for winch in winches
-        (; name, winch_point, dynamics) = winch
+        (; name, winch_point, model) = winch
+        model isa WinchModel || error("winch $name: it needs a WinchModel")
+        dynamics = model.dynamics
         dynamics === nothing || torque_winch(dynamics, name)
         point_type(points[winch_point]) == STATIC ||
             error("winch $name: its winch_point $(points[winch_point].name) must be fixed")
@@ -222,7 +224,9 @@ start_position(sam, i) =
 point_kernel(sam::SymbolicAWEModel) = with_tether_index(() -> make_kernel(sam), sam)
 
 function make_kernel(sam)
-    (; points, segments, pulleys) = sam.definition
+    (; set, am) = sam
+    (set === nothing || am === nothing) && error("$(sam.definition.metadata.name) has no settings, and so no kernel")
+    (; points, segments) = sam.definition
     free = free_indices(sam.definition)
     moving = findall(>(0), free)
     isempty(moving) && error("$(sam.definition.metadata.name): there is no free point")
@@ -235,16 +239,16 @@ function make_kernel(sam)
     # per unit mass, and the kernel needs it in Ns/m
     damping = [point_parameter(sam, i, :world_frame_damping) for i in moving] .* masses
     cd_area = [point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in moving]
-    profile = WindProfile(sam.set)
+    profile = WindProfile(set)
     # also without drag, because it can be set during the run
-    drag = PointDrag(sam.am.rho0, sam.am.height_gnd, profile, cd_area)
+    drag = PointDrag(am.rho0, am.height_gnd, profile, cd_area)
     constants = [segment_constants(sam, k) for k in eachindex(segments)]
     column(n) = Float64[values[n] for values in constants]
     mesh = SpringMesh([start_position(sam, i) for i in eachindex(points)], free,
                       Tuple{Int, Int}[segment_points(sam, k) for k in eachindex(segments)],
                       column(3), column(1), column(2))
-    law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
-    return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
+    law = SegmentLaw(am.rho0, am.height_gnd, profile, column(4), column(5), column(6))
+    return SpringKernel(mesh, 1 ./ masses, damping, set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
                         plate_wings(sam), panel_wings(sam))
 end
 
@@ -277,9 +281,11 @@ end
 
 """An error if a value of a winch is not possible."""
 function check_winch_values(sam)
-    for (w, winch) in enumerate(sam.definition.winches)
+    for winch in sam.definition.winches
+        model = winch.model
+        model isa WinchModel || error("winch $(winch.name): it needs a WinchModel")
         # the brake is on above 0.5: a check of only that would accept these
-        isfinite(something(winch.brake, 0.0)) || error("winch $(winch.name): brake must be a finite number, not $(winch.brake)")
+        isfinite(something(model.brake, 0.0)) || error("winch $(winch.name): brake must be a finite number, not $(model.brake)")
         foreach(i -> check_tether_length(sam, i, start_length(sam, i)), winch.tethers)
     end
     for (w, winch) in enumerate(sam.definition.winches), quantity in (WINCH_PARAMETERS..., :init_vel)
@@ -329,9 +335,11 @@ end
 """An error if the free `point` with the total `mass` [kg] has none, or has a property that is not supported yet."""
 function check_free_point(point, mass)
     mass > 0 || error("point $(point.name): a free point needs a positive extra_mass, or a segment with a density")
-    something(point.fix_sphere, false) && error("point $(point.name): fix_sphere is not supported yet")
-    something(point.fix_static, false) && error("point $(point.name): fix_static is not supported yet")
-    iszero(something(point.apparent_mass, 0.0)) ||
+    model = point.model
+    model isa PointModel || error("point $(point.name): a free point needs a PointModel")
+    something(model.fix_sphere, false) && error("point $(point.name): fix_sphere is not supported yet")
+    something(model.fix_static, false) && error("point $(point.name): fix_static is not supported yet")
+    iszero(something(model.apparent_mass, 0.0)) ||
         error("point $(point.name): apparent_mass is not supported yet")
     return nothing
 end
@@ -422,6 +430,13 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     return integrator
 end
 
+"""The time between two samples [s], from the settings of `sam`."""
+function sample_time(sam)
+    set = sam.set
+    set === nothing && error("next_step!: $(sam.definition.metadata.name) has no settings")
+    return 1 / set.sample_freq
+end
+
 """
     next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
                vsm_min_wind = 0.5, vsm_warn_on_fail = false)
@@ -434,21 +449,22 @@ or of the `drag_corr` of an [`AeroPlate`](@ref) in `sam.aero`, acts from this st
 The `vsm` options are only for wings with [`ContinuousAero`](@ref): at the end of each `vsm_interval`-th step since `init!`,
 the circulation is solved, never if it is 0. See [`refresh_aero!`](@ref) for the other two.
 """
-function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 1 / sam.set.sample_freq, vsm_interval = 1,
+function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = sample_time(sam), vsm_interval = 1,
                               vsm_min_wind = 0.5, vsm_warn_on_fail = false)
-    integrator = sam.integrator
-    integrator === nothing && error("next_step! called before init!")
-    profile_settings(sam.set) == sam.profile_settings ||
+    integrator, set = sam.integrator, sam.set
+    # `init!` needs the settings, so without them there is no integrator
+    (integrator === nothing || set === nothing) && error("next_step! called before init!")
+    profile_settings(set) == sam.profile_settings ||
         error("next_step!: the wind profile has changed, call init! again")
     set_values === nothing || set_torques!(sam, set_values)
     update_drag_corr!(sam)
-    wind = reference_wind(sam.set)
-    if wind_values(integrator.p) != wind || gravity_value(integrator.p) != sam.set.g_earth ||
-       sam.cd_tether != sam.set.cd_tether
+    wind = reference_wind(set)
+    if wind_values(integrator.p) != wind || gravity_value(integrator.p) != set.g_earth ||
+       sam.cd_tether != set.cd_tether
         set_wind!(integrator.p, wind)
-        set_gravity!(integrator.p, sam.set.g_earth)
-        if sam.cd_tether != sam.set.cd_tether
-            sam.cd_tether = sam.set.cd_tether
+        set_gravity!(integrator.p, set.g_earth)
+        if sam.cd_tether != set.cd_tether
+            sam.cd_tether = set.cd_tether
             sam.loads = nothing
             with_tether_index(() -> foreach(k -> write_segment!(sam, k), eachindex(sam.definition.segments)), sam)
         end
