@@ -221,6 +221,101 @@ end
     @test maximum(abs, without - ends[1]) > 1e-4  # so the damping counts
 end
 
+@testset "the damping changed during a run" begin
+    all_free(sam) = findall(point -> !point.fixed, sam.definition.points)
+    function run_kite(solver, start, later)
+        sam = damped_kite(definition -> set_body_frame_damping(definition, start); solver)
+        init!(sam; prn = false)
+        later === nothing || foreach(i -> set_run_value!(sam, :points, i, :body_frame_damping, later), all_free(sam))
+        foreach(_ -> next_step!(sam; dt = 0.02), 1:3)
+        return sam, reduce(vcat, run_value(sam, :points, i, :pos_w) for i in all_free(sam))
+    end
+    for solver in ("FBDF", "Rodas5P_schur", "DNordsieckBDF_schur")
+        _, expected = run_kite(solver, [5.0, 10.0, 40.0], nothing)
+        sam, positions = run_kite(solver, 0.0, [5.0, 10.0, 40.0])
+        @test maximum(abs, positions - expected) < 1e-6
+        @test run_value(sam, :points, :le_left, :body_frame_damping) == [5.0, 10.0, 40.0]
+        _, undamped = run_kite(solver, 0.0, nothing)
+        @test maximum(abs, positions - undamped) > 1e-4
+        steps = sam.integrator.stats.naccept
+        set_run_value!(sam, :points, :le_left, :body_frame_damping, 1.0)
+        @test sam.integrator.p.tunable[end-3length(all_free(sam))+1:end][1:3] == ones(3)
+        @test !sam.state_changed && sam.integrator.stats.naccept == steps  # no restart
+        solver == "DNordsieckBDF_schur" || test_derivatives(sam)  # that has the Jacobian of an implicit problem
+        init!(sam; prn = false)
+        @test run_value(sam, :points, :le_left, :body_frame_damping) == zeros(3)
+    end
+    sam = circulation_model((_, definition, _) -> set_body_frame_damping(definition, 1.0, [:le_left]))
+    set!(name, value) = set_run_value!(sam, :points, name, :body_frame_damping, value)
+    @test_throws "before init!" set!(:le_left, 1.0)
+    init!(sam; prn = false)
+    @test_throws "had one at init!" set!(:te_left, 1.0)
+    @test_throws "finite" set!(:le_left, NaN)
+    @test_throws DimensionMismatch set!(:le_left, [1.0, 2.0])
+    @test_throws "fixed" set!(:ground, 1.0)
+    @test run_value(sam, :points, :te_left, :body_frame_damping) == zeros(3)
+end
+
+# from test/test_point.jl of SymbolicAWEModels.jl; the reference is from its commit 492d79b4 at a tolerance of 1e-11
+@testset "a free point that names a wing is damped in its frame" begin
+    function velocity_after_step(damping)
+        sam = damped_kite() do definition
+            foreach(point -> point.model.body_frame_damping = nothing, definition.points)
+            set_body_frame_damping(definition, 10.0, 1:8)
+            set_body_frame_damping(definition, damping, [:steering_left])
+            only(definition.winches).model.brake = 1.0
+        end
+        init!(sam; prn = false)
+        next_step!(sam; dt = 1e-3, vsm_interval = 0)
+        return run_value(sam, :points, :steering_left, :vel_w)
+    end
+    @test velocity_after_step(10.0) - velocity_after_step(0.0) ≈
+          [1.284e-5, -3.927e-5, -8.435e-5] rtol = 0.1
+end
+
+"""Give the wing in the files of the `folder` an origin between two points."""
+function weigh_origin!(folder)
+    file = joinpath(folder, "particle_structural_geometry.yaml")
+    write(file, replace(read(file, String), "origin_idx: kcu" => "origin_idx: [[kcu, 0.75], [le_center, 0.25]]"))
+    return nothing
+end
+
+@testset "the acceleration of a wing with a weighted origin" begin
+    # from SymbolicAWEModels.jl, commit 492d79b4, with the KernelBackend, with and without damping
+    references = (([40.787933720568304, -0.09352666525312915, -12.4998172665284], identity),
+                  ([40.09731130882576, -0.12128574950852458, -11.658950895350696], definition -> set_body_frame_damping(definition, 0.0)))
+    for (reference, change!) in references
+        set, definition, transforms, vsm_set = two_plate_kite(weigh_origin!)
+        set.profile_law, set.alpha, set.h_ref, set.abs_tol, set.rel_tol = 1, 0.14, 10.0, 1e-9, 1e-9
+        set.solver = "FBDF"
+        foreach(i -> set_body_frame_damping(definition, [10.0, 20.0, 30.0] .+ i, [i]), eachindex(definition.points))
+        change!(definition)
+        transforms[1].elevation_vel = 0.4
+        sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = CONTINUOUS)
+        init!(sam; prn = false)
+        next_step!(sam; dt = 0.02, vsm_interval = 0)
+        @test run_value(sam, :wings, 1, :acc_w) ≈ reference rtol = 1e-5
+        # the same as the accelerations of its points in the kernel
+        accelerations = present_accelerations(sam, 1)
+        @test run_value(sam, :wings, 1, :acc_w) ≈ 0.75 * accelerations[9] + 0.25 * accelerations[3] rtol = 1e-9
+    end
+end
+
+@testset "set the damping in a definition" begin
+    _, definition, _, _ = two_plate_kite()
+    set_body_frame_damping(definition, 2.0)
+    @test all(point -> point.model.body_frame_damping == fill(2.0, 3), definition.points)
+    set_world_frame_damping(definition, [1.0, 2.0, 3.0], [:le_left, :te_left])
+    @test definition.points[:te_left].model.world_frame_damping == [1.0, 2.0, 3.0]
+    @test definition.points[:kcu].model.world_frame_damping != [1.0, 2.0, 3.0]
+    # each point has its own vector
+    definition.points[:le_left].model.world_frame_damping[1] = 5.0
+    @test definition.points[:te_left].model.world_frame_damping[1] == 1.0
+    set_body_frame_damping(definition.tethers, 0.5)
+    @test only(definition.tethers).model.body_frame_damping == fill(0.5, 3)
+    @test_throws DimensionMismatch set_body_frame_damping(definition, [1.0, 2.0])
+end
+
 @testset "the wing in whose frame a point is damped" begin
     _, definition, _, _ = two_plate_kite()
     points = definition.points

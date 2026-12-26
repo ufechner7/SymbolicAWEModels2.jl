@@ -11,6 +11,8 @@ system_definition
 point_type
 pulley_type
 station_type
+set_body_frame_damping
+set_world_frame_damping
 create_plate_interpolations
 ```
 

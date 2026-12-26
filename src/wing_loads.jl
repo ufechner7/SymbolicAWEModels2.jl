@@ -33,11 +33,13 @@ end
 struct WingLoads
     frames::Vector{KiteGeometry.WingFrame}  # of each wing
     bodies::Vector{Int}                     # of each wing
-    base_points::Vector{Int}                # from which the elevation of each wing counts, 0: the origin of the world
+    bases::Vector{Union{Nothing, Int}}      # the `transform_base` of each wing
     stations::Vector{Vector{Int}}           # of each wing
     twists::Vector{Float64}                 # of each station [rad]
     moving::Vector{Bool}                    # if a point is free
-    dampings::Vector{SVector{3, Float64}}   # of each point [1/s]
+    dampings::Vector{SVector{3, Float64}}   # `world_frame_damping` of each point [1/s]
+    frame_dampings::Vector{SVector{3, Float64}}  # `body_frame_damping` of each point [1/s]
+    damping_wings::Vector{Int}              # in whose frame the latter acts, see `damping_wings`
     plates::Any                             # `PlateWings`, or nothing; its type depends on the polars
     values::Matrix{Float64}                 # see `PLATE_ROWS`
     plate_points::Vector{Int}
@@ -57,6 +59,7 @@ end
 function wing_loads(sam)
     (; points, spanwise_stations, wings) = sam.definition
     vectors() = zeros(SVector{3, Float64}, length(points))
+    dampings = frame_dampings(sam.definition)
     plates, numbers = sam.integrator === nothing ? (plate_wings(sam), plate_stations(sam)) : (sam.plates, sam.plate_stations)
     values = plates === nothing ? zeros(PLATE_ROWS, 0) :
              sam.integrator === nothing ? plates.values : Matrix(run_parameters(sam)[5])
@@ -79,11 +82,13 @@ function wing_loads(sam)
         mode isa ContinuousAero && (place += 4 * length(mode.gamma))
     end
     return WingLoads([wing_frame_points(wing) for wing in wings], [wing.body for wing in wings],
-                     [transform_base_point(sam.transforms, wing.body) for wing in wings],
+                     [transform_base(sam.transforms, wing.body) for wing in wings],
                      [findall(station -> station.wing == w, spanwise_stations) for w in eachindex(wings)],
                      [station_twist(sam, s) for s in eachindex(spanwise_stations)],
                      [point_type(point) != STATIC for point in points],
                      [point_parameter(sam, i, :world_frame_damping) for i in eachindex(points)],
+                     SVector{3, Float64}[get(sam.parameters, (:points, i, :body_frame_damping), per_axis(damping))
+                                         for (i, damping) in enumerate(dampings)], damping_wings(sam.definition, dampings),
                      plates, values, plate_points, owners, corners, panels,
                      panels === nothing ? zeros(PANEL_ROWS, 0) :
                      sam.integrator === nothing ? panels.values : Matrix(run_parameters(sam)[6]),
@@ -102,10 +107,6 @@ function transform_base(transforms, body)
     return k === nothing ? nothing : something(transforms[k].base_point, 0)
 end
 
-"""The point from which the elevation and the azimuth of `body` count: its [`transform_base`](@ref), or 0 for the origin of
-the world, also if no transform moves it."""
-transform_base_point(transforms, body) = something(transform_base(transforms, body), 0)
-
 """Add the forces of the plates and panels to those of the points in the [`PointLoads`](@ref), and calculate the state of
 each wing."""
 function add_wing_loads!(loads)
@@ -116,22 +117,49 @@ function add_wing_loads!(loads)
     panel_forces!(loads, wings.panels)
     loads.forces .+= wings.forces
     for (w, frame) in enumerate(wings.frames)
-        R_b_to_w, origin = KiteGeometry.wing_frame(positions, frame)
-        vel_w = KiteGeometry.ref_position(velocities, frame.origin)
+        motion = frame_motion(loads, w)
+        (; R_b_to_w, origin, vel_w, ω_b) = motion
         acc_w = force = moment = zero(vel_w)
         for (i, weight) in frame.origin
             wings.moving[i] || continue
-            acc_w += weight * (loads.forces[i] / loads.live_masses[i] - wings.dampings[i] .* velocities[i])
+            acc_w += weight * (loads.forces[i] / loads.live_masses[i] - wings.dampings[i] .* velocities[i] +
+                               point_frame_damping(loads, i, w, motion))
         end
         for (i, owner) in zip(wings.aero_points, wings.aero_wings)
             owner == w || continue
             force += wings.forces[i]
             moment += cross(positions[i] - origin, wings.forces[i])
         end
-        wings.states[w] = WingState(R_b_to_w, origin, vel_w, acc_w, frame_turn_rate(positions, velocities, frame, R_b_to_w),
+        wings.states[w] = WingState(R_b_to_w, origin, vel_w, acc_w, ω_b,
                                     wind_at(own_drag.profile, origin[3], wind), R_b_to_w' * force, R_b_to_w' * moment)
     end
     return nothing
+end
+
+"""The frame of wing `w` in the [`PointLoads`](@ref) and how it moves, with the `spin` and the `stretch` of its
+[`flight_frame`](@ref)."""
+function frame_motion(loads, w)
+    (; positions, velocities, wings) = loads
+    frame, base = wings.frames[w], wings.bases[w]
+    R_b_to_w, origin = KiteGeometry.wing_frame(positions, frame)
+    vel_w = KiteGeometry.ref_position(velocities, frame.origin)
+    ω_b = frame_turn_rate(positions, velocities, frame, R_b_to_w)
+    flight = base === nothing ? (; spin = zero(vel_w), stretch = 0.0) :
+             small_earth_motion(origin - base_position(loads, base), vel_w, R_b_to_w[:, 2], R_b_to_w * ω_b)
+    return (; R_b_to_w, origin, vel_w, ω_b, flight...)
+end
+
+"""The position of the `base` of a wing, a point, or 0 for the origin of the world."""
+base_position(loads, base) = base == 0 ? zero(SVector{3, Float64}) : loads.positions[base]
+
+"""The acceleration of point `i` by its `body_frame_damping`. `motion` is the [`frame_motion`](@ref) of wing `w`."""
+function point_frame_damping(loads, i, w, motion)
+    (; positions, velocities, wings) = loads
+    owner, coefficients = wings.damping_wings[i], wings.frame_dampings[i]
+    (owner == 0 || iszero(coefficients)) && return zero(coefficients)
+    (; R_b_to_w, origin, vel_w, spin, stretch) = owner == w ? motion : frame_motion(loads, owner)
+    relative = frame_relative_velocity(positions[i] - origin, velocities[i] - vel_w, spin, stretch)
+    return frame_damping_acceleration(coefficients, R_b_to_w, relative)
 end
 
 """Write the force of each plate into the `loads`. The type of the `plates` is not known before: with only these arguments,
@@ -210,8 +238,8 @@ end
 
 """The [`wing_angles`](@ref) of wing `w` in the [`PointLoads`](@ref)."""
 function wing_angles(loads, w)
-    (; states, base_points, twists, stations) = loads.wings
-    base = base_points[w] == 0 ? zero(SVector{3, Float64}) : loads.positions[base_points[w]]
+    (; states, bases, twists, stations) = loads.wings
+    base = base_position(loads, something(bases[w], 0))  # also without a transform, the origin of the world
     return wing_angles(states[w], base, mid_span_twist(s -> twists[s], stations[w]))
 end
 

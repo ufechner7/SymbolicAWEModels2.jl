@@ -348,6 +348,7 @@ live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
 """The `quantity` of point `i`, as set since `init!`, or as in the definition."""
 point_parameter(sam, i, quantity) = get(sam.parameters, (:points, i, quantity)) do
     quantity === :extra_mass && return own_point_mass(sam, i)
+    quantity === :body_frame_damping && return per_axis(frame_dampings(sam.definition)[i])
     value = getproperty(sam.definition.points[i].model, quantity)
     quantity === :world_frame_damping ? per_axis(value) : something(value, 0.0)
 end
@@ -488,7 +489,7 @@ end
 present_winch_rates(sam, w) = winch_rates(winch_values(sam, w), winch_speed(sam, w), winch_force_vector(sam, w))
 
 """The quantities of a point, of a segment, of a pulley and of a winch that can be set during a run, besides the state."""
-const POINT_PARAMETERS = (:extra_mass, :area, :drag_coeff, :world_frame_damping)
+const POINT_PARAMETERS = (:extra_mass, :area, :drag_coeff, :world_frame_damping, :body_frame_damping)
 const SEGMENT_PARAMETERS = (:unit_stiffness, :unit_damping, :rest_length, :diameter, :density, :compression_frac,
                             :compression_damping_frac)
 const PULLEY_PARAMETERS = (:efficiency, :damping, :brake, :friction_epsilon)  # in the order of `PULLEY_ROWS`
@@ -550,7 +551,6 @@ const QUANTITIES = (
         wind_vec = point_wind,
         is_wing_node = (sam, i) -> any(station -> i in station.points, sam.definition.spanwise_stations),
         total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
-        body_frame_damping = (sam, i) -> per_axis(frame_dampings(sam.definition)[i]),
         NamedTuple(q => ((sam, i) -> point_parameter(sam, i, q)) for q in POINT_PARAMETERS)...,
     ),
     segments = (;
@@ -654,7 +654,8 @@ point must be free, and the `quantity` can be:
 - `:pos_w` or `:vel_w`, the position [m] or velocity [m/s]. During a run, the point jumps at once, and the solver
   restarts with the next step; SymbolicAWEModels.jl uses the new value only at the next `init!`. It is also the
   start of this point for all later calls of [`init!`](@ref).
-- `:extra_mass` [kg], `:area` [m²], `:drag_coeff` or `:world_frame_damping` [1/s], one number or one per axis.
+- `:extra_mass` [kg], `:area` [m²], `:drag_coeff`, or one number or one per axis for `:world_frame_damping` and
+  `:body_frame_damping` [1/s]. For the last one, the point must have had a value at `init!`; 0 is enough.
 
 For `:segments`, it can be `:unit_stiffness` [N], `:unit_damping` [Ns], `:rest_length` [m], `:diameter` [m],
 `:density` [kg/m³], `:compression_frac` or `:compression_damping_frac`. The rest length, the diameter and the
@@ -700,8 +701,6 @@ function set_run_value!(sam::SymbolicAWEModel, collection::Symbol, id, quantity:
         set_station_twist!(sam, i, value)
     elseif quantity in PARAMETERS[collection]
         set_parameter!(sam, collection, i, quantity, value)
-    elseif quantity === :body_frame_damping
-        error("points $i: body_frame_damping cannot be changed during a run yet")
     else
         error("$collection $i: $quantity follows from the rest of the run; set that instead")
     end
@@ -893,13 +892,18 @@ function set_parameter!(sam, collection, i, quantity, value)
     integrator = sam.integrator
     integrator === nothing && error("$collection $i: $quantity is a parameter of a run's integrator, which init! " *
                                     "builds; set it on the definition before init!")
-    number = quantity === :world_frame_damping ? per_axis(value) : Float64(value)
+    number = quantity in (:world_frame_damping, :body_frame_damping) ? per_axis(value) : Float64(value)
     all(isfinite, number) || error("$collection $i: $quantity must be finite, not $value")
     problem = collection === :segments ? segment_problem(quantity, number) :
               collection === :pulleys ? pulley_problem(quantity, number) :
               collection === :winches ? winch_problem(quantity, number) :
               point_problem(quantity, number)
     problem === nothing || error("$collection $i: $quantity must be $problem")
+    place = quantity === :body_frame_damping ? damping_place(sam.frames, i) : 0
+    if place === nothing
+        error("points $i: body_frame_damping can only be set if the point had one at init!, because the Jacobian needs its " *
+              "place; set it to 0 in the definition before init!")
+    end
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)
     sam.parameters[key] = quantity in (:brake, :speed_controlled) ? number == 1 : number
@@ -925,7 +929,7 @@ function set_parameter!(sam, collection, i, quantity, value)
     elseif collection === :segments && !isempty(sam.definition.winches)
         run_parameters(sam)[4].masses .= last.(winch_reels(sam))
     end
-    foreach(p -> write_point!(sam, p), points)
+    quantity === :body_frame_damping ? (run_parameters(sam)[7][:, place] .= number) : foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)
     # as in `next_step!`: the multistep methods must not restart
     derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
@@ -955,6 +959,10 @@ function write_point!(sam, i)
     column[5] = point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area)
     return nothing
 end
+
+"""The place of point `i` among the damped points of the kernel with these `frames`, nothing if it is not one of them."""
+damping_place(::Nothing, _i) = nothing
+damping_place(frames::DampingFrames, i) = findfirst(==(i), frames.points)
 
 """Write the values of segment `k` into the parameters of the integrator, see [`SEGMENT_ROWS`](@ref)."""
 function write_segment!(sam, k)

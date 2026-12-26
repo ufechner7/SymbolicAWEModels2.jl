@@ -180,6 +180,10 @@ wing is damped in its frame" from `test/test_point.jl` of the original. Change t
 Done when the damping can be changed during a run without a restart of the multistep methods, with the same result as a new
 model with that value, and `acc_w` agrees with the original.
 
+State: done. With the damping set before the first step, the motion is that of a new model with this value within 1e-6 m after
+0.06 s, for `FBDF`, `Rodas5P_schur` and `DNordsieckBDF_schur`, and the solver does not restart. `acc_w` of a wing with a weighted
+origin agrees with the original within 1e-5 at a tolerance of 1e-9, and within about 1e-7 at 1e-11.
+
 ### Step 4: Compare the results and the speed
 
 - `2plate_kite` and the V3 with the damping of their files, in both packages at a tolerance of 1e-8: the positions after 1 s

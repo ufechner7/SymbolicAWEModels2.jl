@@ -258,6 +258,41 @@ function loose_chain!(seen, neighbors, loose, start)
     return chain
 end
 
+"""
+    set_body_frame_damping(definition::SystemDefinition, damping[, points])
+    set_body_frame_damping(rows, damping[, items])
+
+Set the `body_frame_damping` [1/s] of the points of `definition`, or of its `rows`, such as `definition.tethers`: one number
+or one for each axis of the wing. `points` and `items` are names or indices, by default all. It slows down the motion relative
+to the wing, but not the flight of the whole kite. Call it before [`SymbolicAWEModel`](@ref); during a run, use
+[`set_run_value!`](@ref).
+"""
+set_body_frame_damping(definition::SystemDefinition, damping, points = damped_rows(definition.points)) =
+    set_body_frame_damping(definition.points, damping, points)
+set_body_frame_damping(rows::AbstractVector, damping, items = damped_rows(rows)) =
+    set_damping!(rows, :body_frame_damping, damping, items)
+
+"""
+    set_world_frame_damping(definition::SystemDefinition, damping[, points])
+    set_world_frame_damping(points, damping[, items])
+
+Set the `world_frame_damping` [1/s] of points, as [`set_body_frame_damping`](@ref): one number or one for each axis of the
+world. It slows down any motion.
+"""
+set_world_frame_damping(definition::SystemDefinition, damping, points = damped_rows(definition.points)) =
+    set_world_frame_damping(definition.points, damping, points)
+set_world_frame_damping(rows::AbstractVector, damping, items = damped_rows(rows)) =
+    set_damping!(rows, :world_frame_damping, damping, items)
+
+"""The indices of the `rows` that can have a damping: a fixed point can be without a model."""
+damped_rows(rows) = findall(row -> !(row.model isa KiteGeometry.NoModel), rows)
+
+"""Set the `damping` of the `items` of the `rows`, each with a vector of its own, so that they can be changed one by one."""
+function set_damping!(rows, column, damping, items)
+    foreach(item -> setproperty!(rows[item].model, column, Vector{Float64}(per_axis(damping))), items)
+    return nothing
+end
+
 """The [`DampingFrames`](@ref) of `sam` for its kernel, nothing if no free point of a wing has a `body_frame_damping`. A zero
 counts too."""
 function damping_frames(sam)
