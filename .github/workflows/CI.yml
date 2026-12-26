@@ -28,7 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Without the native code cache of 1.14, each test process compiles the same code again: optimize it less
           - version: '1.13'
+            flags: '-O1'
           # 1.14 has no release yet: take its release candidate
           - version: '1.14'
             prerelease: true
@@ -53,4 +55,4 @@ jobs:
           julia --project=test -e 'using Pkg; Pkg.instantiate()'
 
       - name: Run the tests
-        run: julia --project test/runtests.jl
+        run: julia ${{ matrix.flags }} --project test/runtests.jl  # the test processes get the flags, too
