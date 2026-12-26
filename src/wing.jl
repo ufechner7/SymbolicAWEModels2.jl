@@ -160,8 +160,13 @@ function wing_aero_mode(wing, aero)
           "ContinuousAero")
 end
 
-"""The points that define the frame of `wing`, a `KiteGeometry.WingFrame`."""
-wing_frame_points(wing) = KiteGeometry.wing_spec(wing.model).frame
+"""The points that define the frame of `wing`, a `KiteGeometry.WingFrame`. An error if it has none."""
+function wing_frame_points(wing)
+    spec = KiteGeometry.wing_spec(wing.model)
+    frame = spec === nothing ? nothing : spec.frame
+    frame === nothing && error("wing $(wing.name): it needs origin_idx, z_ref_points and y_ref_points")
+    return frame
+end
 
 """If `value`, a damping, a force or a flag, is not given or zero."""
 is_unset(value) = value === nothing || all(iszero, value)
@@ -208,7 +213,6 @@ function check_wing(definition, wing)
         error("wing $name: only the dynamics_type PARTICLE_DYNAMICS is supported yet")
     wing.body === nothing && error("wing $name: it needs a body")
     frame = wing_frame_points(wing)
-    frame === nothing && error("wing $name: it needs origin_idx, z_ref_points and y_ref_points")
     difference((a, b)) = KiteGeometry.ref_position(KiteGeometry.Positions(definition.points), b) -
                          KiteGeometry.ref_position(KiteGeometry.Positions(definition.points), a)
     z, y = difference(frame.z_ref_points), difference(frame.y_ref_points)
