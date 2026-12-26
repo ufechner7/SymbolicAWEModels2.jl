@@ -154,7 +154,7 @@ Done when:
 - all six solvers give the same result, and neither the right-hand side nor the Jacobian allocates memory.
 
 State: done, see `test/test_panels.jl`. The own tables agree within 1e-12. The forces on the points agree with the original
-within 1e-9, for `2plate_kite` and for the V3 (not in the tests), at two moving states. The Jacobian agrees with
+within 1e-9, for `2plate_kite` and for the V3 (`test/test_v3_kite.jl`), at two moving states. The Jacobian agrees with
 ForwardDiff within 1e-12, and the six solvers within 2e-6 m after 0.5 s. Two things are different from the plan:
 
 - Right after a solve, the forces are those of the VSM only while the wing has its initial shape, and with the density at its
@@ -228,6 +228,8 @@ longer, 43 instead of 32 s. Setup and first run with `DNordsieckBDF_schur` take 
 
 1. VortexStepMethod.jl is a normal dependency, with the compat `~6.1` as long as the original uses 6.1.0: version 6.3.1 places
    the sections differently between the struts, which changes the weights and offsets. When the original updates, lift this
-   and generate the reference values in `test/test_vsm_wing.jl` again.
-2. `2plate_kite` is copied into `test/data`. The V3 is read from a V3Kite.jl folder next to this one, only for the comparison
-   and the benchmark.
+   and generate the reference values in `test/test_vsm_wing.jl`, `test_circulation.jl`, `test_panels.jl` and `test_v3_kite.jl`
+   again.
+2. `2plate_kite` is copied into `test/data`. The V3 was first read from a V3Kite.jl folder only, for the comparison and the
+   benchmark. Changed after the review: its files are in `test/data/v3_kite` too, so that the CI compares its forces with those
+   of the original. The benchmark still reads the folder in `V3_DATA`.

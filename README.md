@@ -271,4 +271,5 @@ them are ignored.
 ## License
 
 LGPL-3.0-only, see [LICENSE](LICENSE). The scripts in `bin/` state their own
-license in the file header.
+license in the file header. The files of the V3 kite in `test/data/v3_kite` are
+from V3Kite.jl, under the [MPL-2.0](test/data/v3_kite/LICENSE).
