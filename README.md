@@ -257,7 +257,7 @@ julia --project test/runtests.jl test_wind test_log
 The documentation in `docs/src` has tutorials and a reference of all functions and types. To build it:
 
 ```bash
-julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # only the first time
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'  # once, or use bin/install -i
 julia docs/make.jl
 ```
 

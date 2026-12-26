@@ -132,7 +132,8 @@ function build_docu()
     println("Building the documentation, this takes about half a minute.\n")
     command = `$(Base.julia_cmd()) --startup-file=no --project=$(joinpath(root, "docs")) $(joinpath(root, "docs", "make.jl"))`
     if !success(run(ignorestatus(command)))
-        println("\nThe documentation could not be built. If packages are missing, install them in a terminal:\n",
+        println("\nThe documentation could not be built. If packages are missing, install them with\n",
+                "bin/install -i, which asks for the docs environment, or in a terminal:\n",
                 "    julia --project=docs -e 'using Pkg; Pkg.instantiate()'")
         return nothing
     end
