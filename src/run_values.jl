@@ -180,7 +180,10 @@ end
 
 """The [`PointLoads`](@ref) of `sam`, for [`point_loads!`](@ref) to fill in. During a run, they are kept until a
 parameter changes, because it takes much longer to collect the parameters than to calculate the loads."""
-collect_loads(sam) = sam.loads === nothing ? with_tether_index(() -> make_loads(sam), sam) : sam.loads
+function collect_loads(sam)
+    (; loads) = sam  # read once, so that the compiler knows that it is not `nothing`
+    return loads === nothing ? with_tether_index(() -> make_loads(sam), sam) : loads
+end
 
 function make_loads(sam)
     (; set, am) = sam
@@ -438,9 +441,10 @@ winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity))
     end
     value = quantity in (:gear_ratio, :drum_radius) ? getproperty(winch, quantity) : getproperty(model, quantity)
     value === nothing || return value
-    sam.set === nothing && return NaN
-    return Float64(quantity === :coulomb_friction ? sam.set.f_coulomb :
-                   quantity === :viscous_coefficient ? sam.set.c_vf : getproperty(sam.set, quantity))
+    (; set) = sam
+    set === nothing && return NaN
+    return Float64(quantity === :coulomb_friction ? set.f_coulomb :
+                   quantity === :viscous_coefficient ? set.c_vf : getproperty(set, quantity))
 end
 
 """The values of winch `w` for [`winch_rates`](@ref), see [`WINCH_ROWS`](@ref)."""
@@ -795,12 +799,13 @@ function set_torques!(sam, torques)
     all(torque -> torque isa Real && isfinite(Float64(torque)), torques) ||
         error("next_step!: the set_values must be finite real numbers, not $torques")
     values, changed = run_parameters(sam)[4].values, false
+    (; loads) = sam
     for (w, number) in enumerate(torques)
         torque = Float64(number)
         values[1, w] == torque && continue
         values[1, w] = torque
         sam.parameters[(:winches, w, :set_value)] = torque
-        sam.loads === nothing || (sam.loads.drums[w] = winch_values(sam, w))
+        loads === nothing || (loads.drums[w] = winch_values(sam, w))
         changed = true
     end
     # as in `next_step!`: the multistep methods must not restart
@@ -815,7 +820,8 @@ function set_station_twist!(sam, s, value)
     isfinite(twist) || error("spanwise_stations $s: twist must be finite, not $value")
     sam.station_twists[sam.definition.spanwise_stations[s].name] = twist
     sam.integrator === nothing && return nothing
-    sam.loads === nothing || (sam.loads.wings.twists[s] = twist)
+    (; loads) = sam
+    loads === nothing || (loads.wings.twists[s] = twist)
     p = findfirst(==(s), sam.plate_stations)
     p === nothing || write_plate!(sam, p, 2, twist)
     return nothing
@@ -842,7 +848,8 @@ function write_plate!(sam, p, row, value)
     plates = run_parameters(sam)[5]
     plates[row, p] == value && return nothing
     plates[row, p] = value
-    sam.loads === nothing || (sam.loads.wings.values[row, p] = value)
+    (; loads) = sam
+    loads === nothing || (loads.wings.values[row, p] = value)
     # as in `next_step!`: the multistep methods must not restart
     derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
     return nothing

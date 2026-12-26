@@ -416,7 +416,8 @@ function write_panels!(sam)
     size(values) == size(present) || error("the aerodynamic model of a wing has changed, call init! again")
     values == present && return nothing
     present .= values
-    sam.loads === nothing || (sam.loads.wings.panel_values .= values)
+    (; loads) = sam
+    loads === nothing || (loads.wings.panel_values .= values)
     # as in `next_step!`: the multistep methods must not restart
     derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
     return nothing
