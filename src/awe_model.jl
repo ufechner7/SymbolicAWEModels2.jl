@@ -111,6 +111,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
     plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
     plate_stations::Vector{Int}  # of these plates
+    engines::Vector{Any}  # the `VSMEngine` of each wing in the kernel of the integrator, nothing: another model
     vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
     steps::Int  # calls of `next_step!` since `init!`
 end
@@ -151,7 +152,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[], vsm_set, 0)
+                            nothing, Int[], Any[], vsm_set, 0)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -243,7 +244,7 @@ function make_kernel(sam)
                       column(3), column(1), column(2))
     law = SegmentLaw(sam.am.rho0, sam.am.height_gnd, profile, column(4), column(5), column(6))
     return SpringKernel(mesh, 1 ./ masses, damping, sam.set.g_earth, law, drag, rope_pulleys(sam), tether_winches(sam),
-                        plate_wings(sam))
+                        plate_wings(sam), panel_wings(sam))
 end
 
 """The pulleys of `sam` for its kernel, `nothing` if there are none."""
@@ -384,7 +385,6 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     set === nothing && error("init!: $name has no settings")
     check_supported(sam.definition, sam.aero)  # it can have changed
     start_engines!(sam, remake_vsm)
-    check_forces(sam)
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
@@ -399,10 +399,13 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
                          for w in eachindex(winches)]]
     sam.loads = nothing
     sam.am = AtmosphericModel(set)
+    # before the solver starts, because it needs the accelerations at the start
+    refresh_aero!(sam; vsm_min_wind)
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
     sam.plates, sam.plate_stations = kernel.wings, plate_stations(sam)
+    sam.engines = [mode isa ContinuousAero ? mode.engine : nothing for mode in sam.aero]
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)
     integrator = init(prob, solver; step_options(solver)..., abstol = set.abs_tol, reltol = set.rel_tol,
@@ -415,7 +418,6 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     resize!(sam.reel_limits, length(winches))
     foreach(w -> set_reel_limit!(sam, w), eachindex(winches))
     sam.steps = 0
-    refresh_aero!(sam; vsm_min_wind)
     return integrator
 end
 

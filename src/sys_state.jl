@@ -5,12 +5,14 @@
 
 """The number of positions and the numbers of the components, as `SysState` and `Logger` of KiteUtils need them.
 After the points, there are four positions for each plate and one for each body. There is always one oriented frame."""
-sysstate_counts(sam) =
-    length(sam.definition.points) + 4 * length(plate_stations(sam)) + length(sam.definition.bodies),
+function sysstate_counts(sam)
+    check_panel_support(sam, "a SysState")
+    return length(sam.definition.points) + 4 * length(plate_stations(sam)) + length(sam.definition.bodies),
     (wings = length(sam.definition.wings), orients = max(1, length(sam.definition.bodies)),
      deflections = length(sam.definition.spanwise_stations), pulleys = length(sam.definition.pulleys),
      winches = length(sam.definition.winches),
      tethers = length(sam.definition.tethers), segments = length(sam.definition.segments), panels = 0)
+end
 
 """
     SysState(sam::SymbolicAWEModel, zoom = 1.0; precision = KiteUtils.MyFloat)
@@ -49,6 +51,7 @@ During a run, it allocates nothing, but for the first call and the first one aft
 """
 function KiteUtils.update_sys_state!(state::SysState, sam::SymbolicAWEModel, zoom = 1.0)
     sam.set === nothing && error("update_sys_state!: $(sam.definition.metadata.name) has no settings")
+    check_panel_support(sam, "a SysState")
     loads = point_loads!(sam)
     (; positions, velocities, drags, forces, tensions, wind) = loads
     (; wings) = loads

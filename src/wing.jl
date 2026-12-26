@@ -325,17 +325,20 @@ function plate_values(sam, s)
                    sam.aero[station.wing].drag_corr]
 end
 
+"""The points and factors whose sum is the direction between two reference points of a wing."""
+ref_factors((from, to)) = [[i => -weight for (i, weight) in from]; [i => weight for (i, weight) in to]]
+
 """The wings of `sam` with plates for its kernel, `nothing` if there are none."""
 function plate_wings(sam)
     stations = plate_stations(sam)
     isempty(stations) && return nothing
     (; wings, spanwise_stations) = sam.definition
     used = unique(Int(spanwise_stations[s].wing) for s in stations)
-    direction((from, to)) = [[i => -weight for (i, weight) in from]; [i => weight for (i, weight) in to]]
     frames = [wing_frame_points(wings[w]) for w in used]
     return PlateWings([Int(only(spanwise_stations[s].points)) for s in stations],
                       [findfirst(==(spanwise_stations[s].wing), used)::Int for s in stations],
-                      [direction(frame.z_ref_points) for frame in frames], [direction(frame.y_ref_points) for frame in frames],
+                      [ref_factors(frame.z_ref_points) for frame in frames],
+                      [ref_factors(frame.y_ref_points) for frame in frames],
                       [(sam.aero[w].calc_cl, sam.aero[w].calc_cd) for w in used],
                       stack(s -> plate_values(sam, s), stations))
 end

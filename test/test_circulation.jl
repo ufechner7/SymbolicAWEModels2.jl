@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# The circulation of a wing with ContinuousAero must be that of SymbolicAWEModels.jl at the same state. The forces are not
-# supported yet, so there is no `init!`: `refresh_aero!` uses the state in which a run would start.
+# The circulation of a wing with ContinuousAero must be that of SymbolicAWEModels.jl at the same state. Without `init!`,
+# `refresh_aero!` uses the state in which a run would start.
 
 using Pkg
 if dirname(Pkg.project().path) != @__DIR__
@@ -36,23 +36,6 @@ const EXPECTED = [
      chord_weight = [0.4985893367517267, 0.49941673180214896, 0.49995990323035067, 0.500509114722241, 0.5015794289454888,
               0.5008475354580885, 0.4992921048517531, 0.4999325772245128, 0.500648378783588, 0.5016847631684842]),
 ]
-
-"""The model of the kite, with a wind that depends on the height."""
-function circulation_model()
-    set, definition, transforms, vsm_set = two_plate_kite()
-    set.profile_law, set.alpha, set.h_ref = 1, 0.14, 10.0
-    return SymbolicAWEModel(set, definition; transforms, vsm_set, aero = CONTINUOUS)
-end
-
-"""Move each free point from its place in the definition, and give it a velocity, for the solve number `n`."""
-function move!(sam, n)
-    for (i, point) in enumerate(sam.definition.points)
-        point.fixed && continue
-        set_run_value!(sam, :points, i, :pos_w, point.pos_ENU + 0.02 * n * [sin(i), sin(2i), sin(3i)])
-        set_run_value!(sam, :points, i, :vel_w, [1.0, 2.0, -1.0] * (2 - n) + 0.5 * [sin(5i), cos(7i), sin(9i)])
-    end
-    return nothing
-end
 
 frozen(mode) = copy(mode.gamma), copy(mode.v_ind), copy(mode.chord_weight)
 
@@ -111,11 +94,13 @@ end
     move!(sam, 1)
     refresh_aero!(sam)
     mode = only(sam.aero)
-    # it starts without circulation. `init!` is an error after that, because the forces are not supported yet
-    start!(; options...) = @test_throws "forces of ContinuousAero are not supported yet" init!(sam; prn = false, options...)
+    # it starts without circulation, and `init!` solves the first one, here not for too little wind
+    start!(; options...) = init!(sam; prn = false, vsm_min_wind = 100.0, options...)
     start!()
     @test only(sam.aero) === mode
     @test iszero(mode.gamma) && iszero(mode.v_ind) && all(==(0.5), mode.chord_weight)
+    init!(sam; prn = false)
+    @test !iszero(mode.gamma) && !iszero(mode.v_ind)
     # with another wing in the definition, the sections would be wrong
     sam.definition.points[:te_left].pos_ENU .+= [0.1, 0.0, 0.0]
     @test_throws "use remake_vsm = true" init!(sam; prn = false)
@@ -129,6 +114,7 @@ end
     # with another model for the wing
     sam.aero[1] = ContinuousAero()
     @test_throws "call init! first" refresh_aero!(sam)
+    @test_throws "call init! again" next_step!(sam; dt = 0.05)
     start!()
     @test length(only(sam.aero).gamma) == 20
 end

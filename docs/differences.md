@@ -70,16 +70,23 @@ and `chord_weight` agree within a relative error of 1e-12. If the wing in the de
 `remake_vsm = true`, else it is an error. The initial pose of the wing follows from its reference points, in the original from its body;
 both are the same after `load_authoring`.
 
+The forces of the panels between two solves are those of the original, from the same functions of VortexStepMethod.jl: at the
+same state and with the same induced velocity, the force on each point agrees within a relative error of 1e-9, if the
+approximate density of the air in the original is corrected. After `init!`, `run_value` has the forces with the induced
+velocity of the solve in it. In the original, they are still those from before this solve. The coefficients of the panels
+are copied by `init!`: a later change of the panels in `sam.aero[w].vsm_aero` has no effect on the forces before the next
+`init!`.
+
 ## Not supported yet
 
 These are errors, and never ignored silently:
 
 - a definition with tubes, bodies without a wing, or with a block of an unknown name
 - wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone`, `AeroPlate` and `ContinuousAero`
-- the simulation of a wing with `ContinuousAero`: so far a `SymbolicAWEModel` has only the geometry and the circulation of
-  such a wing, and `init!` is an error
+- with `ContinuousAero`: `SysState`, `Logger` and the `aoa` of the wing
 - with `ContinuousAero`: the unsteady corrections (`UnsteadyAero`), a wing from an `.obj` file, stations with other than two
-  points, less than two stations, VSM settings with several wings, and the settings `flow_curvature`, `correct_aoa`,
+  points, less than two stations, VSM settings with several wings, sections with another aero model than `POLAR_VECTORS`,
+  `remove_nan: false`, and the settings `flow_curvature`, `correct_aoa`,
   `is_with_viscous_drag_correction` and `is_with_attached_trailed_force`. The original ignores the last three, and all but
   the first of several wings
 - an `aero_scale_chord` for a wing with `AeroPlate`, which the original ignores

@@ -196,7 +196,7 @@ end
     # a later run keeps the twist
     init!(sam; prn = false)
     @test run_value(sam, :spanwise_stations, :left_tip, :twist) == 0.3
-    @test last(SymbolicAWEModels2.run_parameters(sam))[2, 3] == 0.3
+    @test SymbolicAWEModels2.run_parameters(sam)[5][2, 3] == 0.3
     # what a run cannot take over is an error
     sam.aero[1].drag_corr = -1.0
     @test_throws "drag_corr must be" next_step!(sam; dt = 0.05)

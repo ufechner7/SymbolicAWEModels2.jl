@@ -24,3 +24,21 @@ function two_plate_kite(change_files! = identity)
 end
 
 const CONTINUOUS = Dict(:main_wing => ContinuousAero())
+
+"""The model of the kite, with a wind that depends on the height, after `change!(set, definition, vsm_set)`."""
+function circulation_model(change! = Returns(nothing))
+    set, definition, transforms, vsm_set = two_plate_kite()
+    set.profile_law, set.alpha, set.h_ref = 1, 0.14, 10.0
+    change!(set, definition, vsm_set)
+    return SymbolicAWEModel(set, definition; transforms, vsm_set, aero = CONTINUOUS)
+end
+
+"""Move each free point from its place in the definition, and give it a velocity, for the solve number `n`."""
+function move!(sam, n)
+    for (i, point) in enumerate(sam.definition.points)
+        point.fixed && continue
+        set_run_value!(sam, :points, i, :pos_w, point.pos_ENU + 0.02 * n * [sin(i), sin(2i), sin(3i)])
+        set_run_value!(sam, :points, i, :vel_w, [1.0, 2.0, -1.0] * (2 - n) + 0.5 * [sin(5i), cos(7i), sin(9i)])
+    end
+    return nothing
+end

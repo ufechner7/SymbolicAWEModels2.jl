@@ -146,8 +146,8 @@ function add_pulley_derivatives!(values, jac, pulleys::RopePulleys, nodes, param
 end
 
 """Add the derivatives by the length of the rope that come from the masses of the nodes, which it changes."""
-function add_rope_mass_derivatives!(values, jac, pulleys, nodes, (columns, ropes, drums, plates), position, velocity, wind,
-                                    gravity)
+function add_rope_mass_derivatives!(values, jac, pulleys, nodes, (columns, ropes, drums, plates, panels), position,
+                                    velocity, wind, gravity)
     k = jac.kernel
     shares(p, f) = sum(ifelse.(pulley_ends(k, pulleys, p) .== f, rope_shares(ropes, p), 0.0))
     # often zero: for fixed nodes, and where both segments of the same material meet
@@ -155,7 +155,7 @@ function add_rope_mass_derivatives!(values, jac, pulleys, nodes, (columns, ropes
                for (e, f) in enumerate(pulley_ends(k, pulleys, p))
                if f > 0 && findfirst(==(f), pulley_ends(k, pulleys, p)) == e]
     all(change -> iszero(last(change)), changes) && return nothing
-    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums, plates)
+    rates = accelerations(k, position, velocity, wind, gravity, nodes, columns, ropes, drums, plates, panels)
     for (p, e, f, share) in changes
         for c in 1:3
             values[jac.pulley_places[3 * (e - 1) + c, 25, p]] +=

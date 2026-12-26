@@ -519,11 +519,18 @@ const BODY_STATE_QUANTITIES = (:acc_w, :ω_b, :wind_vec)
 const WING_STATE_QUANTITIES = (BODY_STATE_QUANTITIES..., :aero_force_b, :aero_moment_b)
 const WING_ANGLES = (:aoa, :heading, :course, :elevation, :azimuth, :turn_rate, :elevation_vel, :azimuth_vel)
 
-"""The force of the plate on point `i` [N], in the frame of its wing."""
-function plate_force_b(sam, i)
-    (; plate_points, plate_wings, states, forces) = point_loads!(sam).wings
-    p = findfirst(==(i), plate_points)
-    return p === nothing ? zero(SVector{3, Float64}) : states[plate_wings[p]].R_b_to_w' * forces[i]
+"""The aerodynamic force on point `i` [N], in the frame of its wing."""
+function aero_force_b(sam, i)
+    (; aero_points, aero_wings, states, forces) = point_loads!(sam).wings
+    p = findfirst(==(i), aero_points)
+    return p === nothing ? zero(SVector{3, Float64}) : states[aero_wings[p]].R_b_to_w' * forces[i]
+end
+
+"""The angle of attack of wing `w` [rad], see [`wing_angles`](@ref)."""
+function wing_aoa(sam, w)
+    # the original has the angle of the panel in the middle there
+    sam.aero[w] isa ContinuousAero && check_panel_support(sam, "its aoa")
+    return wing_angles(point_loads!(sam), w).aoa
 end
 
 """The quantities of each collection that [`run_value`](@ref) knows, as functions of the model and the index."""
@@ -534,7 +541,7 @@ const QUANTITIES = (
         drag_force = (sam, i) -> point_loads!(sam).drags[i],
         force = (sam, i) -> point_loads!(sam).forces[i],
         aero_force = (sam, i) -> point_loads!(sam).wings.forces[i],
-        aero_force_b = plate_force_b,
+        aero_force_b,
         wind_vec = point_wind,
         total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
         body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
@@ -577,6 +584,7 @@ const QUANTITIES = (
         aero = (sam, w) -> sam.aero[w],
         NamedTuple(q => ((sam, w) -> getproperty(point_loads!(sam).wings.states[w], q)) for q in WING_STATE_QUANTITIES)...,
         NamedTuple(q => ((sam, w) -> getproperty(wing_angles(point_loads!(sam), w), q)) for q in WING_ANGLES)...,
+        aoa = wing_aoa,  # replaces the one without a check
     ),
     bodies = (;
         pos_w = (sam, b) -> last(wing_pose(sam, body_wing(sam, b))),
@@ -619,7 +627,7 @@ sum of the spring forces of its tethers at its point [N], and `friction` a torqu
 For a wing and for its body, `pos_w` [m] and `vel_w` [m/s] are those of its origin, and `R_b_to_w` or `Q_b_to_w` turns a
 vector from its frame into that of the world, as a matrix or as a quaternion with the real part first. A name that ends
 with `_b` is a vector in the frame of the wing. `aero_force_b` [N] and `aero_moment_b` [Nm], about the origin, are those of
-its plates, `va_b` [m/s] is the apparent wind at the origin, and `aoa` its angle [rad] with the twist at the middle of the
+its plates or panels, `va_b` [m/s] is the apparent wind at the origin, and `aoa` its angle [rad] with the twist at the middle of the
 span. `heading` and `course` [rad] are the directions of its x-axis and of its velocity, 0 to a higher elevation, and
 positive to a higher azimuth. The base point of the transform of the wing is the origin of its `elevation` and `azimuth`
 [rad]. `turn_rate` [rad/s] is about axes with z away from there and x along the nose.
@@ -819,7 +827,8 @@ function update_drag_corr!(sam)
     for (s, station) in enumerate(sam.definition.spanwise_stations)
         wing, mode = sam.definition.wings[station.wing], sam.aero[station.wing]
         p = findfirst(==(s), sam.plate_stations)
-        same = p === nothing ? mode isa AeroNone :
+        engine = sam.engines[station.wing]
+        same = p === nothing ? (engine === nothing ? mode isa AeroNone : mode isa ContinuousAero && mode.engine === engine) :
                mode isa AeroPlate && (mode.calc_cl, mode.calc_cd) === sam.plates.polars[sam.plates.wings[p]]
         same || error("next_step!: the aerodynamic model of the wing $(wing.name) has changed, call init! again")
         p === nothing && continue
@@ -831,7 +840,7 @@ end
 
 """Write the `value` in the `row` of plate `p`, see [`PLATE_ROWS`](@ref), into the integrator and the loads."""
 function write_plate!(sam, p, row, value)
-    plates = last(run_parameters(sam))
+    plates = run_parameters(sam)[5]
     plates[row, p] == value && return nothing
     plates[row, p] = value
     sam.loads === nothing || (sam.loads.wings.values[row, p] = value)
@@ -917,7 +926,8 @@ end
 """The [`kernel_parameters`](@ref) of the integrator of `sam`."""
 run_parameters(sam) = kernel_parameters(sam.integrator.p, maximum(sam.free), length(sam.definition.segments),
                                         length(sam.definition.pulleys), length(sam.definition.winches),
-                                        length(sam.plate_stations))
+                                        length(sam.plate_stations),
+                                        sum(engine -> length(engine.gamma), filter(!isnothing, sam.engines); init = 0))
 
 """Write the values of pulley `p` into the parameters of the integrator, see [`PULLEY_ROWS`](@ref)."""
 function write_pulley!(sam, p)

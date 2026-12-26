@@ -3,7 +3,7 @@
 
 # The wing of the vortex step method (VSM) for `ContinuousAero`: read from the files of the project, brought into the frame
 # of the wing and onto its struts, and its circulation. The steps and their order are those of SymbolicAWEModels.jl, so that
-# both have the same sections and circulation. The forces are not calculated yet, see `check_forces`.
+# both have the same sections and circulation. The forces follow from them in panels.jl.
 
 """
 What a wing with [`ContinuousAero`](@ref) has of VortexStepMethod.jl, and where its sections are. A strut is the line
@@ -37,8 +37,8 @@ leading and a trailing edge point, from +y to -y in the frame of the wing. The V
 `spanwise_panel_distribution` `BILLOWING`. `sam.aero[w]` of a run has the `vsm_wing`, `vsm_aero` and `vsm_solver` of
 VortexStepMethod.jl.
 
-The circulation of the panels is solved by [`refresh_aero!`](@ref). The forces are not supported yet, so [`init!`](@ref) is
-an error.
+The circulation of the panels is solved by [`refresh_aero!`](@ref) every few steps. In between, the induced velocity stays,
+and the forces follow the motion of the points: the panel forces of the VSM, from its coefficients at the present angles.
 """
 struct ContinuousAero{E <: Union{Nothing, VSMEngine}} <: AbstractAeroModel
     engine::E  # nothing: only the choice of this model for a wing, or a model without settings
@@ -141,6 +141,7 @@ Solve the circulation of each wing with [`ContinuousAero`](@ref) at the present 
 and keep the induced velocity `v_ind` and the `chord_weight` of its panels until the next call. [`init!`](@ref) and
 [`next_step!`](@ref) call it. If the apparent wind of the wing is less than `vsm_min_wind` [m/s], the induced velocity is
 set to zero instead. A solve that fails is an error, or with `vsm_warn_on_fail` a warning, and then the last values stay.
+Before the first call, the induced velocity is zero.
 """
 function refresh_aero!(sam; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
     for (w, mode) in enumerate(sam.aero)
@@ -154,6 +155,7 @@ function refresh_aero!(sam; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
             @warn "wing $name: $(failure.msg) The last induced velocity stays."
         end
     end
+    any(mode -> mode isa ContinuousAero, sam.aero) && write_panels!(sam)
     return nothing
 end
 
@@ -315,11 +317,102 @@ function build_section_interp(vsm_wing)
     return left, weight, Matrix{Float64}(offsets(:LE_point)), Matrix{Float64}(offsets(:TE_point))
 end
 
-"""An error if the forces of a wing of `sam` cannot be calculated yet."""
-function check_forces(sam)
+"""The wings of `sam` with panels for its kernel, `nothing` if there are none."""
+function panel_wings(sam)
+    used = findall(mode -> mode isa ContinuousAero, sam.aero)
+    isempty(used) && return nothing
+    points, owners, shares, ranges = Int[], Int[], PanelPoint[], UnitRange{Int}[]
+    panels, offsets, tables = UnitRange{Int}[], SMatrix{3, 3, Float64, 9}[], PolarTable[]
+    for (w, wing) in enumerate(used)
+        engine = running_engine(sam, wing)
+        first_point, count = length(points), length(engine.gamma)
+        append!(points, Iterators.flatten(engine.wing_segments))
+        append!(owners, fill(w, length(points) - first_point))
+        push!(panels, length(tables)+1:length(tables)+count)
+        for p in 1:count
+            first_share = length(shares) + 1
+            append!(shares, panel_points(engine, p, first_point))
+            push!(ranges, first_share:length(shares))
+            push!(offsets, corner_offsets(engine, p))
+            push!(tables, polar_table(engine.vsm_wing, engine.vsm_aero.panels[p], sam.definition.wings[wing].name))
+        end
+    end
+    frames = [wing_frame_points(sam.definition.wings[wing]) for wing in used]
+    return PanelWings(points, owners, panels, [ref_factors(frame.z_ref_points) for frame in frames],
+                      [ref_factors(frame.y_ref_points) for frame in frames],
+                      [SVector{3, Float64}(sam.aero[wing].vsm_wing.spanwise_direction) for wing in used],
+                      [1 + sam.aero[wing].aero_scale_chord for wing in used], shares, ranges, offsets, tables,
+                      panel_values(sam))
+end
+
+"""The engine of wing `w` of `sam`, an error if it has none."""
+function running_engine(sam, w)
+    (; engine) = sam.aero[w]
+    engine === nothing && error("wing $(sam.definition.wings[w].name): it has no VSM wing yet, call init! first")
+    return engine
+end
+
+"""The [`PANEL_ROWS`](@ref) of all panels of `sam`, from the last solve of each wing."""
+panel_values(sam) =
+    reduce(hcat, [[engine.v_ind; engine.chord_weight'] for engine in
+                  (running_engine(sam, w) for (w, mode) in enumerate(sam.aero) if mode isa ContinuousAero)])
+
+"""What panel `p` has to do with the points of the struts on both of its sides, a [`PanelPoint`](@ref) for each. The force
+acts at a quarter of the chord, so 3/4 of it are on the leading edge. Each section takes half of it, and its struts share this
+with the weights of the section. The numbers of the points start after `first_point`."""
+function panel_points((; section_left_strut, section_left_weight), p, first_point)
+    # of each strut: its weights in the first and in the second section
+    weights = Dict{Int, Vector{Float64}}()
+    for side in 1:2
+        left, weight = section_left_strut[p + side - 1], section_left_weight[p + side - 1]
+        for (strut, share) in ((left, weight), (left + 1, 1 - weight))
+            iszero(share) || (get!(() -> zeros(2), weights, strut)[side] += share)
+        end
+    end
+    return [point for strut in sort!(collect(keys(weights))) for point in begin
+                a, b = weights[strut]
+                le = first_point + 2 * strut - 1
+                (PanelPoint(le, SVector(-a, b - a, -a), LE_WIND_SHARE * (a + b) / 2, 0.375 * (a + b), 0.5 * (a + b)),
+                 PanelPoint(le + 1, SVector(a, 0.0, b), (1 - LE_WIND_SHARE) * (a + b) / 2, 0.125 * (a + b), -0.5 * (a + b)))
+            end]
+end
+
+"""The billowing of the corners of panel `p`, see `offsets` of [`PanelWings`](@ref)."""
+function corner_offsets((; section_le_offset, section_te_offset), p)
+    le(s) = SVector{3}(view(section_le_offset, :, s))
+    te(s) = SVector{3}(view(section_te_offset, :, s))
+    return hcat(te(p) - le(p), le(p + 1) - le(p), te(p + 1) - le(p))
+end
+
+"""A copy of the coefficients of a `panel` of the VSM."""
+function polar_table(vsm_wing, panel, name)
+    panel.aero_model == VortexStepMethod.POLAR_VECTORS ||
+        error("wing $name: ContinuousAero needs sections with the aero model POLAR_VECTORS, not $(panel.aero_model)")
+    vsm_wing.remove_nan || error("wing $name: remove_nan: false in the VSM settings is not supported yet")
+    (; cl_interp, cd_interp, cm_interp, alpha_ref, alpha_window) = panel
+    coefficients = SVector{3, Float64}.(cl_interp.itp.coefs, cd_interp.itp.coefs, cm_interp.itp.coefs)
+    window = alpha_window > 0 ? alpha_window : Inf
+    return PolarTable(collect(Float64, only(cl_interp.itp.knots)), coefficients, alpha_ref - window, alpha_ref + window)
+end
+
+"""Write the results of the last solve into the parameters of the integrator and into the loads."""
+function write_panels!(sam)
+    sam.integrator === nothing && return nothing
+    values = panel_values(sam)
+    present = run_parameters(sam)[6]
+    size(values) == size(present) || error("the aerodynamic model of a wing has changed, call init! again")
+    values == present && return nothing
+    present .= values
+    sam.loads === nothing || (sam.loads.wings.panel_values .= values)
+    # as in `next_step!`: the multistep methods must not restart
+    derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
+    return nothing
+end
+
+"""An error for what is not calculated yet for a wing of `sam` with [`ContinuousAero`](@ref)."""
+function check_panel_support(sam, what)
     for (wing, mode) in zip(sam.definition.wings, sam.aero)
-        mode isa ContinuousAero &&
-            error("wing $(wing.name): the forces of ContinuousAero are not supported yet, only its geometry and circulation")
+        mode isa ContinuousAero && error("wing $(wing.name): $what is not supported yet with ContinuousAero")
     end
     return nothing
 end

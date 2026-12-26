@@ -132,9 +132,7 @@ Done when both test kites give the same sections, weights and offsets as the ori
 - Call it in `init!` and in `next_step!`. The options `vsm_interval` (0: never), `vsm_min_wind` and `vsm_warn_on_fail`, and
   `remake_vsm` of `init!`.
 
-State: done, except that the solve keeps its results in the engine: step 3 must write them into the parameters, and call
-`derivative_discontinuity!` for `Rodas5P`. The calls in `init!` and `next_step!` are there, but cannot run before step 3,
-because `init!` is an error without the forces. After two solves at two moved states, circulation, induced velocity and
+State: done. After two solves at two moved states, circulation, induced velocity and
 `chord_weight` agree with the original within a relative error of 2e-13, for `2plate_kite` (`test/test_circulation.jl`) and
 for the V3 (not in the tests).
 
@@ -154,6 +152,18 @@ Done when:
   correction for its approximate density of the air (see `Plan_plate_wing.md`);
 - the Jacobian agrees with ForwardDiff on the whole right-hand side;
 - all six solvers give the same result, and neither the right-hand side nor the Jacobian allocates memory.
+
+State: done, see `test/test_panels.jl`. The own tables agree within 1e-12. The forces on the points agree with the original
+within 1e-9, for `2plate_kite` and for the V3 (not in the tests), at two moving states. The Jacobian agrees with
+ForwardDiff within 1e-12, and the six solvers within 2e-6 m after 0.5 s. Two things are different from the plan:
+
+- Right after a solve, the forces are those of the VSM only while the wing has its initial shape, and with the density at its
+  origin. After a deformation, the VSM calculates the billowing again, but the panels keep their offsets, as in the original.
+- The derivatives of the panels allocate nothing. The right-hand side allocated its result before, and now also a small vector
+  for the wind at the struts (672 bytes for the V3). The rest of the Jacobian allocates for pulleys and winches, as before.
+
+For the V3 with 72 panels (Julia 1.14.0-rc1, one thread), the panels take 85 µs of 135 µs for a Jacobian, and 8 µs of
+12 µs for a right-hand side.
 
 ### Step 4: API and logs
 
