@@ -136,6 +136,9 @@ The frame, the damping of a point and the choice of its wing, not yet in the ker
 Done when these tests pass, and the damping of all points agrees with the original within 1e-10 (relative) at two moving
 states of `2plate_kite`.
 
+State: done, in `src/frame_damping.jl` and `test/test_frame_damping.jl`. The damping of the 14 free points of `2plate_kite`,
+those of the tether included, agrees with the original within 1e-10 at two moving states.
+
 ### Step 2: Kernel, parameters and Jacobian
 
 Add `DampingFrames` to the kernel, and replace the error in `check_wings` by one for a damped point without a wing, also in a

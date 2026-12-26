@@ -96,12 +96,15 @@ wing_sections(engine, place) =
     WingSections(place, engine.wing_segments, engine.section_left_strut, engine.section_left_weight, engine.section_le_offset,
                  engine.section_te_offset, engine.gamma)
 
-"""The point from which the elevation and the azimuth of `body` count: the base of the first of the `transforms` that moves
-it, or 0 for the origin of the world."""
-function transform_base_point(transforms, body)
+"""The base point of the first of the `transforms` that moves `body`: 0 for the origin of the world, nothing if none moves it."""
+function transform_base(transforms, body)
     k = findfirst(transform -> body in transform.bodies, transforms)
-    return k === nothing ? 0 : something(transforms[k].base_point, 0)
+    return k === nothing ? nothing : something(transforms[k].base_point, 0)
 end
+
+"""The point from which the elevation and the azimuth of `body` count: its [`transform_base`](@ref), or 0 for the origin of
+the world, also if no transform moves it."""
+transform_base_point(transforms, body) = something(transform_base(transforms, body), 0)
 
 """Add the forces of the plates and panels to those of the points in the [`PointLoads`](@ref), and calculate the state of
 each wing."""
@@ -170,6 +173,12 @@ function frame_turn_rate(positions, velocities, frame, R_b_to_w)
     direction(vectors, (from, to)) = KiteGeometry.ref_position(vectors, to) - KiteGeometry.ref_position(vectors, from)
     z, y = direction(positions, frame.z_ref_points), direction(positions, frame.y_ref_points)
     z_rate, y_rate = direction(velocities, frame.z_ref_points), direction(velocities, frame.y_ref_points)
+    return axes_turn_rate(z, y, z_rate, y_rate, R_b_to_w)
+end
+
+"""The angular velocity of the [`wing_axes`](@ref) `R_b_to_w` with the directions `z` and `y` and their rates, in the frame
+of the wing [rad/s]."""
+function axes_turn_rate(z, y, z_rate, y_rate, R_b_to_w)
     W = R_b_to_w' * ForwardDiff.derivative(time -> hcat(wing_axes(z + time * z_rate, y + time * y_rate)...), 0.0)
     return SVector(W[3, 2], W[1, 3], W[2, 1])
 end
