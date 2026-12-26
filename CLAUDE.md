@@ -65,5 +65,5 @@ In a session, use `include("test/runtests.jl")`. It runs each file `test/test_*.
 - `casadi/saddle_form.py` is the same model in Python. A change of the spring law in `kernel.jl` or of `saddle_model.jl` must be made there too. `casadi/symawe_casadi` is copied code: do not edit it.
 - `bench_all` compares the packages; `examples/bench_all.jl` reads the numbers from what the simulation scripts print, so keep the format of their reports in step with `result_row` there.
 - Always include `DNordsieckBDF_schur` in a benchmark, and in the summary of its results.
-- `bench_pulley.jl`, `bench_winch.jl` and `bench_kite.jl` run `system_speed.jl` in new processes, by `bench_systems.jl`, with this package and in the project of SymbolicAWEModels.jl: that file and `kite_model.jl` must work with both packages.
+- `bench_pulley.jl`, `bench_winch.jl`, `bench_kite.jl` and `bench_continuous_aero.jl` run `system_speed.jl` in new processes, by `bench_systems.jl`, with this package and in the project of SymbolicAWEModels.jl: that file, `kite_model.jl` and `vsm_kite_model.jl` must work with both packages.
 - `bench_saddle` calls `bin/bench`, which uses a new process, one thread and one core for each case. Do not time solvers inside the menu session.

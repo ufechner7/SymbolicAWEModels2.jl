@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Time a simulation of a system with pulleys or winches, or of a kite, for bench_pulley.jl, bench_winch.jl and
-# bench_kite.jl. It runs with
+# Time a simulation of a system with pulleys or winches, or of a kite, for bench_pulley.jl, bench_winch.jl,
+# bench_kite.jl and bench_continuous_aero.jl. It runs with
 # SymbolicAWEModels2 and, in the project of a checkout of it, with SymbolicAWEModels.jl:
 #
 #     julia --project=<project> examples/system_speed.jl <package> <system> <tolerance> <runs> <reference> [<error>]
@@ -17,6 +17,8 @@
 #     kite:<kind>x<m> a kite with plates on a tether of m segments, see kite_model.jl: kps4 or wing20. The winch is braked,
 #                     and the twist at the tips steers the kite to the left after 1 s, to the right after 2.5 s, and
 #                     straight ahead after 4 s.
+#     vsm:<kind>      a kite with ContinuousAero, see vsm_kite_model.jl: 2plate or v3. The circulation is solved after each
+#                     sample. The winch is braked, and nothing steers the kite.
 #
 # The reference is a file with the positions of all points at each sample. If it does not exist, this script writes it, and
 # measures nothing. The error is the largest distance [m] of any point, at any sample, from the reference. If one is given,
@@ -86,6 +88,7 @@ function winch_rig(n, m, set)
 end
 
 include("kite_model.jl")
+include("vsm_kite_model.jl")
 
 const TIP_TWIST = 0.05  # [rad]
 const STEERING = Dict(21 => TIP_TWIST, 51 => -TIP_TWIST, 81 => 0.0)  # the twist from the start of a step on
@@ -99,13 +102,17 @@ end
 
 """The initialised model, and the torques of its winches."""
 function build(tolerance)
-    set = Settings("system.yaml")
+    parts = KIND == "vsm" ? vsm_kite_model(parentmodule(SymbolicAWEModel), SIZE) : nothing
+    set = parts === nothing ? Settings("system.yaml") : parts.set
     set.abs_tol = set.rel_tol = tolerance
     set.solver = PACKAGE == "SymbolicAWEModels2" ? OPTION : "FBDF"
     if KIND == "kite"
         kite, segments = split(SIZE, 'x')
         definition, transforms = kite_model(set, kite, parse(Int, segments))
         set_values, sam = nothing, new_model(set, definition; transforms)
+    elseif KIND == "vsm"
+        (; definition, transforms, vsm_set, aero) = parts
+        set_values, sam = nothing, new_model(set, definition; transforms, vsm_set, aero)
     else
         set_values, system = rows(set)
         sam = new_model(set, system_definition("$(KIND)_$SIZE", set; system...))
@@ -114,14 +121,29 @@ function build(tolerance)
     return sam, set_values
 end
 
-"""Simulate all samples, and call `at_sample` after each."""
+"""One sample of a kite with ContinuousAero. Returns the time to solve the circulation at its end [s]."""
+function vsm_step!(sam)
+    if PACKAGE == "SymbolicAWEModels2"
+        next_step!(sam; vsm_interval = 0)
+        return @elapsed SymbolicAWEModels2.refresh_aero!(sam)
+    end
+    next_step!(sam; vsm_interval = 1)
+    return sam.t_vsm
+end
+
+"""Simulate all samples, and call `at_sample` after each. Returns the time to solve the circulation [s]."""
 function fly!((sam, set_values), at_sample = Returns(nothing))
+    vsm_time = 0.0
     for step in 1:STEPS
         KIND == "kite" && haskey(STEERING, step) && steer!(sam, STEERING[step])
-        next_step!(sam; set_values, vsm_interval = 0)
+        if KIND == "vsm"
+            vsm_time += vsm_step!(sam)
+        else
+            next_step!(sam; set_values, vsm_interval = 0)
+        end
         at_sample(step)
     end
-    return nothing
+    return vsm_time
 end
 
 """The positions of all points at each sample: [coordinate, point, sample]."""
@@ -149,8 +171,12 @@ function matching_tolerance(target, start, reference)
 end
 
 # a new data directory: SymbolicAWEModels.jl stores the compiled model there, and would load it in the next process
-data = joinpath(mktempdir(), KIND == "kite" ? "kps4" : "pulley")
-cp(joinpath(dirname(@__DIR__), "data", basename(data)), data)
+data = joinpath(mktempdir(), KIND == "kite" ? "kps4" : KIND == "vsm" ? SIZE : "pulley")
+source = KIND == "vsm" ? vsm_kite_folder(SIZE) : joinpath(dirname(@__DIR__), "data", basename(data))
+mkdir(data)
+for name in readdir(source)  # without logs, which can be large, and stored models
+    endswith(name, r"\.(arrow|bin)") || cp(joinpath(source, name), joinpath(data, name))
+end
 set_data_path(data)
 
 """Measure the times, and print them with the tolerance and the error."""
@@ -159,15 +185,16 @@ function measure()
     first_run = @elapsed fly!(model)
     reference = reshape(collect(reinterpret(Float64, read(REFERENCE))), 3, :, STEPS)
     tolerance = TARGET === nothing ? TOLERANCE : matching_tolerance(TARGET, TOLERANCE, reference)
-    best = Inf
+    best = vsm_time = Inf
     for _ in 1:RUNS  # each from the start, which is not timed
         model = build(tolerance)
         GC.gc()
-        best = min(best, @elapsed fly!(model))
+        time = @elapsed solves = fly!(model)
+        time < best && ((best, vsm_time) = (time, solves))
     end
     stats = first(model).integrator.stats
     println("RESULT ", join((setup, first_run, best, stats.naccept, stats.nreject, tolerance,
-                             max_error(tolerance, reference)), ' '))
+                             max_error(tolerance, reference), vsm_time), ' '))
     return nothing
 end
 

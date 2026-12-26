@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 # Compare the speed of this package and of SymbolicAWEModels.jl for the systems of system_speed.jl. For bench_pulley.jl,
-# bench_winch.jl and bench_kite.jl, which describe the settings.
+# bench_winch.jl, bench_kite.jl and bench_continuous_aero.jl, which describe the settings.
 
 include("simulations.jl")
 
@@ -24,12 +24,13 @@ function time_system(project, core, args...)
 end
 
 """Write a table for the systems `kind` with the `sizes`. Leave out the cases where
-`skip(size, option)` is true."""
+`skip(size, option)` is true. For the kind `vsm`, two columns more divide the time of the best run in that to solve the
+circulation and the rest, and the time per step is that of the rest."""
 function compare_systems(saw, kind, title, sizes; skip = Returns(false))
     tolerance, runs = parse(Float64, get(ENV, "TOLERANCE", "1e-4")), parse(Int, get(ENV, "RUNS", "10"))
     core = Sys.isapple() ? nothing : parse(Int, get(ENV, "CORE", "2"))
     commit(directory) = readchomp(`git -C $directory describe --always --dirty --exclude="*"`)
-    rows = String[]
+    rows, with_vsm = String[], kind == "vsm"
     for size in sizes
         target = nothing  # the error of the first case with this system, for all others
         reference = tempname()
@@ -44,13 +45,15 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
                                  (target === nothing ? () : (target,))...)
             if result === nothing
                 target === nothing && error("the first case failed, which gives the error for the others")
-                push!(rows, "| $size | $package.jl | $option | failed |" * " |"^7)
+                push!(rows, "| $size | $package.jl | $option | failed |" * " |"^(with_vsm ? 9 : 7))
                 continue
             end
-            setup, first_run, best, steps, rejected, used, max_error = result
+            setup, first_run, best, steps, rejected, used, max_error, vsm_time = result
+            rest = best - vsm_time
             target === nothing && (target = max_error)
             row = (size, "$package.jl", option, round(used; sigdigits = 2), Int(steps), Int(rejected), round(setup; digits = 1),
-                   round(first_run; digits = 2), round(1e3best; digits = 2), round(1e6best / steps; digits = 2),
+                   round(first_run; digits = 2), round(1e3best; digits = 2),
+                   (with_vsm ? round.((1e3vsm_time, 1e3rest); digits = 2) : ())..., round(1e6rest / steps; digits = 2),
                    round(max_error; sigdigits = 3))
             push!(rows, "| $(join(row, " | ")) |")
         end
@@ -61,8 +64,8 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
 
         Simulated time 5 s with 100 samples, one thread$(core === nothing ? "" : " on core $core")
 
-        | $(lowercase(title)) | package | solver or backend | tolerance | steps | rejected | setup [s] | first run [s] | best of $runs runs [ms] | per step [µs] | max. error [m] |
-        |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+        | $(lowercase(title)) | package | solver or backend | tolerance | steps | rejected | setup [s] | first run [s] | best of $runs runs [ms] |$(with_vsm ? " circulation [ms] | rest [ms] |" : "") per step [µs] | max. error [m] |
+        |---:|---|---|---:|---:|---:|---:|---:|---:|$(with_vsm ? "---:|---:|" : "")---:|---:|
         $(join(rows, "\n"))
 
         SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error \

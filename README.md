@@ -129,7 +129,8 @@ The script `examples/kite.jl` is a kite with flat plates, the four-point kite KP
 steers it to the left, to the right and back, while the brake holds the winch. Then the kite pulls out the tether. The
 twist is set with `set_run_value!(sam, :spanwise_stations, :left_tip, :twist, angle)`. The entries of the menu are
 `sim_kite` and `plot_kite`, which replays the last run in 3D. The speed of such kites is in
-[docs/bench_kite.md](docs/bench_kite.md).
+[docs/bench_kite.md](docs/bench_kite.md), and that of kites with `ContinuousAero` in
+[docs/bench_continuous_aero.md](docs/bench_continuous_aero.md).
 
 What differs from SymbolicAWEModels.jl is listed in [docs/differences.md](docs/differences.md).
 

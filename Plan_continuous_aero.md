@@ -192,6 +192,11 @@ a new model for each pose, because `place!` of a model is not supported, and lea
 
 Done when the table is in `docs/bench_continuous_aero.md`.
 
+State: done. After 1 s, the positions agree with the original within 2.6e-7 m for `2plate_kite` and 5.7e-6 m for the V3, which
+is stable for 5 s without `body_frame_damping`. At equal errors, `DNordsieckBDF_schur` is 3.9 and 2.2 times faster than the
+kernel backend of the original. The errors do not grow without a restart after each solve; a restart makes them larger for the
+V3. Decided: no `Lanes` for the panels, because they take only 7 % of the time of `DNordsieckBDF_schur`.
+
 ### Step 6: Documentation and precompilation
 
 - `docs/differences.md`, README, `CLAUDE.md`.

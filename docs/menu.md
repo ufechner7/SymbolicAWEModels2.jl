@@ -88,3 +88,7 @@ All save a table to `output/bench`; `show_bench_table` shows the newest one in t
 - **`bench_kite`** (`examples/bench_kite.jl`) does the same for two kites with flat plates that are steered by the twist of
   their tips: the four-point kite KPS4 on 6 or 50 tether segments, and a wing with 20 plates. The results are in
   [bench_kite.md](bench_kite.md).
+- **`bench_continuous_aero`** (`examples/bench_continuous_aero.jl`) does the same for kites with `ContinuousAero`: the kite
+  with two plates of the tests, and the V3 kite if the environment variable `V3_DATA` is the folder `data` of V3Kite.jl. The
+  time to solve the circulation has a column of its own. The results are in
+  [bench_continuous_aero.md](bench_continuous_aero.md).
