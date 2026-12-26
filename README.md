@@ -148,6 +148,9 @@ forces follow the motion of the points. `vsm_set` are the VSM settings, by defau
 `spanwise_panel_distribution` must be `BILLOWING`. The function `vsm_kite_model` in `examples/vsm_kite_model.jl` prepares a
 complete kite.
 
+The script `examples/coupled_2plate_kite.jl` is the example of SymbolicAWEModels.jl with this name: a kite with 10 panels, steered
+to one side by the lengths of two lines. The entries of the menu are `sim_2plate_kite` and `plot_2plate_kite`.
+
 A `body_frame_damping` of the points is not supported yet: it is an error, so set it to `nothing` in the definition, as in
 that function. At equal errors, `dnordsieckbdf_schur` is 2.2 times faster than SymbolicAWEModels.jl for the V3 kite with 72
 panels.

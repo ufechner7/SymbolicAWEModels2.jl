@@ -9,7 +9,7 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 
 | Entry | Setting | Meaning |
 |---|---|---|
-| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch` and `sim_kite`, also of those with `_clean` |
+| `select_solver` | `solver` | the solver of `sim_saddle`, `sim_winch`, `sim_kite` and `sim_2plate_kite`, also of those with `_clean` |
 | `select_grid` | `grid` | the grid size of the net |
 | `select_prestretch` | `prestretch` | pre-stretched springs or not; replaces the value in the mesh file |
 | `select_dyneema` | `dyneema` | springs of Dyneema, see below |
@@ -39,8 +39,10 @@ The selection is stored in `data/gui.yml`, which is created from `data/gui.yml.d
 | `sim_winch_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `winch_saw.arrow` |
 | `sim_kite` | the four-point kite KPS4, steered to both sides, with the selected solver and otherwise its own settings | `kite.arrow` |
 | `sim_kite_saw_clean` | the same with SymbolicAWEModels.jl, always with its kernel backend and FBDF, without caches | `kite_saw.arrow` |
+| `sim_2plate_kite` | a kite with two plates and `ContinuousAero`, steered to one side, with the selected solver and otherwise its own settings | `2plate_kite.arrow` |
 
-Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch` and `plot_kite` show the last run.
+Read the logs with `load_log`. `plot_saddle`, `plot_hanging_line`, `plot_pulley`, `plot_winch`, `plot_kite` and
+`plot_2plate_kite` show the last run.
 They use a Julia process of their own, because loading GLMakie would make the next simulation in the session compile again.
 
 `sim_saddle_clean`, `sim_saw_clean`, `sim_winch_clean`, `sim_winch_saw_clean`, `sim_kite_clean`, `sim_kite_saw_clean` and
