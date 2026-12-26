@@ -246,7 +246,8 @@ function test_panels_in_run(sam)
     @test sam.loads !== nothing
     kept = run_value(sam, :wings, 1, :aero_force_b)
     sam.loads = nothing
-    @test run_value(sam, :wings, 1, :aero_force_b) == kept
+    # not equal: the last digits can differ, depending on the processor
+    @test run_value(sam, :wings, 1, :aero_force_b) ≈ kept rtol = 1e-12
     return nothing
 end
 
