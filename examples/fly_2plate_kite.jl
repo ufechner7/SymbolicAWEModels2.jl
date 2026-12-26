@@ -22,7 +22,6 @@ function build_2plate_kite()
     set.abs_tol = set.rel_tol = 1e-4
     definition, transforms = load_authoring(joinpath(get_data_path(), "particle_structural_geometry.yaml");
                                             name = "2plate_kite", set)
-    foreach(point -> point.model.body_frame_damping = nothing, definition.points)
     definition.winches[:main_winch].model.brake = 1.0
     VSM = package.VortexStepMethod
     vsm_set = VSM.VSMSettings(joinpath(get_data_path(), "vsm_settings.yaml"); data_prefix = false)

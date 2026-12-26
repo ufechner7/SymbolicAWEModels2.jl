@@ -163,15 +163,20 @@ A row must not have both forms of the same quantity.
 | `world_frame_damping` | 0 | damping of its velocity per unit mass, one number or one per axis [1/s] |
 | `area` | 0 | area for its own air drag [m²] |
 | `drag_coeff` | 0 | drag coefficient for this area |
-| `wing_idx` | none | the wing in whose frame `body_frame_damping` would act |
-| `body_frame_damping` | 0 | must be 0 or `nothing` in a system with a wing |
+| `wing_idx` | none | the wing in whose frame `body_frame_damping` acts; not needed for the points of a station |
+| `body_frame_damping` | none | damping of its velocity relative to the wing per unit mass, one number or one for each axis of the wing [1/s] |
 
-Files for SymbolicAWEModels.jl often have a `body_frame_damping`. Remove it after loading:
+The `body_frame_damping` stabilizes a wing of points without slowing down the flight of the kite: the flight over the sphere
+around the base point of the transform, turning about the tether and reeling out are not damped. A point without `wing_idx`
+belongs to the wing on which its tether or bridle hangs. A tether can have this column too, for its inner points. A damped point
+without a wing is an error. To change it for all points, or during a run:
 
 ```julia
-foreach(point -> point.model.body_frame_damping = nothing, definition.points)
-foreach(tether -> tether.model.body_frame_damping = nothing, definition.tethers)
+set_body_frame_damping(definition, [0, 0, 20])                                 # before the model is made
+set_run_value!(sam, :points, :le_left, :body_frame_damping, [0, 0, 10])        # after init!
 ```
+
+During a run, this is possible only for points that had a value at `init!`; 0 is enough.
 
 ### Segments
 

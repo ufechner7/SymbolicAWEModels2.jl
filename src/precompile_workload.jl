@@ -77,12 +77,12 @@ function run_small_kite(solver)
 end
 
 """Simulate the kite with two plates and [`ContinuousAero`](@ref) in the folder `data` shortly with the solver named
-`solver`. The data path must be this folder."""
-function run_panel_kite(data, solver)
+`solver`, with the `body_frame_damping` of its points only if it is `damped`. The data path must be this folder."""
+function run_panel_kite(data, solver; damped)
     set = Settings("system.yaml")
     set.solver = solver
     definition, transforms = load_authoring(joinpath(data, "particle_structural_geometry.yaml"); set)
-    foreach(point -> point.model.body_frame_damping = nothing, definition.points)  # not supported yet
+    damped || foreach(point -> point.model.body_frame_damping = nothing, definition.points)
     vsm_set = VortexStepMethod.VSMSettings(joinpath(data, "vsm_settings.yaml"); data_prefix = false)
     only(vsm_set.wings).spanwise_panel_distribution = VortexStepMethod.BILLOWING
     sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = Dict(:main_wing => ContinuousAero()))
@@ -104,7 +104,8 @@ end
         set_data_path(joinpath(data, "kps4"))
         run_small_kite("dnordsieckbdf_schur")
         set_data_path(panel_kite)
-        run_panel_kite(panel_kite, "dnordsieckbdf_schur")
+        run_panel_kite(panel_kite, "dnordsieckbdf_schur"; damped = true)
+        run_panel_kite(panel_kite, "dnordsieckbdf_schur"; damped = false)  # another type of kernel
     end
     set_data_path(data_path)
 end

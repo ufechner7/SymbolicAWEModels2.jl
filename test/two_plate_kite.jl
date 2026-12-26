@@ -15,7 +15,7 @@ function two_plate_kite(change_files! = identity)
     set_data_path(folder)
     set = Settings("system.yaml")
     definition, transforms = load_authoring(joinpath(folder, "particle_structural_geometry.yaml"); set)
-    # not supported yet; it does not matter for the geometry
+    # the reference values of most tests are without damping, see test_frame_damping.jl for those with it
     foreach(point -> point.model.body_frame_damping = nothing, definition.points)
     vsm_set = VortexStepMethod.VSMSettings(joinpath(folder, "vsm_settings.yaml"); data_prefix = false)
     only(vsm_set.wings).spanwise_panel_distribution = VortexStepMethod.BILLOWING

@@ -209,6 +209,11 @@ number of steps as before and are not slower. `DNordsieckBDF` has no problem wit
 
 Done when the documentation builds and the examples run.
 
+State: done. The workload simulates `2plate_kite` with and without damping, because these are two types of kernels. This makes
+precompiling 3.7 s longer than with damping only (29.4 instead of 25.7 s), but saves 2.7 s at the first run of `2plate_kite` without
+damping. Setup and first step with `DNordsieckBDF_schur` take 0.6 s and 0.8 s for `2plate_kite` without and with damping, and 2.2
+and 2.1 s for the V3. The example `coupled_2plate_kite.jl` flies the same loop as with the original. All steps of this plan are done.
+
 ## Risks
 
 - **Large damping makes the system stiffer.** The implicit solvers handle this, but `DNordsieckBDF` may choose other step

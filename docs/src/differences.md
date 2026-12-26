@@ -7,7 +7,8 @@ It supports systems of free and fixed points, segments, pulleys, tethers, winche
 A script should need no change except the name of the package if it uses only such systems and these functions, and if none
 of the differences below matters to it: `load_authoring`, `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`,
 `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`, `log!`, `save_log`, `load_log`,
-`set_unstretched_length!`, `unstretched_length`, `tether_length`, `winch_force` and `calc_steady_torque`.
+`set_unstretched_length!`, `unstretched_length`, `tether_length`, `winch_force`, `calc_steady_torque`,
+`set_body_frame_damping` and `set_world_frame_damping`.
 
 This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
 
@@ -72,8 +73,12 @@ a segment.
 The forces of a segment are the same as in the original: its spring and damper, also in compression, its air drag with the
 wind at its middle, and half of its weight at each end.
 
-`body_frame_damping` has no effect without a wing: points and tethers can have it, and that of a point can be read. With a
-wing, any value other than zero is an error. Setting it during a run is always an error.
+The `body_frame_damping` of points and tethers has the same physics as in the original, and acts in the frame of the same wing.
+As there, a damped free point without a wing is an error. There are two differences:
+
+- During a run, it can be set only for points that had a value at `init!`, because the Jacobian needs places for it. A zero is
+  enough. The kernel backend of the original also damps only such points.
+- The value of a tether is not copied into its points in `sam.definition`. `run_value` gives that of the point.
 
 ### Pulleys
 
@@ -134,8 +139,9 @@ original. At the same state and with the same induced velocity, the force on eac
 are still those from before this solve. The forces use a copy of the coefficients of the panels, made by `init!`. A later
 change of the panels in `sam.aero[w].vsm_aero` does not reach this copy before the next `init!`.
 
-**Motion:** without `body_frame_damping` in both packages, and with a tolerance of 1e-8 in the original, the positions agree
-within 2.6e-7 m after 1 s for `2plate_kite`, and within 5.7e-6 m for the V3 kite of V3Kite.jl with 72 panels, see
+**Motion:** with a tolerance of 1e-8 in the original, the positions agree within 2.6e-7 m after 1 s for `2plate_kite`, and
+within 5.7e-6 m for the V3 kite of V3Kite.jl with 72 panels, both without `body_frame_damping`. With it, they agree within
+1.4e-7 m, see
 [bench_continuous_aero.md](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).
 
 ## Not supported yet
@@ -165,7 +171,7 @@ Wings:
 - wings without a body, or without reference points that give two different directions
 - a body of a wing that is `fixed`, or has a mass, a force or a damping, because it follows the points of its wing. The
   original ignores these values
-- points on a body, and a `body_frame_damping` other than zero in a definition with a wing
+- points on a body, and a damped free point without a wing
 - stations of another type than `STATIC` or with a flap, and a point in two stations
 - with `AeroPlate`: an `aero_scale_chord`, which the original ignores
 - with `ContinuousAero`:

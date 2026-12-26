@@ -11,9 +11,8 @@
 # A log in the format of KiteUtils.jl is saved to output/2plate_kite.arrow. Read it with `load_log`, or plot it with
 # plot_2plate_kite.jl. Its metadata contains a `description` of the test case, and the `lines` between the points.
 # The solver is that of the setting solver in data/gui.yml, see select_solver of the menu; the other settings are those of
-# the original, in test/data/2plate_kite. It differs from the original in three ways: the points have no
-# body_frame_damping, which this package does not support yet; the tolerance is 1e-4 instead of 0.01, with which each solver
-# flies another path; and the flight to the steady state is a part of the log. As there, the kite flies a loop that also
+# the original, in test/data/2plate_kite. It differs from the original in two ways: the tolerance is 1e-4
+# instead of 0.01, with which each solver flies another path; and the flight to the steady state is a part of the log. As there, the kite flies a loop that also
 # leads below the height of the ground station, because the model has no ground.
 # The simulation is in fly_2plate_kite.jl; coupled_2plate_kite_saw.jl runs it with SymbolicAWEModels.jl.
 

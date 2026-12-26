@@ -70,8 +70,6 @@ set.abs_tol = set.rel_tol = 1e-4
 
 file = joinpath(get_data_path(), "particle_structural_geometry.yaml")
 definition, transforms = load_authoring(file; set)
-# a damping in the frame of the wing is not supported yet
-foreach(point -> point.model.body_frame_damping = nothing, definition.points)
 definition.winches[:main_winch].model.brake = 1.0
 
 vsm_file = joinpath(get_data_path(), "vsm_settings.yaml")
