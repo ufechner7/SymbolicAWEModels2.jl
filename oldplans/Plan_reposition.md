@@ -142,13 +142,23 @@ the names of the transform and the point.
      between, for both kites and for the models with a pulley and with a winch, braked or not
    - a resumed run differs from the uninterrupted one after 10 steps by less than 1e-4 m with `Float64`
    - each failed check leaves the run unchanged
+
+   State: done. The state comes back exactly, but for the circulation, which is solved again and agrees within 1e-5. After 10
+   steps of 0.05 s with tolerances of 1e-7, the largest difference of a position is 1.2e-5 m for the V3 kite and 5e-7 m with two
+   plates; with a state in `Float32`, it is 4.7e-4 m and 1.4e-6 m. Loading takes 1.4 ms and 0.1 ms.
 3. **`init!` directly after loading.**
    Done when `update_from_sysstate!` followed by `init!` gives the same run as without the `init!`, except for the time, and all
    existing tests of `init!` pass unchanged.
+
+   State: done. The run is the same within 2e-5 m for the V3 kite. The rest comes from the solve of the circulation, whose
+   relative tolerance is 1e-6 in the settings of this kite: with 1e-7, and 1e-9 for the solver, it is 2e-8 m.
 4. **Example and documentation.** `examples/reposition.jl` turns the kite every few seconds while `calc_steady_torque` holds the
    winch, as `sim_reposition!` of the original does. The documentation gets the two functions, how to resume from a log, and the
    differences to the original.
    Done when the documentation builds, the example runs, and `bin/jetls` finds nothing new.
+
+   State: done. The kite of the example turns every 1.5 s, because it dives soon without control. The menu has the entries
+   `sim_reposition` and `plot_reposition`.
 
 Each step ends with the full test suite. A benchmark is not needed, because the code that runs in a step does not change.
 

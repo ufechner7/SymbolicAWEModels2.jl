@@ -8,13 +8,14 @@ A script should need no change except the name of the package if it uses only su
 of the differences below matters to it: `load_authoring`, `system_definition`, `SymbolicAWEModel`, `init!`, `next_step!`,
 `run_value`, `set_run_value!`, `SysState`, `update_sys_state!`, `Logger`, `log!`, `save_log`, `load_log`,
 `set_unstretched_length!`, `unstretched_length`, `tether_length`, `winch_force`, `calc_steady_torque`,
-`set_body_frame_damping`, `set_world_frame_damping` and `reposition!`.
+`set_body_frame_damping`, `set_world_frame_damping`, `reposition!` and
+`update_from_sysstate!`.
 
 This page compares it with version 0.20.0 of SymbolicAWEModels.jl, commit `92fa5bdb`, called "the original" here.
 
 ## Performance
 
-At an equal error, this package simulates 2.2 to 3.9 times faster than the kernel backend of the original, in these benchmarks.
+At an equal error, this package simulates 1.8 to 3.9 times faster than the kernel backend of the original, in these benchmarks.
 Each one simulates 5 s with one thread:
 
 | System | The original [ms] | This package [ms] | Times faster | Times real time |
@@ -25,15 +26,19 @@ Each one simulates 5 s with one thread:
 | Four-point kite KPS4, tether with 50 segments | 145.8 | 55.5 | 2.6 | 90 |
 | Wing with 20 flat plates | 99.4 | 29.5 | 3.4 | 170 |
 | Kite with two plates, `ContinuousAero`, 10 panels | 172.2 | 44.4 | 3.9 | 113 |
-| V3 kite, `ContinuousAero`, 72 panels | 1486.8 | 667.3 | 2.2 | 7.5 |
+| V3 kite, `ContinuousAero`, 72 panels, without damping | 1486.8 | 667.3 | 2.2 | 7.5 |
+| V3 kite, `ContinuousAero`, 72 panels, `body_frame_damping` of `[0, 0, 32]` | 579.4 | 315.0 | 1.8 | 15.9 |
 
 - **Solvers:** the original uses `FBDF`, this package `dnordsieckbdf_schur`. With the same method, `fbdf_schur`, this package is
-  1.8 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
+  1.7 to 3.4 times faster. `rodas5p_schur` is even faster for the winches, and for KPS4 with 50 segments.
 - **Conditions:** the times are the best of 10 runs, without compilation, with Julia 1.14.0-rc1 and commit `492d79b4` of the
-  original. The last two rows are from an AMD Ryzen 7 7840U, the others from an AMD Ryzen 9 7950X. The tolerance of each
-  solver is adjusted, so that the largest error of any point is equal within 10 %.
+  original. The two kites with `ContinuousAero` and without damping are from an AMD Ryzen 7 7840U, the others from an AMD
+  Ryzen 9 7950X. The tolerance of each solver is adjusted, so that the largest error of any point is equal within 10 %. The V3
+  kite with damping needs no adjustment: with a tolerance of 1e-4, the error is 3.4 mm in both packages. Its times are the best
+  of 20 runs.
 - **`ContinuousAero`:** both packages need nearly the same time to solve the circulation, because they use the same code of
-  VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package.
+  VortexStepMethod.jl. For the V3 kite, this is about half of the time of this package without
+  damping, and 70 % with it.
 - **Start:** the setup and the first run take 2.5 s for KPS4 and 1.6 s for the kite with two plates, and 17 s for each of them
   with the original. This includes compilation, but not loading the package, and was measured on the Ryzen 9 without Julia's
   native code cache. Both packages were precompiled with their workload, the default.
@@ -48,16 +53,18 @@ and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels
 | `set_run_value!` of `pos_w` or `vel_w` during a run | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | The point jumps at once, and the solver restarts with the next step. |
 | Start of `init!` | The current state of the run. `place!` brings the points back to the definition. | The definition, except the positions and velocities that were set with `set_run_value!`: these points start with the values that were set. |
 | `reposition!` during a run | Has an effect only after `init!`, which also solves the circulation. | Acts at once: it solves the circulation, and the solver restarts with the next step. |
+| `update_from_sysstate!` | Can be called before `init!`, and has an effect on the solver only after `init!`. | Needs a run, so call `init!` before it, and acts at once. An `init!` directly after it keeps the state. |
+| `update_from_sysstate!` with a column that the log lacks, with `NaN`, or with a fixed point at another place | A missing column becomes zero, the others are copied. | An error, and nothing changes. Only if a file lacks a single column that `load_log` fills with zeros, such as the velocities, this is not noticed. The logs of old versions of KiteUtils.jl lack more than that, and are refused. |
 | `reposition!` with a transform that would move a fixed point | Moves it. | An error. |
 | `set_run_value!` for a fixed point | Allowed for some quantities, such as `pos_w`. | An error: change the point in the definition, then call `init!`. |
 | `set_run_value!` of the `force` of a segment | Allowed, but the next step overwrites the value. | An error: it follows from the other values. |
 | `set_run_value!` of `drag_force`, `force` or `wind_vec` | Allowed, but the next step overwrites the value. With `PerPointWind`, `wind_vec` sets the wind at the point. | An error: they follow from the other values. |
 | `drag_force`, `force` and `wind_vec` of a point and the `force` of a segment in `run_value` and `SysState` | Stored after `init!` and each step. | Calculated when they are read, so they include a change by `set_run_value!`. |
 | `set_run_value!` of `len` or `vel` of a pulley | Has an effect only if `init!` follows. The next `next_step!` overwrites the value. | Allowed only after `init!`: the rope moves at once, and the solver restarts with the next step. |
-| Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest. |
+| Pulleys after another `init!` | Start with the present `len` and `vel`. | Start with the rest length of the first segment, and at rest, except directly after `update_from_sysstate!`. |
 | `set.solver` | `FBDF`. For any other name except `QNDF`, a warning, and `FBDF` is used. | `fbdf`, `rodas5p` or `dnordsieckbdf`, each also with `_schur`, in upper or lower case. Any other name is an error. |
 | Options of `init!` | Many, such as `solver`, `remake` and `reload`. | Only `prn`, `remake_vsm` and `vsm_min_wind`. The model is built anew each time, and not saved to a file. |
-| Start of the circulation with `init!` (`ContinuousAero`) | From the last one of the run. | From the VSM settings, as in the first run. |
+| Start of the circulation with `init!` (`ContinuousAero`) | From the last one of the run. | From the VSM settings, as in the first run, except directly after `update_from_sysstate!`. |
 | Relative `geometry_file` in the VSM settings | Only the name of the file is used: it must be directly in the data path. | A path relative to the data path. If there is no such file, only its name is used, as in the original. |
 | `vsm_interval` of `next_step!` | Counts all steps of the model. | Counts the steps since `init!`. It has no effect on flat plates, whose forces are always up to date. |
 | `profile_law` 6 (`CUSTOM_JET`) | The fit of the jet in AtmosphericModels.jl starts from one guess, and often does not find the jet, see [issue 70](https://github.com/OpenSourceAWE/AtmosphericModels.jl/issues/70). | The fit starts from several heights and widths of the jet. Where the fit of the original finds the jet, both should give the same wind. |
@@ -101,7 +108,8 @@ A winch has the model of the `TorqueWinch` of the original, and reels all its te
 
 Setting the `vel` of a winch, or the `len` of a tether on a winch, acts at once, and the solver restarts with the next step.
 The other values of a winch, also the `set_values` of `next_step!`, hold until the next `init!`. This sets the torque to 0,
-while the original keeps it. After `init!`, a winch starts with its `init_vel`.
+while the original keeps it. After `init!`, a winch starts with its `init_vel`. Directly after `update_from_sysstate!`, `init!`
+keeps the torque and the speed.
 
 ### Wings
 
@@ -190,6 +198,5 @@ Others:
 - a change of the wind profile during a run, that is of `profile_law`, `h_ref`, `alpha` or `z0`, and for the law 6 of
   `heights` or `speeds`: call `init!` again. The wind itself and `g_earth` can change during a run
 
-These functions and options of the original, among others, do not exist here: `update_from_sysstate!`, `place!`, `reinit!`,
-`sim!`, `find_steady_state!`, `linearize!`, `remake_wing_aero!`, `PerPointWind`, the external force on a point
+These functions and options of the original, among others, do not exist here: `place!`, `reinit!`, `sim!`, `find_steady_state!`, `linearize!`, `remake_wing_aero!`, `PerPointWind`, the external force on a point
 (`ext_force_w`), and the choice of a backend.

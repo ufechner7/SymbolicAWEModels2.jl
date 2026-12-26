@@ -116,6 +116,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     engines::Vector{Any}  # the `VSMEngine` of each wing in the kernel of the integrator, nothing: another model
     vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
     steps::Int  # calls of `next_step!` since `init!`
+    loaded::Bool  # `update_from_sysstate!` was called after the last step: the next `init!` keeps that state
 end
 
 """
@@ -154,7 +155,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[], nothing, nothing, Any[], vsm_set, 0)
+                            nothing, Int[], nothing, nothing, Any[], vsm_set, 0, false)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -384,8 +385,9 @@ const RUN_DURATION = 1e6  # [s], the end of the time span of the problem: longer
 Build the problem of `sam` from its definition and settings, and start it at t = 0. Call it again to start
 anew, also after changing `sam.definition`. Of the changes by [`set_run_value!`](@ref), it keeps the
 positions and velocities, as the start of these points, the lengths of the tethers and the twists of the stations, and
-drops the others. The solver is `sam.set.solver`, in upper or lower case, see [`build_solver`](@ref). With `prn`,
-print the name of the model. Returns the integrator.
+drops the others. Directly after [`update_from_sysstate!`](@ref), without a step in between, it also keeps the rest of that
+state: the ropes of the pulleys, the speeds and torques of the winches, and the circulation. The solver is `sam.set.solver`,
+in upper or lower case, see [`build_solver`](@ref). With `prn`, print the name of the model. Returns the integrator.
 
 For wings with [`ContinuousAero`](@ref), it also solves the first circulation, see [`refresh_aero!`](@ref) for
 `vsm_min_wind`. With `remake_vsm`, it reads the files of VortexStepMethod.jl again and uses the present `sam.vsm_set`, which is
@@ -395,7 +397,9 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     set, name = sam.set, sam.definition.metadata.name
     set === nothing && error("init!: $name has no settings")
     check_supported(sam.definition, sam.aero)  # it can have changed
+    kept = sam.loaded && sam.integrator !== nothing ? kept_state(sam) : nothing
     start_engines!(sam, remake_vsm)
+    kept === nothing || keep_circulation!(sam, kept.gammas)
     prn && @info "Initializing $name model..."
     solver_name = lowercase(set.solver)
     solver = build_solver(solver_name)
@@ -430,7 +434,41 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     resize!(sam.reel_limits, length(winches))
     foreach(w -> set_reel_limit!(sam, w), eachindex(winches))
     sam.steps = 0
+    kept === nothing || keep_ropes!(sam, kept)
     return integrator
+end
+
+"""What [`init!`](@ref) keeps of the state after [`update_from_sysstate!`](@ref), besides the points, the tethers and the
+twists, which it always keeps."""
+function kept_state(sam)
+    (; pulleys, winches) = sam.definition
+    ropes = length(pulleys) + length(winches)
+    length(sam.held_speeds) == ropes ||
+        error("init!: the number of pulleys or winches has changed after update_from_sysstate!")
+    states = [rope_state(sam, p) for p in 1:ropes]
+    return (; lengths = first.(states), speeds = [shown_speed(sam, p, last(states[p])) for p in 1:ropes],
+              torques = [winch_parameter(sam, w, :set_value) for w in eachindex(winches)],
+              gammas = [mode isa ContinuousAero && mode.engine !== nothing ? copy(mode.gamma) : Float64[] for mode in sam.aero])
+end
+
+"""Let the solve of the circulation start from `gammas`, for each wing whose number of panels is still the same."""
+function keep_circulation!(sam, gammas)
+    for (mode, gamma) in zip(sam.aero, gammas)
+        mode isa ContinuousAero && length(mode.gamma) == length(gamma) && copyto!(mode.gamma, gamma)
+    end
+    return nothing
+end
+
+"""Put the pulleys and winches of the new run of `sam` into the state from [`kept_state`](@ref)."""
+function keep_ropes!(sam, (; lengths, speeds, torques))
+    pulleys = length(sam.definition.pulleys)
+    for p in 1:pulleys
+        set_rope_state!(sam, p, :len, lengths[p])
+        set_rope_state!(sam, p, :vel, speeds[p])
+    end
+    foreach(w -> set_winch_speed!(sam, w, speeds[pulleys + w]), eachindex(torques))
+    isempty(torques) || set_torques!(sam, torques)
+    return nothing
 end
 
 """The time between two samples [s], from the settings of `sam`."""
@@ -475,6 +513,7 @@ function KiteUtils.next_step!(sam::SymbolicAWEModel; set_values = nothing, dt = 
         derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     end
     sam.state_changed && restart!(sam)
+    sam.loaded = false
     if isempty(sam.reel_limits)
         step!(integrator, dt, true)
     else

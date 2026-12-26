@@ -44,6 +44,7 @@ export Settings, get_data_path, set_data_path
 export system_definition, Point, Pulley, PulleyModel, pulley_type
 export Winch, WinchModel, TorqueWinch, Tether, TetherModel, set_unstretched_length!, unstretched_length, tether_length
 export winch_force, calc_steady_torque, set_body_frame_damping, set_world_frame_damping, reposition!
+export update_from_sysstate!
 export Wing, WingModel, WingType, RIGID_DYNAMICS, PARTICLE_DYNAMICS, SpanwiseStation, StationModel, station_type
 export Body, BodyModel, AbstractAeroModel, AeroNone, AeroPlate, ContinuousAero, create_plate_interpolations
 export PointModel, SegmentSpring, DynamicsType, DYNAMIC, STATIC, BODY_STATIC, KINEMATIC, point_type

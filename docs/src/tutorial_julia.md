@@ -85,7 +85,7 @@ sam = SymbolicAWEModel(set, definition; transforms)
 init!(sam)
 
 steps = 200
-logger, state = Logger(sam, steps + 1), SysState(sam)
+logger, state = Logger(sam, steps + 1; precision = Float64), SysState(sam; precision = Float64)
 log!(logger, state)
 for _ in 1:steps
     next_step!(sam; dt = 0.05)
@@ -103,6 +103,19 @@ save_log(logger, "tether"; path = folder)
 states = load_log(joinpath(folder, "tether.arrow")).syslog
 round.(extrema(last.(states.Z)); digits = 2)  # lowest and highest position of the tip [m]
 ```
+
+A new run can go on from any state of the log, here from the one after 5 s:
+
+```@example tether
+resumed = SymbolicAWEModel(set, definition; transforms)
+init!(resumed)
+update_from_sysstate!(resumed, states[101])
+foreach(_ -> next_step!(resumed; dt = 0.05), 1:100)
+maximum(abs, run_value(resumed, :points, :tip, :pos_w) - run_value(sam, :points, :tip, :pos_w)) < 1e-3  # [m]
+```
+
+[`update_from_sysstate!`](@ref) needs a state of the same model, without a `zoom`. The time of the new run starts at zero. Without
+the option `precision`, a log has the type `Float32`, and the resumed run is a bit less exact.
 
 ## Step 2: adding a winch
 

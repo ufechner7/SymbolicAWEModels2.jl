@@ -93,6 +93,17 @@ in the table is 3.3 times faster than the kernel backend of the original for `2p
 times for `v3_z32`. For the V3, two thirds of the time are for the circulation, which takes about as long in both packages. Without
 it, `DNordsieckBDF_schur` is 4.9, 2.6 and 3.2 times faster. For `v3_damped`, `FBDF_schur` is as fast.
 
+`v3_z32` was measured again with commit f2ec7b0, on the same computer, with a tolerance of 1e-4 for all solvers, best of 20 runs:
+
+| package | solver or backend | steps | time [ms] | circulation [ms] | times real time | max. error [mm] |
+|---|---|---:|---:|---:|---:|---:|
+| SymbolicAWEModels.jl | kernel | 2304 | 579.4 | 245.4 | 8.6 | 3.4 |
+| SymbolicAWEModels2.jl | DNordsieckBDF_schur | 2198 | 315.0 | 224.0 | 15.9 | 3.4 |
+| SymbolicAWEModels2.jl | FBDF_schur | 2283 | 340.0 | 225.9 | 14.7 | 2.9 |
+| SymbolicAWEModels2.jl | Rodas5P_schur | 418 | 350.5 | 222.1 | 14.3 | 0.42 |
+
+With the equal tolerance, the errors of `DNordsieckBDF_schur` and of the original are equal too, and it is 1.8 times faster.
+
 For `v3_z32`, no tolerance was found with which `Rodas5P_schur` has an error within 10 % of the 3.4 mm of the original. At a
 tolerance of 1e-3, it is the fastest solver for this kite, 1.9 times faster than the original, with a smaller error. At fixed
 tolerances, best of 5 runs:
