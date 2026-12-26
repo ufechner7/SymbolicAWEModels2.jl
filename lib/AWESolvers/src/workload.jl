@@ -93,6 +93,7 @@ function run_chain(n)
     prob.f(rates, zero(rates), integrator.u, integrator.p, integrator.t)
     integrator.du .= .-rates
     SciMLBase.reinit!(integrator, copy(integrator.u); t0 = integrator.t, tf = 1e6, reset_dt = true)
+    # jetls: disable-next=field/read/missing -- a false positive: it is not the integrator of a jump problem
     keep_stored_zeros!(integrator.cache)
     step!(integrator, 0.05, true)
     SciMLBase.check_error(integrator) == SciMLBase.ReturnCode.Success || error("chain: unstable")
