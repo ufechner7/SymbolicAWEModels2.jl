@@ -1,0 +1,22 @@
+#!/bin/bash -eu
+# Copyright (c) 2026 Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+# Clone the main branch of SymbolicAWEModels2 from GitHub into /tmp/test, install it with bin/install
+# into a new, empty Julia depot in /tmp/testdepot, and run examples/coupled_2plate_kite.jl.
+# It tests what is on GitHub, not local changes. Both folders are deleted at the start, and kept at
+# the end. Uses the active Julia; needs no display.
+#
+# To measure the time: time test/test_install
+
+rm -rf /tmp/testdepot
+mkdir /tmp/testdepot
+rm -rf /tmp/test
+git clone --depth 1 -b main https://github.com/ufechner7/SymbolicAWEModels2.jl /tmp/test
+cd /tmp/test
+export JULIA_DEPOT_PATH=/tmp/testdepot
+bin/install
+bin/run_julia examples/coupled_2plate_kite.jl
+
+# on Ryzen 7950X
+# 4:35 min
