@@ -174,7 +174,9 @@ function solve_circulation!(engine, sam, w, min_wind)
     R_b_to_w, origin = wing_pose(sam, w)
     wind, profile = run_wind(sam)
     apparent_wind(height, velocity) = R_b_to_w' * (SVector{3, Float64}(wind_at(profile, height, wind)) - velocity)
-    vsm_solver.density = calc_rho(sam.am, max(0.0, origin[3]))
+    am = sam.am
+    am === nothing && error("$(sam.definition.metadata.name) has no settings, and so no air density")
+    vsm_solver.density = calc_rho(am, max(0.0, origin[3]))
     if norm(apparent_wind(origin[3], wing_velocity(sam, w))) < min_wind
         fill!(v_ind, 0.0)
         return nothing

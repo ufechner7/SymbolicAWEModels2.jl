@@ -183,12 +183,14 @@ parameter changes, because it takes much longer to collect the parameters than t
 collect_loads(sam) = sam.loads === nothing ? with_tether_index(() -> make_loads(sam), sam) : sam.loads
 
 function make_loads(sam)
+    (; set, am) = sam
+    (set === nothing || am === nothing) && error("$(sam.definition.metadata.name) has no settings, and so no loads")
     points, segments = eachindex(sam.definition.points), eachindex(sam.definition.segments)
     pulleys, tethers = eachindex(sam.definition.pulleys), eachindex(sam.definition.tethers)
     winches = sam.definition.winches
     constants, masses = [segment_constants(sam, k) for k in segments], total_masses(sam)
     wind, profile = run_wind(sam)
-    (; rho0, height_gnd) = sam.am
+    (; rho0, height_gnd) = am
     cd_areas = Float64[point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area) for i in points]
     vectors() = zeros(SVector{3, Float64}, length(points))
     loads = PointLoads([segment_points(sam, k) for k in segments], constants,
@@ -199,7 +201,7 @@ function make_loads(sam)
                        [map(k -> rope_mass(sam, k), pulley_segments(sam, p)) for p in pulleys],
                        [start_length(sam, i) for i in tethers], [tether_winch(sam, i) for i in tethers], winch_reels(sam),
                        Int[winch.winch_point for winch in winches], [winch_values(sam, w) for w in eachindex(winches)],
-                       0.0, sam.set.g_earth, wind, vectors(), vectors(),
+                       0.0, set.g_earth, wind, vectors(), vectors(),
                        [rope_state(sam, p) for p in 1:length(pulleys)+length(winches)],
                        unstretched_length(sam), copy(constants), copy(masses),
                        [last(live_rest_length(sam, k)) for k in segments],
