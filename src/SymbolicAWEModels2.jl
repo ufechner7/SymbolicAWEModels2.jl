@@ -17,7 +17,8 @@ module SymbolicAWEModels2
 
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays
-using AWESolvers: AWESolvers, SchurLU, implicit_problem, keep_stored_zeros!, set_start_rates!
+using AWESolvers: AWESolvers  # jetls: disable-line=import/unused -- used by test/test_solver_package.jl and docs/make.jl
+using AWESolvers: SchurLU, implicit_problem, keep_stored_zeros!, set_start_rates!
 using YAML: YAML  # also for examples/saddle_model.jl
 using SIMD: SIMD
 using KiteGeometry: KiteGeometry, Body, Point, Pulley, SpanwiseStation, SystemDefinition, Tether, Winch, Wing
