@@ -1,0 +1,17 @@
+#!/bin/bash -eu
+# Copyright (c) 2026 Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+# Count the lines of code with scc (https://github.com/boyter/scc): of the whole repository, without
+# the data files and the files ignored by git, then of the package and its sub-package only
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+
+if ! command -v scc &> /dev/null; then
+    echo "bin/count_loc: scc is not installed, see https://github.com/boyter/scc" >&2
+    exit 1
+fi
+
+scc -x csv,toml,yaml --exclude-dir .git,output .
+echo "src and lib only:"
+scc -x csv,toml,yaml src lib
