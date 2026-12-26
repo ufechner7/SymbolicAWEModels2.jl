@@ -144,18 +144,27 @@ set to zero instead. A solve that fails is an error, or with `vsm_warn_on_fail` 
 Before the first call, the induced velocity is zero.
 """
 function refresh_aero!(sam; vsm_min_wind = 0.5, vsm_warn_on_fail = false)
-    for (w, mode) in enumerate(sam.aero)
-        mode isa ContinuousAero || continue
-        (; name) = sam.definition.wings[w]
-        mode.engine === nothing && error("wing $name: it has no VSM wing yet, call init! first")
-        try
-            solve_circulation!(mode.engine, sam, w, vsm_min_wind)
-        catch failure
-            vsm_warn_on_fail && failure isa VortexStepMethod.SolveFailure || rethrow()
-            @warn "wing $name: $(failure.msg) The last induced velocity stays."
+    any(mode -> mode isa ContinuousAero, sam.aero) || return nothing
+    try
+        for (w, mode) in enumerate(sam.aero)
+            mode isa ContinuousAero && refresh_wing!(sam, w, vsm_min_wind, vsm_warn_on_fail)
         end
+    finally
+        write_panels!(sam)  # also after an error: the wings before that one have new values
     end
-    any(mode -> mode isa ContinuousAero, sam.aero) && write_panels!(sam)
+    return nothing
+end
+
+"""Solve the circulation of wing `w` for [`refresh_aero!`](@ref)."""
+function refresh_wing!(sam, w, min_wind, warn_on_fail)
+    (; name) = sam.definition.wings[w]
+    engine = running_engine(sam, w)
+    try
+        solve_circulation!(engine, sam, w, min_wind)
+    catch failure
+        warn_on_fail && failure isa VortexStepMethod.SolveFailure || rethrow()
+        @warn "wing $name: $(failure.msg) The last induced velocity stays."
+    end
     return nothing
 end
 
@@ -236,7 +245,9 @@ function create_vsm_wing(wing, set, vsm_set)
         file === nothing && error("wing $(wing.name): neither the VSM settings have a geometry_file, nor names the " *
                                   "project file an aero_geometry")
     elseif !isabspath(file)
-        file = joinpath(get_data_path(), basename(file))
+        path = joinpath(get_data_path(), file)
+        # as in the original, only the name of the file counts if it is not there, such as for "data/kite/aero_geometry.yaml"
+        file = isfile(path) ? path : joinpath(get_data_path(), basename(file))
     end
     settings.geometry_file = file
     return VortexStepMethod.Wing(vsm_set; sort_sections = false)

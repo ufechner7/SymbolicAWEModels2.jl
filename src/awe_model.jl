@@ -111,6 +111,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     tether_index::Union{Nothing, Tuple{Vector{Int}, Vector{Float64}}}
     plates::Any  # the `PlateWings` in the kernel of the integrator, nothing: none
     plate_stations::Vector{Int}  # of these plates
+    panels::Any  # the `PanelWings` in the kernel of the integrator, nothing: none
     engines::Vector{Any}  # the `VSMEngine` of each wing in the kernel of the integrator, nothing: another model
     vsm_set::Any  # the settings of VortexStepMethod.jl for the wings with `ContinuousAero`, nothing: none
     steps::Int  # calls of `next_step!` since `init!`
@@ -152,7 +153,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
                             nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
-                            nothing, Int[], Any[], vsm_set, 0)
+                            nothing, Int[], nothing, Any[], vsm_set, 0)
 end
 
 """An error if `definition` has a component that this package cannot simulate yet, or a block that it does not know.
@@ -404,7 +405,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     kernel = point_kernel(sam)
     prob = build_problem(kernel, RUN_DURATION, solver_name;
                          velocities = reduce(vcat, sam.start_velocities[kernel.mesh.free .> 0]))
-    sam.plates, sam.plate_stations = kernel.wings, plate_stations(sam)
+    sam.plates, sam.plate_stations, sam.panels = kernel.wings, plate_stations(sam), kernel.panel_wings
     sam.engines = [mode isa ContinuousAero ? mode.engine : nothing for mode in sam.aero]
     set_wind!(prob.p, reference_wind(set))
     set_start_rates!(prob)

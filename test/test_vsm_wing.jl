@@ -74,6 +74,21 @@ end
     @test isempty(only(vsm_set.wings).geometry_file)
 end
 
+@testset "the path of the geometry file" begin
+    set, definition, transforms, vsm_set = two_plate_kite() do folder
+        # the polars are beside the geometry file
+        mkdir(joinpath(folder, "aero"))
+        foreach(name -> mv(joinpath(folder, name), joinpath(folder, "aero", name)), ("aero_geometry.yaml", "polars"))
+    end
+    build(file) = (only(vsm_set.wings).geometry_file = file;
+                   only(SymbolicAWEModel(set, definition; transforms, vsm_set, aero = CONTINUOUS).aero))
+    test_sections(build("aero/aero_geometry.yaml"))
+    @test_throws "aero_geometry.yaml" build("aero_geometry.yaml")
+    # as in SymbolicAWEModels.jl, the name of the file is enough
+    set, definition, transforms, vsm_set = two_plate_kite()
+    test_sections(build("data/2plate_kite/aero_geometry.yaml"))
+end
+
 @testset "fewer aerodynamic sections than stations" begin
     # without the section in the middle
     set, definition, transforms, vsm_set = two_plate_kite() do folder

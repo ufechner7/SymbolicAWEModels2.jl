@@ -64,7 +64,8 @@ function wing_loads(sam)
         (plates = PlateWings(plates.points, plates.wings, plates.z_refs, plates.y_refs, plates.polars, values))
     owners = Int[spanwise_stations[s].wing for s in numbers]
     plate_points = Int[only(spanwise_stations[s].points) for s in numbers]
-    panels = panel_wings(sam)
+    # during a run those of the kernel, because the VSM can have changed
+    panels = sam.integrator === nothing ? panel_wings(sam) : sam.panels
     panel_points = panels === nothing ? Int[] : panels.points
     station_wings = Dict(Int(i) => Int(station.wing) for station in spanwise_stations for i in station.points)
     # the corners in a `SysState` are sorted by the wing, then by the station or the panel

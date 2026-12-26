@@ -33,7 +33,7 @@ version = "0.5.4"
     edition = "1.13"
 
 [[deps.AWESolvers]]
-deps = ["FunctionWrappers", "KiteGeometry", "KiteUtils", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "SymbolicIndexingInterface", "Symbolics"]
+deps = ["FunctionWrappers", "KiteGeometry", "KiteUtils", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "SymbolicIndexingInterface", "Symbolics", "VortexStepMethod"]
 path = "lib/AWESolvers"
 uuid = "d190181b-72f0-4db7-9fad-ca25be055eec"
 version = "0.1.0"

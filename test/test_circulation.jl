@@ -89,6 +89,31 @@ end
     @test frozen(mode) == before
 end
 
+@testset "a run has the forces of its kernel" begin
+    kernel_values(sam) = SymbolicAWEModels2.run_parameters(sam)[6]
+    wing_force(sam) = run_value(sam, :wings, 1, :aero_force_b)
+    sam = circulation_model()
+    init!(sam; prn = false)
+    next_step!(sam; dt = 0.01)
+    mode = only(sam.aero)
+    move!(sam, 2)  # far away, so that one iteration is not enough
+    # as after a solve of one wing, before that of the next one fails
+    force = wing_force(sam)
+    mode.v_ind .*= 1.1
+    mode.vsm_solver.max_iterations = 1
+    @test kernel_values(sam)[1:3, :] != mode.v_ind
+    @test_throws VortexStepMethod.SolveFailure refresh_aero!(sam)
+    @test kernel_values(sam)[1:3, :] == mode.v_ind
+    changed_force = wing_force(sam)
+    @test !isapprox(changed_force, force; rtol = 1e-6)
+    sam.loads = nothing
+    @test wing_force(sam) ≈ changed_force rtol = 1e-12
+    # other coefficients of the VSM act only after another `init!`
+    foreach(panel -> panel.cl_interp.itp.coefs .*= 2, mode.vsm_aero.panels)
+    sam.loads = nothing
+    @test wing_force(sam) ≈ changed_force rtol = 1e-12
+end
+
 @testset "a new run" begin
     sam = circulation_model()
     move!(sam, 1)
