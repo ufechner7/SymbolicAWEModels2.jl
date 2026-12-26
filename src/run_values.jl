@@ -443,8 +443,12 @@ winch_parameter(sam, w, quantity) = get(sam.parameters, (:winches, w, quantity))
     value === nothing || return value
     (; set) = sam
     set === nothing && return NaN
-    return Float64(quantity === :coulomb_friction ? set.f_coulomb :
-                   quantity === :viscous_coefficient ? set.c_vf : getproperty(set, quantity))
+    quantity === :coulomb_friction && return Float64(set.f_coulomb)
+    quantity === :viscous_coefficient && return Float64(set.c_vf)
+    quantity === :gear_ratio && return Float64(set.gear_ratio)
+    quantity === :drum_radius && return Float64(set.drum_radius)
+    quantity === :inertia_total && return Float64(set.inertia_total)
+    error("a winch has no quantity $quantity in the settings")
 end
 
 """The values of winch `w` for [`winch_rates`](@ref), see [`WINCH_ROWS`](@ref)."""
@@ -604,7 +608,7 @@ function item_index(sam, collection, id, quantity, caller)
     haskey(QUANTITIES, collection) || error("$caller: $collection are not supported yet, only " *
                                              "$(join(keys(QUANTITIES), ", ", " and "))")
     haskey(QUANTITIES[collection], quantity) || error("$collection have no quantity $quantity in a run")
-    items = getproperty(sam.definition, collection)
+    items = getproperty(sam.definition, collection)::KiteGeometry.Rows  # as all collections in `QUANTITIES`
     i = id isa Integer ? Int(id) : KiteGeometry.row_index(items, id)
     checkbounds(items, i)
     return i
