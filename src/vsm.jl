@@ -229,7 +229,7 @@ function check_vsm_settings(wing, vsm_set)
               "not $distribution")
     # these change the forces of the VSM itself, but not those of `ContinuousAero`
     for option in (:flow_curvature, :correct_aoa, :is_with_viscous_drag_correction, :is_with_attached_trailed_force)
-        getproperty(vsm_set.solver_settings, option) &&
+        getproperty(vsm_set.solver_settings, option)::Bool &&
             error("wing $name: $option in the VSM settings is not supported yet")
     end
     return nothing
