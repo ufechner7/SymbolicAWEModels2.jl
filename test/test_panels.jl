@@ -21,6 +21,9 @@ tight_model(change! = Returns(nothing)) = circulation_model() do set, definition
     foreach(segment -> segment.rest_length *= 0.999, definition.segments)
 end
 
+"""The positions in the `SysState`, multiplied by `zoom`."""
+position_scaled(sam, zoom) = SysState(sam, zoom; precision = Float64).Z
+
 """The numbers of the struts of each panel of `wings`."""
 panel_struts(wings) = [length(range) ÷ 2 for range in wings.ranges]
 
@@ -112,6 +115,61 @@ const EXPECTED_FORCES = [
                   aero_scale_chord = 0.13))
     foreach(n -> (move!(scaled, n); refresh_aero!(scaled)), 1:2)
     @test run_value(scaled, :points, 1, :aero_force) ≈ 1.13 * force rtol = 1e-12
+end
+
+@testset "the SysState is that of SymbolicAWEModels.jl" begin
+    sam = circulation_model()
+    # from there, after two solves at the same state, as Float32: the angle of attack, the first panel and one more corner
+    expected = [
+        (0.5860162884006895, [[13.775135, 1.018186, 17.177195], [14.735372, 0.98486394, 16.75581],
+                              [14.832616, 0.8475197, 16.941233], [13.836612, 0.81338114, 17.25487]],
+         [13.739127, -1.0108805, 17.187378]),
+        (0.5201888417718136, [[13.791964, 1.036372, 17.180016], [14.753558, 0.9697279, 16.750221],
+                              [14.844862, 0.84017783, 16.933924], [13.850638, 0.8267615, 17.258762]],
+         [13.719948, -1.0217608, 17.200382])]
+    points = length(sam.definition.points)
+    for (n, (aoa, corners, last_corner)) in enumerate(expected)
+        move!(sam, n)
+        refresh_aero!(sam)
+        state = SysState(sam; precision = Float64)
+        position(i) = [state.X[i], state.Y[i], state.Z[i]]
+        @test length(state.X) == points + 4 * 10 + 1
+        @test run_value(sam, :wings, 1, :aoa) ≈ aoa rtol = 1e-10
+        @test state.AoAs == [run_value(sam, :wings, 1, :aoa)]
+        for (c, corner) in enumerate(corners)
+            @test position(points + c) ≈ corner rtol = 1e-6
+        end
+        @test position(points + 40) ≈ last_corner rtol = 1e-6
+        @test position(points + 41) ≈ run_value(sam, :wings, 1, :pos_w)
+        @test state.gamma_distribution == only(sam.aero).gamma
+        @test [state.aero_force_x[1], state.aero_force_y[1], state.aero_force_z[1]] ≈ run_value(sam, :points, 1, :aero_force)
+    end
+    @test position_scaled(sam, 2.0) ≈ 2 * position_scaled(sam, 1.0)
+    @test run_value(sam, :wings, 1, :station_idxs) == [1, 2, 3]
+    @test [run_value(sam, :points, i, :is_wing_node) for i in 1:points] == ((1:points) .<= 6)
+    # the state of a model with another number of panels
+    other = circulation_model((_, _, vsm_set) -> only(vsm_set.wings).n_panels = 20)
+    @test_throws "has 10 panels, but the model 20" update_sys_state!(SysState(sam), other)
+end
+
+@testset "a log of a run, without memory for each step, $solver" for solver in ("fbdf", "dnordsieckbdf_schur")
+    allocated(state, sam) = @allocated update_sys_state!(state, sam)
+    sam = circulation_model((set, _, _) -> set.solver = solver)
+    init!(sam; prn = false)
+    state = SysState(sam)
+    logger = Logger(sam, 5)
+    allocated(state, sam)
+    for _ in 1:5
+        next_step!(sam; dt = 0.05)
+        @test allocated(state, sam) == 0
+        @test state.gamma_distribution ≈ only(sam.aero).gamma
+        log!(logger, state)
+    end
+    folder = mktempdir()
+    save_log(logger, "panels", false; path = folder)
+    states = load_log("panels"; path = folder).syslog
+    @test last(states.gamma_distribution) == state.gamma_distribution
+    @test last(states.X) == state.X
 end
 
 @testset "the Jacobian" begin

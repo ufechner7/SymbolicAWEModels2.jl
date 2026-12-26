@@ -133,10 +133,5 @@ end
         change!(changed)
         @test_throws message SymbolicAWEModel(set, changed; vsm_set, aero = CONTINUOUS)
     end
-    # what is not calculated yet
-    sam = SymbolicAWEModel(set, definition; vsm_set, aero = CONTINUOUS)
-    @test_throws "aoa is not supported yet" run_value(sam, :wings, 1, :aoa)
-    @test_throws "SysState is not supported yet" SysState(sam)
-    @test_throws "SysState is not supported yet" Logger(sam, 10)
 end
 nothing

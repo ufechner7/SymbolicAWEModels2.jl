@@ -61,7 +61,7 @@ from the next step on, and later calls of `init!` keep it. A change of `sam.aero
 on; any other change of `sam.aero` needs a new `init!`, else the next step is an error. `run_value` has the pose, the
 motion, the forces and the angles of a wing, with the same values as in the original, but not all of its quantities, for
 example not `turn_acc`, `elevation_acc` and `azimuth_acc`. `SysState` has the same positions as in the original: after the
-points four corners for each plate, then the origin of each wing.
+points four corners for each plate or panel, then the origin of each wing.
 
 The model of a wing with `ContinuousAero` has the same sections and panels as in the original, in `vsm_wing`, `vsm_aero` and
 `vsm_solver` of `sam.aero[w]`. It does not change the `vsm_set` that it is made from, while the original writes the path of
@@ -73,7 +73,8 @@ both are the same after `load_authoring`.
 The forces of the panels between two solves are those of the original, from the same functions of VortexStepMethod.jl: at the
 same state and with the same induced velocity, the force on each point agrees within a relative error of 1e-9, if the
 approximate density of the air in the original is corrected. After `init!`, `run_value` has the forces with the induced
-velocity of the solve in it. In the original, they are still those from before this solve. The coefficients of the panels
+velocity of the solve in it. In the original, they are still those from before this solve. The circulation is in `gamma` of
+`sam.aero[w]`, and as in the original in the `gamma_distribution` of a `SysState`. The coefficients of the panels
 are copied by `init!`: a later change of the panels in `sam.aero[w].vsm_aero` has no effect on the forces before the next
 `init!`.
 
@@ -83,7 +84,6 @@ These are errors, and never ignored silently:
 
 - a definition with tubes, bodies without a wing, or with a block of an unknown name
 - wings with `RIGID_DYNAMICS`, and other aerodynamic models than `AeroNone`, `AeroPlate` and `ContinuousAero`
-- with `ContinuousAero`: `SysState`, `Logger` and the `aoa` of the wing
 - with `ContinuousAero`: the unsteady corrections (`UnsteadyAero`), a wing from an `.obj` file, stations with other than two
   points, less than two stations, VSM settings with several wings, sections with another aero model than `POLAR_VECTORS`,
   `remove_nan: false`, and the settings `flow_curvature`, `correct_aoa`,

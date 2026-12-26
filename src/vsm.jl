@@ -408,11 +408,3 @@ function write_panels!(sam)
     derivative_discontinuity!(sam.integrator, sam.integrator.alg isa Rodas5P)
     return nothing
 end
-
-"""An error for what is not calculated yet for a wing of `sam` with [`ContinuousAero`](@ref)."""
-function check_panel_support(sam, what)
-    for (wing, mode) in zip(sam.definition.wings, sam.aero)
-        mode isa ContinuousAero && error("wing $(wing.name): $what is not supported yet with ContinuousAero")
-    end
-    return nothing
-end

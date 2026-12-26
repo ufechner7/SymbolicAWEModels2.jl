@@ -176,6 +176,10 @@ For the V3 with 72 panels (Julia 1.14.0-rc1, one thread), the panels take 85 µs
 
 Done when these tests pass, with only the changes listed at the start of each file.
 
+State: done. All fields of the `SysState` agree with the original within the accuracy of its Float32 numbers, for `2plate_kite`
+and for the V3 (not in the tests), at two moving states. The `aoa` is the same formula as for plates. The copied tests build
+a new model for each pose, because `place!` of a model is not supported, and leave out what has no counterpart here.
+
 ### Step 5: Compare the results and the speed
 
 - `2plate_kite` in both packages at a tolerance of 1e-8, with the same `vsm_interval`: the positions after 1 s must agree

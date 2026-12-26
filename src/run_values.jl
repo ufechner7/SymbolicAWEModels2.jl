@@ -526,13 +526,6 @@ function aero_force_b(sam, i)
     return p === nothing ? zero(SVector{3, Float64}) : states[aero_wings[p]].R_b_to_w' * forces[i]
 end
 
-"""The angle of attack of wing `w` [rad], see [`wing_angles`](@ref)."""
-function wing_aoa(sam, w)
-    # the original has the angle of the panel in the middle there
-    sam.aero[w] isa ContinuousAero && check_panel_support(sam, "its aoa")
-    return wing_angles(point_loads!(sam), w).aoa
-end
-
 """The quantities of each collection that [`run_value`](@ref) knows, as functions of the model and the index."""
 const QUANTITIES = (
     points = (;
@@ -543,6 +536,7 @@ const QUANTITIES = (
         aero_force = (sam, i) -> point_loads!(sam).wings.forces[i],
         aero_force_b,
         wind_vec = point_wind,
+        is_wing_node = (sam, i) -> any(station -> i in station.points, sam.definition.spanwise_stations),
         total_mass = (sam, i) -> point_mass(sam, i; half_mass = live_half_mass),
         body_frame_damping = (sam, i) -> per_axis(sam.definition.points[i].body_frame_damping),
         NamedTuple(q => ((sam, i) -> point_parameter(sam, i, q)) for q in POINT_PARAMETERS)...,
@@ -584,7 +578,7 @@ const QUANTITIES = (
         aero = (sam, w) -> sam.aero[w],
         NamedTuple(q => ((sam, w) -> getproperty(point_loads!(sam).wings.states[w], q)) for q in WING_STATE_QUANTITIES)...,
         NamedTuple(q => ((sam, w) -> getproperty(wing_angles(point_loads!(sam), w), q)) for q in WING_ANGLES)...,
-        aoa = wing_aoa,  # replaces the one without a check
+        station_idxs = (sam, w) -> findall(station -> station.wing == w, sam.definition.spanwise_stations),
     ),
     bodies = (;
         pos_w = (sam, b) -> last(wing_pose(sam, body_wing(sam, b))),
@@ -622,6 +616,7 @@ $(join(string.(':', keys(QUANTITIES.spanwise_stations)), ", ")), `:wings`, with 
 $(join(string.(':', keys(QUANTITIES.wings)), ", ")), or `:bodies`, with one out of
 $(join(string.(':', keys(QUANTITIES.bodies)), ", ")). The `force` of a segment is its tension. The `len` of a pulley is
 the length of rope in its first segment [m], and `vel` its rate [m/s].
+`is_wing_node` of a point is true if a station has it, and `station_idxs` of a wing are the numbers of its stations.
 The `len` of a tether is its unstretched length [m]. The `vel` of a winch is its reel-out speed [m/s], `force` the negated
 sum of the spring forces of its tethers at its point [N], and `friction` a torque [Nm].
 For a wing and for its body, `pos_w` [m] and `vel_w` [m/s] are those of its origin, and `R_b_to_w` or `Q_b_to_w` turns a
