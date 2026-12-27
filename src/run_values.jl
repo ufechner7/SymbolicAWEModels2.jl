@@ -339,8 +339,13 @@ end
 present one, which differs if one of its segments runs over a pulley or is on a winch."""
 point_mass(sam, i; half_mass = segment_half_mass) =
     point_parameter(sam, i, :extra_mass) +
-    sum(k -> half_mass(sam, k), Iterators.filter(k -> i in segment_points(sam, k),
-                                                         eachindex(sam.definition.segments)); init = 0.0)
+    sum(k -> half_mass(sam, k), point_segments(sam, i); init = 0.0)
+
+"""The numbers of the segments of point `i`. They are looked up during a run. Before [`init!`](@ref), the definition can
+still change, so they are searched, without collecting those of the other points."""
+point_segments(sam, i) =
+    sam.integrator === nothing ? Iterators.filter(k -> i in segment_points(sam, k), eachindex(sam.definition.segments)) :
+                                 sam.segments_of[i]
 
 """The present mass of half of segment `k` [kg]."""
 live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
@@ -915,7 +920,8 @@ function set_parameter!(sam, collection, i, quantity, value)
     keep_loads || (sam.loads = nothing)
     points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) :
                                           collection === :segments ? segment_points(sam, i) : ())
-    if !all(p -> point_mass(sam, p) > 0, points)
+    masses = Float64[point_mass(sam, p) for p in points]
+    if !all(>(0), masses)
         previous === nothing ? delete!(sam.parameters, key) : (sam.parameters[key] = previous)
         error("$collection $i: with $quantity = $value, a free point would have no mass, which must be positive")
     end
@@ -931,10 +937,14 @@ function set_parameter!(sam, collection, i, quantity, value)
     if collection === :winches
         run_parameters(sam)[4].values[:, i] .= winch_values(sam, i)
         quantity === :brake && hold_rope!(sam, length(sam.definition.pulleys) + i, number == 1)
-    elseif collection === :segments && !isempty(sam.definition.winches)
+    elseif collection === :segments && !keep_loads && !isempty(sam.definition.winches)
         run_parameters(sam)[4].masses .= last.(winch_reels(sam))
     end
-    quantity === :body_frame_damping ? (run_parameters(sam)[7][:, place] .= number) : foreach(p -> write_point!(sam, p), points)
+    if quantity === :body_frame_damping
+        run_parameters(sam)[7][:, place] .= number
+    else
+        foreach((p, mass) -> write_point!(sam, p, mass), points, masses)
+    end
     collection === :segments && write_segment!(sam, i)
     keep_loads && write_segment_loads!(sam, i)
     # as in `next_step!`: the multistep methods must not restart
@@ -956,11 +966,11 @@ function write_pulley!(sam, p)
     return nothing
 end
 
-"""Write the values of the free point `i` into the parameters of the integrator, see [`NODE_ROWS`](@ref)."""
-function write_point!(sam, i)
+"""Write the values of the free point `i` with this `mass` into the parameters of the integrator, see [`NODE_ROWS`](@ref)."""
+function write_point!(sam, i, mass)
     nodes = first(run_parameters(sam))
     column = view(nodes, :, sam.free[i])
-    column[1] = point_mass(sam, i)
+    column[1] = mass
     column[2:4] .= point_parameter(sam, i, :world_frame_damping)
     column[5] = point_parameter(sam, i, :drag_coeff) * point_parameter(sam, i, :area)
     return nothing

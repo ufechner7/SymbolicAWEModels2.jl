@@ -173,6 +173,39 @@ end
     foreach(k -> test_kept_loads(sam, k, :unit_stiffness, 1.1), sam.definition.tethers[1].segments)
 end
 
+@testset "the reeled-out tether keeps its mass after a change of a segment" begin
+    sam = winch_model()
+    init!(sam; prn = false)
+    start = len(sam)
+    foreach(_ -> next_step!(sam; dt = 0.02, set_values = [10.0]), 1:20)
+    reeled = len(sam) - start
+    @test reeled > 0.1
+    # the mass of half a segment, for the density of the first segment and for that of the others
+    half(density) = density * π * 0.003^2 * len(sam) / 3 / 2
+    masses() = [run_value(sam, :points, id, :total_mass) for id in (:p1, :p2)]
+    integrator, places = sam.integrator, sam.free[[3, 4]]
+    # the acceleration that the solver uses is the force divided by the present mass
+    function test_accelerations()
+        rates = similar(integrator.u)
+        integrator.f(rates, integrator.u, integrator.p, integrator.t)
+        for (id, place) in zip((:p1, :p2), places)
+            force, vel = run_value(sam, :points, id, :force), run_value(sam, :points, id, :vel_w)
+            @test rates[length(rates) ÷ 2 .+ (3place-2:3place)] ≈
+                  force / run_value(sam, :points, id, :total_mass) - 0.2 * vel
+        end
+    end
+    @test masses() ≈ [2half(724.0), 2half(724.0)]
+    for (quantity, value) in (:unit_stiffness => 21000.0, :unit_damping => 410.0)
+        set_run_value!(sam, :segments, :s1, quantity, value)
+        @test masses() ≈ [2half(724.0), 2half(724.0)]
+        test_accelerations()
+    end
+    # the density also counts for what the winch has reeled out
+    set_run_value!(sam, :segments, :s1, :density, 1448.0)
+    @test masses() ≈ [half(1448.0) + half(724.0), 2half(724.0)]
+    test_accelerations()
+end
+
 @testset "the length of a tether on a winch can be set" begin
     sam = winch_model(; SYSTEMS.two_tethers...)
     init!(sam; prn = false)
