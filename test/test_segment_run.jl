@@ -163,7 +163,7 @@ end
         previous = SymbolicAWEModels2.total_masses(sam)
         set_run_value!(sam, :segments, k, quantity, factor * run_value(sam, :segments, k, quantity))
         masses = SymbolicAWEModels2.total_masses(sam)
-        @test findall(masses .!= previous) == sort(SymbolicAWEModels2.segment_points(sam, k))
+        @test Set(findall(masses .!= previous)) == Set(SymbolicAWEModels2.segment_points(sam, k))
         @test [SymbolicAWEModels2.point_mass(sam, i) for i in eachindex(masses)] ≈ masses
         @test nodes[1, sam.free[free]] ≈ masses[free]
     end
