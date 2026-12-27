@@ -101,6 +101,7 @@ mutable struct SymbolicAWEModel <: KiteUtils.AbstractKiteModel
     const held_speeds::Vector{Float64}
     free::Vector{Int}  # the index of each point among the free points, 0: fixed, as in `SpringMesh`
     integrator::Any  # nothing before `init!`
+    segments_of::Vector{Vector{Int}}  # the segments of each point, only valid with an integrator, see `point_segments`
     state_changed::Bool  # by `set_run_value!`: the solver must restart
     wind_profile::Union{Nothing, WindProfile}  # that of the integrator
     profile_settings::Any  # a copy of the settings that it was made from
@@ -154,7 +155,7 @@ function SymbolicAWEModel(set::Union{Nothing, Settings}, definition::SystemDefin
                             velocities, fill!(similar(velocities, Union{Nothing, eltype(velocities)}), nothing),
                             Dict{Symbol, Float64}(), Dict{Symbol, Float64}(), Dict{Tuple{Symbol, Int, Symbol}, Any}(),
                             fill(NaN, length(definition.pulleys) + length(definition.winches)), free_indices(definition),
-                            nothing, false, nothing, nothing, NaN, nothing, Float64[], nothing,
+                            nothing, Vector{Int}[], false, nothing, nothing, NaN, nothing, Float64[], nothing,
                             nothing, Int[], nothing, nothing, Any[], vsm_set, 0, false)
 end
 
@@ -217,6 +218,15 @@ end
 function free_indices(definition)
     moving = [point_type(point) != STATIC for point in definition.points]
     return cumsum(moving) .* moving
+end
+
+"""The numbers of the segments of each point of `definition`, in ascending order."""
+function segments_of_points(definition)
+    segments = [Int[] for _ in definition.points]
+    for k in eachindex(definition.segments), i in definition.segments[k].points
+        push!(segments[Int(i)], k)
+    end
+    return segments
 end
 
 """The position of point `i` [m] at which [`init!`](@ref) starts it."""
@@ -430,6 +440,7 @@ function KiteUtils.init!(sam::SymbolicAWEModel; prn = true, remake_vsm = false, 
     sam.wind_profile = WindProfile(set)
     sam.profile_settings = deepcopy(profile_settings(set))
     sam.cd_tether = set.cd_tether
+    sam.segments_of = segments_of_points(sam.definition)
     sam.integrator = integrator
     resize!(sam.reel_limits, length(winches))
     foreach(w -> set_reel_limit!(sam, w), eachindex(winches))

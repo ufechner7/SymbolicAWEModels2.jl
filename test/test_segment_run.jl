@@ -154,6 +154,26 @@ end
     @test run_value(sam, :points, :a, :total_mass) == mass
 end
 
+@testset "the masses of the points after a change of each segment" begin
+    sam = small_net()
+    init!(sam; prn = false)
+    nodes = first(SymbolicAWEModels2.run_parameters(sam))
+    free = findall(>(0), sam.free)
+    for k in eachindex(sam.definition.segments), (quantity, factor) in (:rest_length => 1.1, :density => 1.2, :diameter => 1.3)
+        previous = SymbolicAWEModels2.total_masses(sam)
+        set_run_value!(sam, :segments, k, quantity, factor * run_value(sam, :segments, k, quantity))
+        masses = SymbolicAWEModels2.total_masses(sam)
+        @test findall(masses .!= previous) == sort(SymbolicAWEModels2.segment_points(sam, k))
+        @test [SymbolicAWEModels2.point_mass(sam, i) for i in eachindex(masses)] ≈ masses
+        @test nodes[1, sam.free[free]] ≈ masses[free]
+    end
+    # before `init!`, the segments of a point follow the definition
+    fresh = small_net()
+    mass = run_value(fresh, :points, :b, :total_mass)
+    fresh.definition.segments[:b_c].points = (fresh.definition.segments[:b_c].points[2], fresh.definition.segments[:a_right].points[2])
+    @test run_value(fresh, :points, :b, :total_mass) < mass
+end
+
 @testset "a change of a segment keeps the loads" begin
     sam = small_net()
     init!(sam; prn = false)
