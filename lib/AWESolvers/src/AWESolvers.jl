@@ -10,10 +10,10 @@ module AWESolvers
 
 using LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using FunctionWrappers: FunctionWrapper
-# Not used here, but they load Arrow, which invalidates the compiled code of the solver if it is loaded after it
+# They load Arrow, which invalidates the compiled code of the solver if it is loaded after it
 using KiteGeometry: KiteGeometry  # jetls: disable-line=import/unused
-using KiteUtils: KiteUtils  # jetls: disable-line=import/unused
-# Not used here either, but it also invalidates compiled code if it is loaded after it
+using KiteUtils: Logger, SysState, load_log, log!, save_log  # for workload.jl
+# Not used here, but it also invalidates compiled code if it is loaded after it
 using VortexStepMethod: VortexStepMethod  # jetls: disable-line=import/unused
 using ModelingToolkit: t_nounits as t, D_nounits as D
 using OrdinaryDiffEqBDF: DNordsieckBDF

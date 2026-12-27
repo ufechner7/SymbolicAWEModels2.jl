@@ -7,6 +7,10 @@
 # This works only if the integrator has exactly the same type as that of a real model: otherwise Julia compiles the solver
 # again, without any error. So the parameters and the options of `init` must be those of the main package, see
 # `spring_system` and `init!` there. test/test_solver_package.jl compares the types.
+#
+# Also write and read a log of the size of examples/fly_2plate_kite.jl: KiteUtils.jl has the numbers of points, segments, steps
+# and so on in the types of its logs, so Julia compiles its functions again for each model. It is here and not in the workload of
+# the main package, because it takes long and does not depend on the code there.
 
 """A chain of masses of 1 kg between springs with the `stiffness` [N/m], fixed at its start: a simple stand-in for the
 kernel of the main package. The first of the `values` is the damping [Ns/m]."""
@@ -99,6 +103,23 @@ function run_chain(n)
     SciMLBase.check_error(integrator) == SciMLBase.ReturnCode.Success || error("chain: unstable")
     return integrator
 end
+
+"""Write and read a log with the numbers of parts and steps of examples/fly_2plate_kite.jl, and use the columns that it prints.
+Returns the logger."""
+function run_log()
+    points, steps = 56, 241  # the start and 12 s with a dt of 0.05 s
+    counts = (wings = 1, orients = 1, deflections = 3, pulleys = 2, winches = 1, tethers = 1, segments = 27, panels = 10)
+    logger = Logger(points, steps; counts...)
+    log!(logger, SysState(points; counts...))
+    mktempdir() do path
+        save_log(logger, "precompile"; path, metadata = Dict("description" => "", "lines" => ""))
+        states = load_log(joinpath(path, "precompile.arrow")).syslog
+        last(states.elevation), last(states.azimuth), last(states.heading), sum(first.(states.winch_force))
+    end
+    return logger
+end
+
 @compile_workload begin
     run_chain(4)
+    run_log()
 end

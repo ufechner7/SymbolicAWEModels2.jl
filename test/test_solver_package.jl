@@ -19,4 +19,19 @@ using SymbolicAWEModels2, Test
     # if not, the solver is compiled again for each model: compare the parameters and the options of `init`
     @test typeof(integrator) === typeof(SymbolicAWEModels2.AWESolvers.run_chain(3))
 end
+
+@testset "the log has the type of that in the workload of AWESolvers" begin
+    data = joinpath(@__DIR__, "data", "2plate_kite")
+    set_data_path(data)
+    set = Settings("system.yaml")
+    set.solver = "dnordsieckbdf_schur"
+    definition, transforms = load_authoring(joinpath(data, "particle_structural_geometry.yaml"); set)
+    VSM = SymbolicAWEModels2.VortexStepMethod
+    vsm_set = VSM.VSMSettings(joinpath(data, "vsm_settings.yaml"); data_prefix = false)
+    only(vsm_set.wings).spanwise_panel_distribution = VSM.BILLOWING
+    sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero = Dict(:main_wing => ContinuousAero()))
+    init!(sam; prn = false)
+    # if not, the functions of the log are compiled again: compare the numbers in `run_log`; 241 steps as in fly_2plate_kite.jl
+    @test typeof(Logger(sam, 241)) === typeof(SymbolicAWEModels2.AWESolvers.run_log())
+end
 nothing
