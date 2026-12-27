@@ -86,6 +86,13 @@ end
     @test total() ≈ mass + moved(:top, 0.02, 0.01) + moved(:bottom, 0.01, 0.015)
 end
 
+@testset "a change of a segment of a pulley keeps the loads" begin
+    sam = bridle()
+    init!(sam; prn = false)
+    steps!(sam, 5)
+    foreach(id -> test_kept_loads(sam, id, :unit_stiffness, 1.1), (:a, :b, :c, :d))
+end
+
 @testset "the loads and the SysState with pulleys" begin
     allocated(state, sam) = @allocated update_sys_state!(state, sam)
     sam = bridle(; law = 3)

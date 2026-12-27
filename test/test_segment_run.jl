@@ -154,6 +154,17 @@ end
     @test run_value(sam, :points, :a, :total_mass) == mass
 end
 
+@testset "a change of a segment keeps the loads" begin
+    sam = small_net()
+    init!(sam; prn = false)
+    steps!(sam, 5)
+    for (segment, quantity) in (:b_c => :rest_length, :left_a => :rest_length, :a_right => :unit_stiffness,
+                                :left_b => :unit_damping, :slack => :compression_frac, :slack => :compression_damping_frac)
+        test_kept_loads(sam, segment, quantity, 1.02)
+        steps!(sam, 1)
+    end
+end
+
 @testset "what is not possible is an error" begin
     sam = small_net()
     set_segment!(quantity, value) = set_run_value!(sam, :segments, :slack, quantity, value)
