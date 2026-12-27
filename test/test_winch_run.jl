@@ -166,6 +166,13 @@ end
     @test braked.integrator.u[end-2] == 0.4
 end
 
+@testset "a change of a segment on a winch keeps the loads" begin
+    sam = winch_model()
+    init!(sam; prn = false)
+    steps!(sam, 20)
+    foreach(k -> test_kept_loads(sam, k, :unit_stiffness, 1.1), sam.definition.tethers[1].segments)
+end
+
 @testset "the length of a tether on a winch can be set" begin
     sam = winch_model(; SYSTEMS.two_tethers...)
     init!(sam; prn = false)

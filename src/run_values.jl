@@ -910,7 +910,9 @@ function set_parameter!(sam, collection, i, quantity, value)
     key = (collection, i, quantity)
     previous = get(sam.parameters, key, nothing)
     sam.parameters[key] = quantity in (:brake, :speed_controlled) ? number == 1 : number
-    sam.loads = nothing
+    # the density and the diameter also change the masses of the ropes of pulleys and winches
+    keep_loads = collection === :segments && quantity ∉ (:density, :diameter)
+    keep_loads || (sam.loads = nothing)
     points = filter(p -> sam.free[p] > 0, collection === :points ? (i,) :
                                           collection === :segments ? segment_points(sam, i) : ())
     if !all(p -> point_mass(sam, p) > 0, points)
@@ -934,6 +936,7 @@ function set_parameter!(sam, collection, i, quantity, value)
     end
     quantity === :body_frame_damping ? (run_parameters(sam)[7][:, place] .= number) : foreach(p -> write_point!(sam, p), points)
     collection === :segments && write_segment!(sam, i)
+    keep_loads && write_segment_loads!(sam, i)
     # as in `next_step!`: the multistep methods must not restart
     derivative_discontinuity!(integrator, integrator.alg isa Rodas5P)
     return nothing
@@ -971,5 +974,19 @@ damping_place(frames::DampingFrames, i) = findfirst(==(i), frames.points)
 function write_segment!(sam, k)
     segments = run_parameters(sam)[2]
     segments[:, k] .= segment_constants(sam, k)
+    return nothing
+end
+
+"""Write the values of segment `k` and the masses of its points into the loads, if there are any. For a change of any
+quantity of a segment but its density and diameter. So steering, which sets the length of the tapes in each step, does not
+collect the loads again."""
+function write_segment_loads!(sam, k)
+    (; loads) = sam
+    loads === nothing && return nothing
+    # the live values are only calculated in each step for the ropes of pulleys and winches
+    loads.constants[k] = loads.live_constants[k] = segment_constants(sam, k)
+    for i in loads.ends[k]
+        loads.masses[i] = loads.live_masses[i] = point_mass(sam, i)
+    end
     return nothing
 end

@@ -24,6 +24,22 @@ function test_init!(sam)
     return integrator
 end
 
+"""Set the `quantity` of a segment to its present value times `factor`, and test that the loads are kept and have the same
+results as after collecting them again."""
+function test_kept_loads(sam, segment, quantity, factor)
+    SymbolicAWEModels2.point_loads!(sam)
+    kept = sam.loads
+    previous = copy(kept.tensions)
+    set_run_value!(sam, :segments, segment, quantity, factor * run_value(sam, :segments, segment, quantity))
+    @test sam.loads === kept
+    results(loads) = map(name -> copy(getproperty(loads, name)), (:tensions, :forces, :drags, :pulls, :live_masses))
+    updated = results(SymbolicAWEModels2.point_loads!(sam))
+    @test first(updated) != previous
+    sam.loads = nothing
+    @test all(isapprox.(updated, results(SymbolicAWEModels2.point_loads!(sam)); rtol = 1e-12))
+    return nothing
+end
+
 """Test the Jacobian and the right-hand side with the present parameters of the integrator."""
 function test_derivatives(sam)
     integrator = sam.integrator
