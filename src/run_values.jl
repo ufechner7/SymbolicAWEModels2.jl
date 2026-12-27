@@ -341,10 +341,11 @@ point_mass(sam, i; half_mass = segment_half_mass) =
     point_parameter(sam, i, :extra_mass) +
     sum(k -> half_mass(sam, k), point_segments(sam, i); init = 0.0)
 
-"""The numbers of the segments of point `i`. They are looked up during a run, but not before [`init!`](@ref), because the
-definition can still change."""
+"""The numbers of the segments of point `i`. They are looked up during a run. Before [`init!`](@ref), the definition can
+still change, so they are searched, without collecting those of the other points."""
 point_segments(sam, i) =
-    sam.integrator === nothing ? segments_of_points(sam.definition)[i] : sam.segments_of[i]
+    sam.integrator === nothing ? Iterators.filter(k -> i in segment_points(sam, k), eachindex(sam.definition.segments)) :
+                                 sam.segments_of[i]
 
 """The present mass of half of segment `k` [kg]."""
 live_half_mass(sam, k) = rope_mass(sam, k) * first(live_rest_length(sam, k))
