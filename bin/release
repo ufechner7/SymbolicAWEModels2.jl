@@ -1,0 +1,146 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Uwe Fechner
+# SPDX-License-Identifier: LGPL-3.0-only
+
+set -euo pipefail
+
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."  # works from any folder
+
+print_usage() {
+    cat <<'USAGE'
+Usage: bin/release [options] SymbolicAWEModels2 | AWESolvers
+
+For developers: register the version in the Project.toml of this package in the
+General registry. Before, increase this version, describe it in the first section
+of the CHANGELOG.md of the package, and merge both into main. The header of the
+section must be "## <package> v<version> <date>".
+
+The script checks that all is ready for a release, shows the release notes, asks,
+and writes a comment for JuliaRegistrator to the last commit of main on GitHub.
+After the registration is merged, TagBot creates the tag, if .github/workflows/TagBot.yml
+has a step for the package.
+
+  -n, --dry-run  only check, and show the release notes
+  -y, --yes      do not ask before writing the comment
+  -h, --help     show this message
+USAGE
+}
+
+fail() {
+    echo "bin/release: $1" >&2
+    shift
+    [[ $# -eq 0 ]] || printf '  %s\n' "$@" >&2
+    exit 1
+}
+
+package=""
+dry_run=false
+assume_yes=false
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h|--help) print_usage; exit 0 ;;
+        -n|--dry-run) dry_run=true ;;
+        -y|--yes) assume_yes=true ;;
+        SymbolicAWEModels2|AWESolvers)
+            [[ -z "$package" ]] || fail "only one package at a time"
+            package=$1 ;;
+        *) echo "bin/release: unknown argument $1" >&2; print_usage >&2; exit 1 ;;
+    esac
+    shift
+done
+case "$package" in
+    SymbolicAWEModels2) folder=. tag_prefix="" command="@JuliaRegistrator register" ;;
+    AWESolvers) folder=lib/AWESolvers tag_prefix="AWESolvers-"
+                command="@JuliaRegistrator register subdir=lib/AWESolvers" ;;
+    *) echo "bin/release: which package?" >&2; print_usage >&2; exit 1 ;;
+esac
+
+# --- the tools ---
+for tool in git gh awk; do
+    command -v "$tool" > /dev/null || fail "$tool is not installed"
+done
+gh auth status &> /dev/null || fail "gh is not logged in. Run: gh auth login"
+
+# --- the state of git: the last commit of main, without changes, and the same on GitHub ---
+branch=$(git rev-parse --abbrev-ref HEAD)
+[[ "$branch" == main ]] || fail "release from the branch main, not from $branch"
+changes=$(git status --porcelain)
+[[ -z "$changes" ]] || fail "there are uncommitted or untracked files:" "$changes"
+git fetch --quiet --tags origin main
+sha=$(git rev-parse HEAD)
+[[ "$sha" == "$(git rev-parse FETCH_HEAD)" ]] || fail "main and origin/main differ. Pull or push first."
+
+# --- the version ---
+version_of() { awk -F'"' '/^version[[:space:]]*=/ {print $2; exit}' "$1/Project.toml"; }
+version=$(version_of "$folder")
+[[ -n "$version" ]] || fail "no version in $folder/Project.toml"
+tag="${tag_prefix}v$version"
+! git rev-parse --quiet --verify "refs/tags/$tag" > /dev/null ||
+    fail "the tag $tag exists: this version was already released"
+
+# --- the changelog: its first section must be that of this version ---
+changelog="$folder/CHANGELOG.md"
+[[ -f "$changelog" ]] || fail "$changelog not found"
+header=$(awk '/^## / {print; exit}' "$changelog")
+[[ "$header " == "## $package v$version "* ]] ||
+    fail "the first section of $changelog must be that of the version in $folder/Project.toml:" \
+         "expected: ## $package v$version <date>" "found:    ${header:-no section}"
+# the text of the section, without empty lines at its start; $(...) removes those at its end
+notes=$(awk '/^## / {n++; next} n == 1 && (started || NF) {started = 1; print}' "$changelog")
+[[ -n "$notes" ]] || fail "the section v$version of $changelog is empty"
+
+# --- the citation, if there is one ---
+if [[ -f "$folder/CITATION.cff" ]]; then
+    cited=$(awk '/^version:/ {gsub(/["'\'']/, "", $2); print $2; exit}' "$folder/CITATION.cff")
+    [[ "$cited" == "$version" ]] || fail "$folder/CITATION.cff has the version $cited, not $version"
+fi
+
+# --- the manifests: what was tested here must be what bin/install installs ---
+defaults=(Manifest-v*.toml.default)
+[[ -f "${defaults[0]}" ]] || fail "no default manifests found"
+for default in "${defaults[@]}"; do
+    manifest=${default%.default}
+    [[ -f "$manifest" ]] || fail "$manifest not found. Run bin/install for this version of Julia."
+    cmp --quiet "$manifest" "$default" ||
+        fail "$manifest and $default differ" "Run bin/update_default_manifests, or bin/install to set it back."
+done
+
+# --- GitHub ---
+repo=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
+gh api "repos/$repo/commits/$sha" --silent 2> /dev/null || fail "the commit $sha is not in $repo"
+
+# The registry ignores [sources]: it needs a registered version of the sub-package
+if [[ "$package" == SymbolicAWEModels2 ]]; then
+    solvers=$(version_of lib/AWESolvers)
+    registered=$(gh api repos/JuliaRegistries/General/contents/A/AWESolvers/Versions.toml \
+                     -H "Accept: application/vnd.github.raw" 2> /dev/null) || registered=""
+    grep --quiet --fixed-strings "[\"$solvers\"]" <<< "$registered" ||
+        fail "AWESolvers $solvers is not in the General registry yet. Release it first: bin/release AWESolvers"
+fi
+
+line=$(printf -- '-%.0s' {1..74})
+cat <<SUMMARY
+Repository:  $repo
+Package:     $package
+Version:     v$version, the tag will be $tag
+Commit:      $sha
+
+Release notes:
+$line
+$notes
+$line
+SUMMARY
+
+if $dry_run; then
+    echo "All checks passed. Dry run: no comment written."
+    exit 0
+fi
+if ! $assume_yes; then
+    read -r -p "Write the comment and start the registration? [y/N] " reply
+    [[ "$reply" =~ ^[Yy]$ ]] || { echo "Aborted."; exit 1; }
+fi
+
+body=$(printf '%s\n\nRelease notes:\n\n%s\n' "$command" "$notes")
+url=$(gh api "repos/$repo/commits/$sha/comments" -f body="$body" -q .html_url)
+echo "Written: $url"
+echo "JuliaRegistrator will answer there with a link to the pull request in the General registry."
