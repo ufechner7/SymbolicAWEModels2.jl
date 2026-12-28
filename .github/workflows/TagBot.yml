@@ -1,0 +1,24 @@
+name: TagBot
+# Creates the tag and the release AWESolvers-vX.Y.Z after a version was merged into the General registry
+on:
+  issue_comment:  # JuliaTagBot writes a comment after the merge
+    types:
+      - created
+  workflow_dispatch:
+
+# The default of this repository is read-only, which is not enough for TagBot
+permissions:
+  contents: write  # for the tag and the release
+  issues: write  # TagBot opens an issue if it cannot create a tag
+  pull-requests: read  # for the release notes
+
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag AWESolvers
+        uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          subdir: lib/AWESolvers
