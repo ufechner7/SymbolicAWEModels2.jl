@@ -281,6 +281,7 @@ at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
 | `bin/precompile_time` | Measure how long it takes to precompile the package and its sub-package, without the dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
 | `bin/update_default_manifests` | Update the dependencies for Julia 1.13 and 1.14, run the tests and, if they pass, commit the new `.default` manifests |
+| `bin/release` | Check that `SymbolicAWEModels2` or `AWESolvers` is ready for a release, and register it in the General registry; see `bin/release --help` |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
 | `bin/jetls` | Check the code in `src/` with JETLS |
 

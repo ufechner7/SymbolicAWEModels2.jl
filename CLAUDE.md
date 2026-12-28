@@ -16,6 +16,7 @@ bin/jetls                                    # static check of src/, needs bin/i
 julia docs/make.jl                           # build the documentation in docs/build; runs the code of its tutorials
 bin/bench --help                             # benchmark; set with GRID, SOLVER, PROBLEM, REPEATS
 bin/precompile_time                          # time to precompile the package and its sub-package, without the dependencies
+bin/release --dry-run AWESolvers             # check if a package is ready for a release, by its CHANGELOG.md and version; without --dry-run it starts the registration
 julia bin/saddle_mesh.jl 40                  # write the mesh file for another grid size
 bin/run_julia examples/saddle_form.jl [file.yaml] [solver] [bench]
 ```
