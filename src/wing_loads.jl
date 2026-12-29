@@ -221,19 +221,21 @@ function side_slip(state::WingState)
 end
 
 """The angles of a wing [rad] and their rates [rad/s], from its `state`, the position `base` from which the elevation and the
-azimuth count, and the `twist` at the middle of its span, which is a part of the angle of attack."""
+azimuth count, and the `twist` at the middle of its span, which is a part of the angle of attack. The heading is the
+direction of the nose, and the course that of the velocity: 0 to the zenith, and positive to the right, seen from the base."""
 function wing_angles(state::WingState, base, twist)
     (; R_b_to_w, vel_w, ω_b) = state
-    position, nose, va = state.pos_w - base, R_b_to_w[:, 1], apparent_wind_b(state)
-    R_t_to_w = KiteGeometry.calc_R_t_to_w(position)  # x to a higher elevation, y to a higher azimuth, z away from the base
-    north, east, up = R_t_to_w[:, 1], R_t_to_w[:, 2], smooth_unit(position)
-    y_view = smooth_unit(cross(up, nose))
-    R_v_to_w = hcat(cross(y_view, up), y_view, up)  # x along the nose, seen from the base
+    position, chord, va = state.pos_w - base, R_b_to_w[:, 1], apparent_wind_b(state)  # the chord points away from the nose
+    R_t_to_w = KiteGeometry.calc_R_t_to_w(position)  # x to a lower elevation, y to a higher azimuth, z away from the base
+    down, left, radial = R_t_to_w[:, 1], R_t_to_w[:, 2], smooth_unit(position)
+    y_view = smooth_unit(cross(radial, chord))
+    R_v_to_w = hcat(cross(y_view, radial), y_view, radial)  # x along the chord, seen from the base
     return (; elevation = KiteUtils.calc_elevation(position), azimuth = KiteUtils.azimuth_east(position),
-            heading = atan(dot(nose, east), dot(nose, north)), course = atan(dot(vel_w, east), dot(vel_w, north)),
+            heading = atan(dot(chord, left), dot(chord, down)),
+            course = atan(0 - dot(vel_w, left), 0 - dot(vel_w, down)),  # not -dot: the course is 0 at rest, not -π
             aoa = atan(va[3], va[1]) + twist, turn_rate = R_v_to_w' * (R_b_to_w * ω_b),
-            elevation_vel = -dot(vel_w, north) / norm(position),
-            azimuth_vel = dot(vel_w, east) / hypot(position[1], position[2]))
+            elevation_vel = -dot(vel_w, down) / norm(position),
+            azimuth_vel = dot(vel_w, left) / hypot(position[1], position[2]))
 end
 
 """The [`wing_angles`](@ref) of wing `w` in the [`PointLoads`](@ref)."""
