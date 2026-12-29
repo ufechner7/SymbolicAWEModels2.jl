@@ -2,7 +2,7 @@
 
 julia_version = "1.13.5"
 manifest_format = "2.1"
-project_hash = "83d2bc017faee433f2d94e70aa48ae7b5a29a223"
+project_hash = "77397e6093356487a416a011263626e982fbb79f"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1580,17 +1580,17 @@ version = "0.6.13"
 
 [[deps.KiteGeometry]]
 deps = ["JSON", "KiteUtils", "LinearAlgebra", "OrderedCollections", "SHA", "StaticArrays", "YAML"]
-git-tree-sha1 = "413020c06f6726d41e6c6fd002eb69ebc613490e"
+git-tree-sha1 = "14773016e1fa2eb20b27aad646383e2c48222a49"
 registries = "General"
 uuid = "941ca69c-4b42-4a27-9601-abc4d37bf99e"
-version = "0.8.3"
+version = "0.8.4"
 
 [[deps.KiteUtils]]
 deps = ["Arrow", "CSV", "DocStringExtensions", "LinearAlgebra", "OrderedCollections", "Parameters", "Parsers", "Pkg", "PrecompileTools", "RecursiveArrayTools", "ReferenceFrameRotations", "Rotations", "StaticArrays", "StructArrays", "StructTypes", "YAML"]
-git-tree-sha1 = "9732b26932613962ea1c089b27004462ba6056b4"
+git-tree-sha1 = "93178a57fcc1885b476aec6b69ae1837954d1411"
 registries = "General"
 uuid = "90980105-b163-44e5-ba9f-8b1c83bb0533"
-version = "0.14.2"
+version = "0.15.0"
 
 [[deps.Krylov]]
 deps = ["LinearAlgebra", "Printf", "SparseArrays"]

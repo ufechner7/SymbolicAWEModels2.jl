@@ -10,5 +10,5 @@ SymbolicAWEModels2 = {path = ".."}
 
 [compat]
 GLMakie = "0.13"
-KiteUtils = "0.14.2"
+KiteUtils = "0.15"
 Timers = "0.1.6"

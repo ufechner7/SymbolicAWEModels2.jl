@@ -100,6 +100,28 @@ end
     end
 end
 
+@testset "the heading and the course as in KiteUtils.jl" begin
+    angles(sam) = [run_value(sam, :wings, 1, quantity) for quantity in (:heading, :course, :elevation, :azimuth)]
+    function init_kite(; start...)
+        set, definition, transforms = plate_kite(; start...)
+        return SymbolicAWEModel(set, definition; transforms)
+    end
+    # 0 to the zenith, and positive to the right seen from the ground station, which is a lower azimuth; 0 at rest
+    for (elevation_vel, azimuth_vel, expected) in ((0.05, 0.0, 0.0), (0.0, -0.1, π / 2), (0.0, 0.1, -π / 2), (0.0, 0.0, 0.0))
+        sam = init_kite(; azimuth = 0.2, elevation_vel, azimuth_vel)
+        init!(sam; prn = false)
+        @test angles(sam)[2] ≈ expected atol = 1e-6
+    end
+    for sam in (moving_kite(), init_kite(; azimuth = -0.4, heading = -1.2, elevation_vel = -0.05))
+        init!(sam; prn = false)
+        heading, course, elevation, azimuth = angles(sam)
+        Q_b_to_w, vel_w = run_value(sam, :wings, 1, :Q_b_to_w), run_value(sam, :wings, 1, :vel_w)
+        @test KiteUtils.calc_heading(Q_b_to_w, elevation, azimuth; respos = false) ≈ heading
+        @test cos(KiteUtils.calc_course(vel_w, elevation, azimuth; respos = false) - course) ≈ 1
+        @test SysState(sam; precision = Float64).course ≈ course
+    end
+end
+
 @testset "the values of the wing as in SymbolicAWEModels.jl" begin
     sam = moving_kite()
     init!(sam; prn = false)
@@ -112,7 +134,8 @@ end
             :va_b => [18.977119786382048, -3.315100139569085, 4.042756070221987],
             :ω_b => [0.016641820415136323, -0.0574854983971006, 0.3055623629773611],
             :wind_vec => [12.543020396523715, 0.0, 0.0], :aoa => 0.33442840133204826, :heading => 0.3000000000000057,
-            :course => -2.5598002186303455, :elevation => 1.2356931104119844, :azimuth => 0.1999999999999945,
+            :course => -2.5598002186303455 + π,  # see docs/src/differences.md
+            :elevation => 1.2356931104119844, :azimuth => 0.1999999999999945,
             :turn_rate => [0.01664182043550722, -0.05748549839710033, 0.3055623629762517],
             :elevation_vel => 0.05, :azimuth_vel => -0.1)
         @test wing(quantity) ≈ expected rtol = 1e-10

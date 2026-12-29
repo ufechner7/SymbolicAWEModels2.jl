@@ -640,9 +640,9 @@ For a wing and for its body, `pos_w` [m] and `vel_w` [m/s] are those of its orig
 vector from its frame into that of the world, as a matrix or as a quaternion with the real part first. A name that ends
 with `_b` is a vector in the frame of the wing. `aero_force_b` [N] and `aero_moment_b` [Nm], about the origin, are those of
 its plates or panels, `va_b` [m/s] is the apparent wind at the origin, and `aoa` its angle [rad] with the twist at the middle of the
-span. `heading` and `course` [rad] are the directions of its x-axis and of its velocity, 0 to a higher elevation, and
-positive to a higher azimuth. The base point of the transform of the wing is the origin of its `elevation` and `azimuth`
-[rad]. `turn_rate` [rad/s] is about axes with z away from there and x along the nose.
+span. `heading` and `course` [rad] are the directions of its nose and of its velocity, 0 to the zenith, and positive to the
+right, seen from the base, as in KiteUtils.jl. The base point of the transform of the wing is the origin of its `elevation`
+and `azimuth` [rad]. `turn_rate` [rad/s] is about axes with z away from there and x along the chord, away from the nose.
 Before [`init!`](@ref), the values are those at the start.
 """
 function run_value(sam::SymbolicAWEModel, collection::Symbol, id, quantity::Symbol)

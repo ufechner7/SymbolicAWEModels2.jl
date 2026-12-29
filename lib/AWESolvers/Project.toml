@@ -20,8 +20,8 @@ VortexStepMethod = "ed3cd733-9f0f-46a9-93e0-89b8d4998dd9"
 
 [compat]
 FunctionWrappers = "1.1"
-KiteGeometry = "0.8.1"
-KiteUtils = "0.14.2"
+KiteGeometry = "0.8.4"
+KiteUtils = "0.15"
 LinearSolve = "5.21"
 ModelingToolkit = "11.48"
 OrdinaryDiffEqBDF = "2.5"
