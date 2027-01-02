@@ -53,7 +53,7 @@ version=$("${julia[@]}" -e 'print(VERSION)')
 manifest=Manifest-v$(cut -d. -f1,2 <<< "$version").toml
 [[ -f $manifest ]] || { echo "no $manifest: run bin/install first" >&2; exit 1; }
 # precompile now, so that the first case does not have to
-"${julia[@]}" -e 'using SymbolicAWEModels2'
+"${julia[@]}" -e 'using ComposableAWEModels'
 
 pin=()
 command -v taskset > /dev/null && pin=(taskset -c "$CORE")
@@ -61,7 +61,7 @@ command -v taskset > /dev/null && pin=(taskset -c "$CORE")
 mkdir -p output/bench
 out=output/bench/$(date +%Y%m%d-%H%M%S).md
 {
-    echo "Julia $version, SymbolicAWEModels2 $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with local changes')"
+    echo "Julia $version, ComposableAWEModels $(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with local changes')"
     echo
     echo "Problem: $PROBLEM"
     echo

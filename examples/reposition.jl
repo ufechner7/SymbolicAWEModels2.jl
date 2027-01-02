@@ -16,7 +16,7 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2
+using ComposableAWEModels
 include("gui_settings.jl")
 include("vsm_kite_model.jl")
 
@@ -28,7 +28,7 @@ poses = [(45, 0, 0), (60, 20, 0), (45, -20, 0), (45, 0, 30), (30, 0, 0), (60, 0,
 """The initialised model of the kite. The winch is not braked."""
 function build_kite()
     set_data_path(joinpath(dirname(@__DIR__), "test", "data", "2plate_kite"))
-    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(SymbolicAWEModels2, "2plate_damped")
+    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(ComposableAWEModels, "2plate_damped")
     set.solver, set.abs_tol, set.rel_tol = gui_setting("solver"), 1e-5, 1e-5
     foreach(winch -> winch.model.brake = 0.0, definition.winches)
     sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero)

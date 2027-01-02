@@ -20,8 +20,8 @@ end
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 
 using Test
-using SymbolicAWEModels2
-using SymbolicAWEModels2.KiteGeometry: Transform
+using ComposableAWEModels
+using ComposableAWEModels.KiteGeometry: Transform
 using LinearAlgebra
 
 const WINCH_TEST_YAML = """

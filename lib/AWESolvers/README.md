@@ -1,10 +1,10 @@
 # AWESolvers
 
 Solver components for models of airborne wind energy (AWE) systems that consist of point masses, such as those of
-[SymbolicAWEModels2.jl](https://github.com/ufechner7/SymbolicAWEModels2.jl). The main part is `SchurLU`, a fast sparse
+[ComposableAWEModels.jl](https://github.com/ufechner7/ComposableAWEModels.jl). The main part is `SchurLU`, a fast sparse
 linear solver for the implicit time integration of such models.
 
-The package is developed in the folder `lib/AWESolvers` of SymbolicAWEModels2.jl, which installs it as a dependency. You
+The package is developed in the folder `lib/AWESolvers` of ComposableAWEModels.jl, which installs it as a dependency. You
 need to install it yourself only to use the solver in a package or model of your own.
 
 ## Installation
@@ -69,8 +69,8 @@ To use it for a simulation, pass it to the solver of the differential equations,
 
 ## Documentation
 
-See the [documentation of SymbolicAWEModels2.jl](https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/). Please report
-problems in its [issue tracker](https://github.com/ufechner7/SymbolicAWEModels2.jl/issues).
+See the [documentation of ComposableAWEModels.jl](https://ufechner7.github.io/ComposableAWEModels.jl/dev/). Please report
+problems in its [issue tracker](https://github.com/ufechner7/ComposableAWEModels.jl/issues).
 
 ## Maintainer
 

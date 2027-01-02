@@ -14,10 +14,10 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using LinearAlgebra, SymbolicAWEModels2, Test
+using LinearAlgebra, ComposableAWEModels, Test
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
-using SymbolicAWEModels2: SVector, panel_load, panel_wings
+using ComposableAWEModels: SVector, panel_load, panel_wings
 
 """
     rigid_rotation_field(positions, rate)

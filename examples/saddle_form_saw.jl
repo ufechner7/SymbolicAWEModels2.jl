@@ -7,7 +7,7 @@
 #     julia --project=../SymbolicAWEModels.jl examples/saddle_form_saw.jl
 #
 # The first argument selects its backend: kernel (the default) or monolith, as in bench_all.jl. The kernel backend is closer to
-# SymbolicAWEModels2: a kernel per component type, a sparse Jacobian and KLU.
+# ComposableAWEModels: a kernel per component type, a sparse Jacobian and KLU.
 # It uses the settings grid, prestretch, dyneema, tolerance and runs of data/gui.yml. The setting
 # saw_tolerance, unless it is `same`, replaces tolerance. It does not use the setting solver: the solver is that
 # of data/saddle_form/settings.yaml, FBDF, with the default linear solver of the backend.

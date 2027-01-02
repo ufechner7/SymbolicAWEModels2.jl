@@ -3,11 +3,11 @@
 
 # Time a simulation of a system with pulleys or winches, or of a kite, for bench_pulley.jl, bench_winch.jl,
 # bench_kite.jl and bench_continuous_aero.jl. It runs with
-# SymbolicAWEModels2 and, in the project of a checkout of it, with SymbolicAWEModels.jl:
+# ComposableAWEModels and, in the project of a checkout of it, with SymbolicAWEModels.jl:
 #
 #     julia --project=<project> examples/system_speed.jl <package> <system> <tolerance> <runs> <reference> [<error>]
 #
-# The package is that of one of the cases in these scripts, such as SymbolicAWEModels2:FBDF_schur or
+# The package is that of one of the cases in these scripts, such as ComposableAWEModels:FBDF_schur or
 # SymbolicAWEModels:kernel. The system is one of these:
 #
 #     pulley:<n>      one pulley is the system of pulley.jl. More of them are a row of such systems, 1 m apart, with
@@ -32,8 +32,8 @@ const REFERENCE, TARGET = ARGS[5], length(ARGS) > 5 ? parse(Float64, ARGS[6]) : 
 const STEPS = 100  # samples of 1 / set.sample_freq
 
 using KiteUtils: Settings, init!, next_step!, set_data_path
-if PACKAGE == "SymbolicAWEModels2"
-    using SymbolicAWEModels2
+if PACKAGE == "ComposableAWEModels"
+    using ComposableAWEModels
     new_model(set, system; options...) = SymbolicAWEModel(set, system; options...)
 else
     using SymbolicAWEModels
@@ -106,7 +106,7 @@ function build(tolerance)
     parts = KIND == "vsm" ? vsm_kite_model(parentmodule(SymbolicAWEModel), SIZE) : nothing
     set = parts === nothing ? Settings("system.yaml") : parts.set
     set.abs_tol = set.rel_tol = tolerance
-    set.solver = PACKAGE == "SymbolicAWEModels2" ? OPTION : "FBDF"
+    set.solver = PACKAGE == "ComposableAWEModels" ? OPTION : "FBDF"
     if KIND == "kite"
         kite, segments = split(SIZE, 'x')
         definition, transforms = kite_model(set, kite, parse(Int, segments))
@@ -124,9 +124,9 @@ end
 
 """One sample of a kite with ContinuousAero. Returns the time to solve the circulation at its end [s]."""
 function vsm_step!(sam)
-    if PACKAGE == "SymbolicAWEModels2"
+    if PACKAGE == "ComposableAWEModels"
         next_step!(sam; vsm_interval = 0)
-        return @elapsed SymbolicAWEModels2.refresh_aero!(sam)
+        return @elapsed ComposableAWEModels.refresh_aero!(sam)
     end
     next_step!(sam; vsm_interval = 1)
     return sam.t_vsm

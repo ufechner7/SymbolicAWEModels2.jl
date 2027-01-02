@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Building a system using Julia
@@ -22,9 +22,9 @@ The components have names, such as `:anchor`, and refer to each other by name or
 A chain of point masses, connected by springs with damping, hangs from an anchor in a light wind.
 
 ```@example tether
-using SymbolicAWEModels2
+using ComposableAWEModels
 
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "data", "winch"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "data", "winch"))
 set = Settings("system.yaml")
 set.v_wind = 1.0
 
@@ -161,9 +161,9 @@ A `Pulley` connects two segments that share a point: when one gets shorter, the 
 Here, a pulley with a weight rolls on a rope between two anchors.
 
 ```@example pulley
-using SymbolicAWEModels2
+using ComposableAWEModels
 
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "data", "pulley"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "data", "pulley"))
 set = Settings("system.yaml")
 
 points = [
@@ -199,7 +199,7 @@ end
 
 A wing needs a `Wing`, a `Body` and `SpanwiseStation`s, with a [`WingModel`](@ref), a [`BodyModel`](@ref) and
 [`StationModel`](@ref)s. The function `kite_model` in
-[`examples/kite_model.jl`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/examples/kite_model.jl) builds a kite
+[`examples/kite_model.jl`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/examples/kite_model.jl) builds a kite
 with flat plates in code. [Wings and aerodynamics](aerodynamics.md) shows a wing from a YAML file.
 
 ## Changing a definition or a run

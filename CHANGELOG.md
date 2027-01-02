@@ -1,11 +1,11 @@
 # Changelog
 
-## SymbolicAWEModels2 v0.1.0 2027-01-02
+## ComposableAWEModels v0.1.0 2027-01-02
 
 First release. The package simulates airborne wind energy systems with the first part of the API of
 [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl), 1.8 to 3.9 times faster at an equal error in
 our benchmarks. What differs, and what is not supported yet, is listed in the
-[documentation](https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/differences/).
+[documentation](https://ufechner7.github.io/ComposableAWEModels.jl/dev/differences/).
 
 ### Added
 

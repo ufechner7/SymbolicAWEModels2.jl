@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 include("saddle_setup.jl")
-using SymbolicAWEModels2: write_log
+using ComposableAWEModels: write_log
 
 # as examples/saddle_form.jl writes it
 @testset "log" begin

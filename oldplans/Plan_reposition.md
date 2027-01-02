@@ -122,7 +122,7 @@ the names of the transform and the point.
 - `src/reposition.jl` (new): `Pose(sam)`, `reposition!`, and the turning of the velocities
 - `src/sys_state.jl`: `update_from_sysstate!`, and the shared check of the sizes
 - `src/awe_model.jl`: `init!` directly after loading
-- `src/SymbolicAWEModels2.jl`: exports `reposition!`, a method of the function in KiteGeometry.jl, and `update_from_sysstate!`
+- `src/ComposableAWEModels.jl`: exports `reposition!`, a method of the function in KiteGeometry.jl, and `update_from_sysstate!`
 - `test/test_reposition.jl`, `test/test_resume.jl` (new)
 
 ## Steps

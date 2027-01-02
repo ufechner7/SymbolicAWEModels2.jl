@@ -10,11 +10,11 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using ForwardDiff, LinearAlgebra, SymbolicAWEModels2, Test
+using ForwardDiff, LinearAlgebra, ComposableAWEModels, Test
 using SparseArrays: nonzeros
-using SymbolicAWEModels2: SVector, SpringJacobian, add_frame_damping!, add_frame_derivatives!, damping_frames
-using SymbolicAWEModels2: damping_wings, flight_frame, frame_damping_acceleration, frame_relative_velocity
-using SymbolicAWEModels2: point_kernel, small_earth_motion
+using ComposableAWEModels: SVector, SpringJacobian, add_frame_damping!, add_frame_derivatives!, damping_frames
+using ComposableAWEModels: damping_wings, flight_frame, frame_damping_acceleration, frame_relative_velocity
+using ComposableAWEModels: point_kernel, small_earth_motion
 
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))

@@ -27,8 +27,8 @@ end
 
 using Timers
 tic()
-using SymbolicAWEModels2
-using SymbolicAWEModels2: write_log
+using ComposableAWEModels
+using ComposableAWEModels: write_log
 include("gui_settings.jl")
 include("wind.jl")
 include("saddle_model.jl")

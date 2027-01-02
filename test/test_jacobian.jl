@@ -3,7 +3,7 @@
 
 include("saddle_setup.jl")
 using ForwardDiff, LinearAlgebra, LinearSolve, SparseArrays
-using SymbolicAWEModels2: current_kernel, point_kernel
+using ComposableAWEModels: current_kernel, point_kernel
 using LinearSolve: ReturnCode
 
 """The initialised saddle form with the first `count` segments. `change` can change its points and segments."""
@@ -26,7 +26,7 @@ end
     u = sam.integrator.u .+ 0.3 .* sin.(1:length(sam.integrator.u))
     J = similar(f.jac_prototype)
     wind = [8.0, -3.0, 1.0]
-    SymbolicAWEModels2.set_wind!(p, wind)
+    ComposableAWEModels.set_wind!(p, wind)
     f.jac(J, u, p, 0.0)
     kernel, n = current_kernel(point_kernel(sam), p), length(u) ÷ 2
     rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind))]

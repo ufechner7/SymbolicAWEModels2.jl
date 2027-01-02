@@ -3,7 +3,7 @@
 
 # One case of bin/bench, as a row of its table: julia --project bin/bench.jl grid solver repeats problem
 
-using SymbolicAWEModels2
+using ComposableAWEModels
 include("../examples/saddle_model.jl")
 include("../examples/step_saddle.jl")
 

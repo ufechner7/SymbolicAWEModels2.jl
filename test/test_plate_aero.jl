@@ -19,7 +19,7 @@ end
 @isdefined(plate_kite) || include(joinpath(@__DIR__, "plate_kite.jl"))
 
 using Test
-using SymbolicAWEModels2
+using ComposableAWEModels
 using KiteUtils
 using LinearAlgebra
 

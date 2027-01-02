@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Building a system using YAML
@@ -81,10 +81,10 @@ print(read(file, String)) # hide
 Load and simulate it. `file` is the path of the file:
 
 ```@example yaml
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 # a folder with system.yaml and settings.yaml
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "data", "pulley"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "data", "pulley"))
 set = Settings("system.yaml")
 definition, transforms = load_authoring(file; set)
 sam = SymbolicAWEModel(set, definition; transforms)

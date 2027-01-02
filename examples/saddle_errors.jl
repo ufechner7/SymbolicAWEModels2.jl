@@ -9,7 +9,7 @@
 # The reference is this package with rodas5p_schur and a tolerance of 1e-8, or 100 times less than
 # `tolerance` if that is smaller. The logs have single precision, so errors below about 1e-6 m are not exact.
 
-using SymbolicAWEModels2
+using ComposableAWEModels
 using KiteUtils: Arrow
 include("wind.jl")
 include("saddle_model.jl")

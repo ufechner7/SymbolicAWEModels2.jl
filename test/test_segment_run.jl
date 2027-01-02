@@ -57,7 +57,7 @@ end
     sam = small_net(; law = 2, g_earth = 0.0)
     factor(z) = log(z / 0.0002) / log(6 / 0.0002)
     drag(z, length, diameter) =
-        0.5 * SymbolicAWEModels2.calc_rho(sam.am, z) * 0.958 * diameter * length * (10 * factor(z))^2
+        0.5 * ComposableAWEModels.calc_rho(sam.am, z) * 0.958 * diameter * length * (10 * factor(z))^2
     # the segments of `a` along the x axis have no drag; that to `b` has one of its length normal to the wind
     @test run_value(sam, :points, :a, :drag_force) ≈ [drag(20.5, norm([10, 1]), 0.004) / 2, 0, 0]
     # at `c`, only the segment to `b`
@@ -99,7 +99,7 @@ end
         @test state.spring_force ≈ [run_value(sam, :segments, k, :force) for k in 1:6]
         # without damping of point b, its force is its mass times its acceleration
         mass, rates = run_value(sam, :points, :b, :total_mass), similar(sam.integrator.u)
-        sam.integrator.sol.prob isa SymbolicAWEModels2.SciMLBase.ODEProblem || continue
+        sam.integrator.sol.prob isa ComposableAWEModels.SciMLBase.ODEProblem || continue
         sam.integrator.f(rates, sam.integrator.u, sam.integrator.p, 0.0)
         @test [state.force_x[3], state.force_y[3], state.force_z[3]] ≈ mass .* rates[end÷2+4:end÷2+6]
     end
@@ -157,14 +157,14 @@ end
 @testset "the masses of the points after a change of each segment" begin
     sam = small_net()
     init!(sam; prn = false)
-    nodes = first(SymbolicAWEModels2.run_parameters(sam))
+    nodes = first(ComposableAWEModels.run_parameters(sam))
     free = findall(>(0), sam.free)
     for k in eachindex(sam.definition.segments), (quantity, factor) in (:rest_length => 1.1, :density => 1.2, :diameter => 1.3)
-        previous = SymbolicAWEModels2.total_masses(sam)
+        previous = ComposableAWEModels.total_masses(sam)
         set_run_value!(sam, :segments, k, quantity, factor * run_value(sam, :segments, k, quantity))
-        masses = SymbolicAWEModels2.total_masses(sam)
-        @test Set(findall(masses .!= previous)) == Set(SymbolicAWEModels2.segment_points(sam, k))
-        @test [SymbolicAWEModels2.point_mass(sam, i) for i in eachindex(masses)] ≈ masses
+        masses = ComposableAWEModels.total_masses(sam)
+        @test Set(findall(masses .!= previous)) == Set(ComposableAWEModels.segment_points(sam, k))
+        @test [ComposableAWEModels.point_mass(sam, i) for i in eachindex(masses)] ≈ masses
         @test nodes[1, sam.free[free]] ≈ masses[free]
     end
     # before `init!`, the segments of a point follow the definition

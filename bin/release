@@ -8,7 +8,7 @@ cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."  # works from any folder
 
 print_usage() {
     cat <<'USAGE'
-Usage: bin/release [options] SymbolicAWEModels2 | AWESolvers
+Usage: bin/release [options] ComposableAWEModels | AWESolvers
 
 For developers: register the version in the Project.toml of this package in the
 General registry. Before, increase this version, describe it in the first section
@@ -41,7 +41,7 @@ while [[ $# -gt 0 ]]; do
         -h|--help) print_usage; exit 0 ;;
         -n|--dry-run) dry_run=true ;;
         -y|--yes) assume_yes=true ;;
-        SymbolicAWEModels2|AWESolvers)
+        ComposableAWEModels|AWESolvers)
             [[ -z "$package" ]] || fail "only one package at a time"
             package=$1 ;;
         *) echo "bin/release: unknown argument $1" >&2; print_usage >&2; exit 1 ;;
@@ -49,7 +49,7 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 case "$package" in
-    SymbolicAWEModels2) folder=. tag_prefix="" command="@JuliaRegistrator register" ;;
+    ComposableAWEModels) folder=. tag_prefix="" command="@JuliaRegistrator register" ;;
     AWESolvers) folder=lib/AWESolvers tag_prefix="AWESolvers-"
                 command="@JuliaRegistrator register subdir=lib/AWESolvers" ;;
     *) echo "bin/release: which package?" >&2; print_usage >&2; exit 1 ;;
@@ -110,7 +110,7 @@ repo=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
 gh api "repos/$repo/commits/$sha" --silent 2> /dev/null || fail "the commit $sha is not in $repo"
 
 # The registry ignores [sources]: it needs a registered version of the sub-package
-if [[ "$package" == SymbolicAWEModels2 ]]; then
+if [[ "$package" == ComposableAWEModels ]]; then
     solvers=$(version_of lib/AWESolvers)
     registered=$(gh api repos/JuliaRegistries/General/contents/A/AWESolvers/Versions.toml \
                      -H "Accept: application/vnd.github.raw" 2> /dev/null) || registered=""

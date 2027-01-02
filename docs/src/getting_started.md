@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Getting started
@@ -27,8 +27,8 @@ The package is not registered yet. To use it, clone the repository.
 ## Installation
 
 ```bash
-git clone https://github.com/ufechner7/SymbolicAWEModels2.jl
-cd SymbolicAWEModels2.jl
+git clone https://github.com/ufechner7/ComposableAWEModels.jl
+cd ComposableAWEModels.jl
 ./bin/install
 ```
 
@@ -46,7 +46,7 @@ Start Julia in the folder of the repository:
 Then simulate a lamp on a line between two poles:
 
 ```julia
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 set_data_path("data/hanging_line")
 set = Settings("system.yaml")  # in the folder given by set_data_path
@@ -65,8 +65,8 @@ In the folder of your project, start Julia with `julia --project`, and add the r
 
 ```julia
 using Pkg
-Pkg.develop([PackageSpec(path = "/path/to/SymbolicAWEModels2.jl/lib/AWESolvers"),
-             PackageSpec(path = "/path/to/SymbolicAWEModels2.jl")])
+Pkg.develop([PackageSpec(path = "/path/to/ComposableAWEModels.jl/lib/AWESolvers"),
+             PackageSpec(path = "/path/to/ComposableAWEModels.jl")])
 ```
 
 Your project needs a data folder with a `system.yaml` and a `settings.yaml`, see [Parameters](parameters.md). To start, copy

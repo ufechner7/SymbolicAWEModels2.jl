@@ -1,7 +1,7 @@
-# SymbolicAWEModels2
+# ComposableAWEModels
 
-[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/)
-[![CI](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ufechner7/SymbolicAWEModels2.jl/actions/workflows/CI.yml)
+[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://ufechner7.github.io/ComposableAWEModels.jl/dev/)
+[![CI](https://github.com/ufechner7/ComposableAWEModels.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ufechner7/ComposableAWEModels.jl/actions/workflows/CI.yml)
 
 Julia package for symbolic models of airborne wind energy (AWE) systems, built on
 [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
@@ -10,6 +10,7 @@ Julia package for symbolic models of airborne wind energy (AWE) systems, built o
 > and springs in the wind, with pulleys, tethers, winches and wings of flat plates or with the vortex step method. For a complete package, see
 > [SymbolicAWEModels.jl](https://github.com/OpenSourceAWE/SymbolicAWEModels.jl). The aim is to keep the API
 > compatible with that package; [docs/src/differences.md](docs/src/differences.md) lists the differences.
+> Until January 2027, this package was called SymbolicAWEModels2.
 
 ## Benchmark
 
@@ -18,7 +19,7 @@ for 30 s:
 
 | Package | Solver | Setup + first run [s] | Best of 3 runs [ms] | Realtime factor | Per step [µs] |
 |---|---|---:|---:|---:|---:|
-| SymbolicAWEModels2.jl | `dnordsieckbdf_schur` | 2.5 | 48.0 | 625 | 17.2 |
+| ComposableAWEModels.jl | `dnordsieckbdf_schur` | 2.5 | 48.0 | 625 | 17.2 |
 | SymbolicAWEModels.jl, kernel backend | FBDF | 17.3 | 147.7 | 203 | 68.9 |
 
 Both use the same tolerances, those in `data/kps4`; the errors were not compared. Setup and first run include
@@ -71,7 +72,7 @@ Start Julia with the project activated:
 Then load the package and simulate a lamp on a line between two poles, a system of points and segments:
 
 ```julia
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 set_data_path("data/hanging_line")
 set = Settings("system.yaml")  # in the folder given by set_data_path
@@ -205,11 +206,11 @@ SymbolicAWEModels.jl at a similar error of about 0.45 mm. To reproduce it on Lin
 2. Clone and install both packages next to each other. The first line of the table gives the commits:
 
    ```bash
-   git clone https://github.com/ufechner7/SymbolicAWEModels2.jl.git
+   git clone https://github.com/ufechner7/ComposableAWEModels.jl.git
    git clone https://github.com/OpenSourceAWE/SymbolicAWEModels.jl.git
    git -C SymbolicAWEModels.jl checkout fe223362
    (cd SymbolicAWEModels.jl && ./bin/install)
-   cd SymbolicAWEModels2.jl
+   cd ComposableAWEModels.jl
    ./bin/install
    ```
 
@@ -269,7 +270,7 @@ julia docs/make.jl
 ```
 
 Then open `docs/build/index.html`. The entry `build_docu` of the menu does both. The code in the tutorials runs at each build. After a merge into `main`, the CI publishes it
-at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
+at <https://ufechner7.github.io/ComposableAWEModels.jl/dev/>.
 
 ## Scripts
 
@@ -281,7 +282,7 @@ at <https://ufechner7.github.io/SymbolicAWEModels2.jl/dev/>.
 | `bin/precompile_time` | Measure how long it takes to precompile the package and its sub-package, without the dependencies |
 | `bin/saddle_mesh.jl` | Write the mesh files of the saddle form for other grid sizes: `julia bin/saddle_mesh.jl 10 20` |
 | `bin/update_default_manifests` | Update the dependencies for Julia 1.13 and 1.14, run the tests and, if they pass, commit the new `.default` manifests |
-| `bin/release` | Check that `SymbolicAWEModels2` or `AWESolvers` is ready for a release, and register it in the General registry; see `bin/release --help` |
+| `bin/release` | Check that `ComposableAWEModels` or `AWESolvers` is ready for a release, and register it in the General registry; see `bin/release --help` |
 | `bin/install_jetls` | Install the [JETLS](https://github.com/aviatesk/JETLS.jl) language server |
 | `bin/jetls` | Check the code in `src/` with JETLS |
 

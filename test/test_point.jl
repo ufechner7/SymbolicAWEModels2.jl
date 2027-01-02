@@ -20,8 +20,8 @@ end
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 
 using Test
-using SymbolicAWEModels2
-using SymbolicAWEModels2: KVec3
+using ComposableAWEModels
+using ComposableAWEModels: KVec3
 using KiteUtils
 using LinearAlgebra
 
@@ -197,7 +197,7 @@ system:
 
         # Verify point properties
         test_point = sys.points[:test_point]
-        @test point_type(sys.points[:test_point]) == SymbolicAWEModels2.DYNAMIC
+        @test point_type(sys.points[:test_point]) == ComposableAWEModels.DYNAMIC
         @test test_point.pos_ENU == KVec3(0.0, 0.0, 100.0)
         @test test_point.extra_mass == 0.69
         @test test_point.area == 0.1
@@ -435,7 +435,7 @@ system:
         # Calculate air density at final height using same model as simulation
         # Note: simulation clamps height to max(0.0, h) for density calculation
         final_height = point(:pos_w)[3]
-        rho = SymbolicAWEModels2.calc_rho(sam.am, max(0.0, final_height))
+        rho = ComposableAWEModels.calc_rho(sam.am, max(0.0, final_height))
 
         # Terminal velocity: 0.5 * rho * Cd * A * v^2 = m * g
         # v = sqrt(2 * m * g / (rho * Cd * A))
@@ -497,8 +497,8 @@ system:
         @test final_height > 0
 
         # Calculate air density at altitude (no clamping needed since h > 0)
-        rho_at_altitude = SymbolicAWEModels2.calc_rho(sam.am, final_height)
-        rho_at_sea_level = SymbolicAWEModels2.calc_rho(sam.am, 0.0)
+        rho_at_altitude = ComposableAWEModels.calc_rho(sam.am, final_height)
+        rho_at_sea_level = ComposableAWEModels.calc_rho(sam.am, 0.0)
 
         # Air should be thinner at altitude
         @test rho_at_altitude < rho_at_sea_level

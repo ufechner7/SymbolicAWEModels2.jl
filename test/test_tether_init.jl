@@ -18,9 +18,9 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 using Test
-using SymbolicAWEModels2
-using SymbolicAWEModels2: KVec3
-using SymbolicAWEModels2.KiteGeometry: place!
+using ComposableAWEModels
+using ComposableAWEModels: KVec3
+using ComposableAWEModels.KiteGeometry: place!
 using KiteUtils
 using LinearAlgebra
 

@@ -68,8 +68,8 @@ const SYSTEMS = (one = (; winches = [[:long]]), two_tethers = (; winches = [[:lo
         set_run_value!(sam, change...)
         @test sam.integrator.p.tunable != before
         # the parameters are those of a new kernel
-        kernel = SymbolicAWEModels2.point_kernel(sam)
-        @test sam.integrator.p.tunable[5:end] ≈ SymbolicAWEModels2.parameter_values(kernel)
+        kernel = ComposableAWEModels.point_kernel(sam)
+        @test sam.integrator.p.tunable[5:end] ≈ ComposableAWEModels.parameter_values(kernel)
         test_derivatives(sam)
     end
 end
@@ -218,7 +218,7 @@ end
     @test len(sam, :short) == short
     @test winch(sam, :vel) == speed
     @test run_value(sam, :points, :weight, :pos_w) == position
-    @test SymbolicAWEModels2.run_parameters(sam)[2][3, 1] ≈ 29.0 / 3
+    @test ComposableAWEModels.run_parameters(sam)[2][3, 1] ≈ 29.0 / 3
     test_derivatives(sam)
     steps!(sam, 5)
     @test len(sam) - 29.0 ≈ len(sam, :short) - short
@@ -342,7 +342,7 @@ end
 end
 
 @testset "a tether is reeled in up to a minimum length" begin
-    shortest = SymbolicAWEModels2.MIN_TETHER_LENGTH
+    shortest = ComposableAWEModels.MIN_TETHER_LENGTH
     for solver in ("FBDF", "Rodas5P_schur", "DNordsieckBDF_schur"), dt in (0.02, 5.0)
         sam = winch_model(; solver, tol = 1e-6, winch = (; speed_controlled = true, init_vel = -40.0))
         init!(sam; prn = false)

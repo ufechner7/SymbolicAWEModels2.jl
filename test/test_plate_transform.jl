@@ -14,7 +14,7 @@ end
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(plate_kite) || include(joinpath(@__DIR__, "plate_kite.jl"))
 
-using SymbolicAWEModels2.KiteGeometry: Transform, place!
+using ComposableAWEModels.KiteGeometry: Transform, place!
 
 @testset "Chained Transforms" begin
     set_c, sys_c, _ = plate_kite()
@@ -83,11 +83,11 @@ end
 
 @testset "a wing's twist offset is the twist at the middle of its span" begin
     twist(i) = 0.1i
-    @test SymbolicAWEModels2.mid_span_twist(twist, Int[]) == 0
-    @test SymbolicAWEModels2.mid_span_twist(twist, [4]) ≈ 0.4
-    @test SymbolicAWEModels2.mid_span_twist(twist, 3:5) ≈ 0.4
-    @test SymbolicAWEModels2.mid_span_twist(twist, 3:6) ≈ 0.45
-    @test SymbolicAWEModels2.mid_span_twist(twist, [1, 5, 9]) ≈ 0.5
-    @test SymbolicAWEModels2.mid_span_twist(twist, [1, 4, 8, 9]) ≈ 0.6
+    @test ComposableAWEModels.mid_span_twist(twist, Int[]) == 0
+    @test ComposableAWEModels.mid_span_twist(twist, [4]) ≈ 0.4
+    @test ComposableAWEModels.mid_span_twist(twist, 3:5) ≈ 0.4
+    @test ComposableAWEModels.mid_span_twist(twist, 3:6) ≈ 0.45
+    @test ComposableAWEModels.mid_span_twist(twist, [1, 5, 9]) ≈ 0.5
+    @test ComposableAWEModels.mid_span_twist(twist, [1, 4, 8, 9]) ≈ 0.6
 end
 nothing

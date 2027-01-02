@@ -1,11 +1,11 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Examples
 
 The examples are in the folder
-[`examples`](https://github.com/ufechner7/SymbolicAWEModels2.jl/tree/main/examples) of the repository. Run one of them in a
+[`examples`](https://github.com/ufechner7/ComposableAWEModels.jl/tree/main/examples) of the repository. Run one of them in a
 terminal:
 
 ```bash
@@ -14,7 +14,7 @@ terminal:
 
 Or start `./bin/run_julia`, and select one with `menu()`. The menu can also plot the results and set the solver and the
 tolerance. All its entries are explained in
-[`docs/menu.md`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/menu.md).
+[`docs/menu.md`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/docs/menu.md).
 
 | Example | Menu: simulate, plot | Description |
 |---|---|---|
@@ -32,13 +32,13 @@ scripts `examples/plot_*.jl`.
 ## Hanging line
 
 The system is loaded from
-[`data/hanging_line`](https://github.com/ufechner7/SymbolicAWEModels2.jl/tree/main/data/hanging_line). First the lamp falls,
+[`data/hanging_line`](https://github.com/ufechner7/ComposableAWEModels.jl/tree/main/data/hanging_line). First the lamp falls,
 until the line holds it:
 
 ```@example line
-using SymbolicAWEModels2
+using ComposableAWEModels
 
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "data", "hanging_line"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "data", "hanging_line"))
 set = Settings("system.yaml")
 definition, transforms = load_authoring(joinpath(get_data_path(), "hanging_line.yaml"); set)
 sam = SymbolicAWEModel(set, definition; transforms)

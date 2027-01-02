@@ -14,7 +14,7 @@ definition(file = mesh_file(4); options...) = first(saddle_definition(file, Sett
     @test lowercase(sam.set.solver) == "fbdf"
     @test n_steps / sam.set.sample_freq == 5.0
     @test all(segment -> segment.rest_length == 0.01, segments)
-    kernel = SymbolicAWEModels2.point_kernel(sam)
+    kernel = ComposableAWEModels.point_kernel(sam)
     @test all(≈(2400.0), kernel.mesh.stiffness)
     # an inner node has four springs, and half the mass of each
     @test all(≈(1 + 4 * 724 * π * 0.001^2 * 0.01 / 2), 1 ./ kernel.inv_mass)
