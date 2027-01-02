@@ -1,5 +1,12 @@
 # Changelog
 
+## AWESolvers v0.1.1 2027-01-02
+
+### Changed
+
+- KiteUtils.jl 0.15 is required, instead of 0.14.2 or a later 0.14 version
+- KiteGeometry.jl 0.8.4 or a later 0.8 version is required, the first one that allows KiteUtils.jl 0.15
+
 ## AWESolvers v0.1.0 2026-12-28
 
 First release, split off from SymbolicAWEModels2.jl.
