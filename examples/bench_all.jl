@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Uwe Fechner
 # SPDX-License-Identifier: LGPL-3.0-only
 
-# Compare CasADi and SymbolicAWEModels2: run sim_casadi_clean and sim_saddle_clean with the settings of
+# Compare CasADi and ComposableAWEModels: run sim_casadi_clean and sim_saddle_clean with the settings of
 # data/gui.yml, and save a table to output/bench/<timestamp>.md.
 # With the environment variable SAW=true, also run sim_saw_clean, for SymbolicAWEModels.jl, with both of its
 # backends, monolith and kernel. This is off by default, because it is slow.
@@ -83,7 +83,7 @@ function compare_packages(simulations, core, directory; with_saw)
     # the smallest, because the reference solution has to be more accurate than all of them
     tolerance = min(parse(Float64, gui_setting("tolerance")), own_tolerance("casadi_tolerance"))
     with_saw && (tolerance = min(tolerance, own_tolerance("saw_tolerance")))
-    versions = "Julia $VERSION, SymbolicAWEModels2 $(commit(dirname(@__DIR__)))"
+    versions = "Julia $VERSION, ComposableAWEModels $(commit(dirname(@__DIR__)))"
     saw = with_saw ? saw_directory() : nothing
     saw === nothing || (versions *= ", SymbolicAWEModels.jl $(commit(saw))")
     rows, logs, failed = String[], String[], String[]
@@ -113,7 +113,7 @@ function compare_packages(simulations, core, directory; with_saw)
         $(join(rows, "\n"))
         """
     table *= "\nMax. error: the largest distance of any node, at any sample, from a reference solution with a " *
-             "tolerance of at most 1e-8, computed with SymbolicAWEModels2\n\nThe times of the runs include logging in memory, not writing the file.\n"
+             "tolerance of at most 1e-8, computed with ComposableAWEModels\n\nThe times of the runs include logging in memory, not writing the file.\n"
     isempty(failed) || (table *= "\nFailed: $(join(failed, ", "))\n")
     mkpath(directory)
     file = joinpath(directory, Libc.strftime("%Y%m%d-%H%M%S", time()) * ".md")
@@ -123,7 +123,7 @@ function compare_packages(simulations, core, directory; with_saw)
 end
 
 let with_saw = parse(Bool, get(ENV, "SAW", "false"))
-    simulations = Pair{String, Function}["CasADi" => sim_casadi_clean, "SymbolicAWEModels2" => sim_saddle_clean]
+    simulations = Pair{String, Function}["CasADi" => sim_casadi_clean, "ComposableAWEModels" => sim_saddle_clean]
     with_saw && push!(simulations,
         "SymbolicAWEModels.jl (monolith)" => (; core) -> sim_saw_clean(; core, backend = "monolith"),
         "SymbolicAWEModels.jl (kernel)" => (; core) -> sim_saw_clean(; core, backend = "kernel"))

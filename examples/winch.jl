@@ -17,10 +17,10 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 start_time = time()  # after activating the project
-using SymbolicAWEModels2
+using ComposableAWEModels
 include("gui_settings.jl")
 
 set_data_path(joinpath(dirname(@__DIR__), "data", "winch"))
-package, model_options, log_name = SymbolicAWEModels2, (;), "winch"
+package, model_options, log_name = ComposableAWEModels, (;), "winch"
 solver = gui_setting("solver")
 include("fly_winch.jl")

@@ -9,7 +9,7 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 using KiteUtils: KiteUtils
-using LinearAlgebra, SymbolicAWEModels2, Test
+using LinearAlgebra, ComposableAWEModels, Test
 
 @isdefined(vsm_kite_model) || include(joinpath(dirname(@__DIR__), "examples", "vsm_kite_model.jl"))
 
@@ -18,7 +18,7 @@ const TOL = 1e-7
 """A new run of the kite `kind` with `ContinuousAero`, with its winches braked or not."""
 function kite_run(kind; brake)
     set_data_path(joinpath(@__DIR__, "data", kind == "v3" ? "v3_kite" : "2plate_kite"))
-    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(SymbolicAWEModels2, kind)
+    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(ComposableAWEModels, kind)
     set.solver, set.abs_tol, set.rel_tol = "dnordsieckbdf_schur", TOL, TOL
     foreach(winch -> winch.model.brake = brake, definition.winches)
     sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero)

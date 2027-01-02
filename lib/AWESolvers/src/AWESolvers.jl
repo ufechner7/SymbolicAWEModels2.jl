@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 """
-The parts of the solver of SymbolicAWEModels2 that do not depend on the model and rarely change: the linear solver
+The parts of the solver of ComposableAWEModels that do not depend on the model and rarely change: the linear solver
 [`SchurLU`](@ref) and the implicit problem for `DNordsieckBDF`. They are a package of their own, so that Julia keeps their
 compiled code, and that of ModelingToolkit and the solver, when the main package changes, see workload.jl.
 """

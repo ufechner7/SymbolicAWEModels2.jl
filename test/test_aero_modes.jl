@@ -13,10 +13,10 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using LinearAlgebra, SymbolicAWEModels2, Test
+using LinearAlgebra, ComposableAWEModels, Test
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
-using SymbolicAWEModels2: refresh_aero!
+using ComposableAWEModels: refresh_aero!
 
 model_force_moment(sam, wing) =
     (Vector(run_value(sam, :wings, wing, :aero_force_b)), Vector(run_value(sam, :wings, wing, :aero_moment_b)))

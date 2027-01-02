@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Wings and aerodynamics
@@ -30,7 +30,7 @@ The `twist` of a plate steers the kite. It can be changed at any time:
 set_run_value!(sam, :spanwise_stations, :left_tip, :twist, deg2rad(5))
 ```
 
-The example [`kite.jl`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/examples/kite.jl) flies such a kite.
+The example [`kite.jl`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/examples/kite.jl) flies such a kite.
 
 ## Vortex Step Method
 
@@ -57,13 +57,13 @@ What else is not supported is listed in [Differences from SymbolicAWEModels.jl](
 ## Example: a kite with two plates
 
 The kite has three struts and 10 panels, and flies on a tether of 20 m. Its files are in
-[`test/data/2plate_kite`](https://github.com/ufechner7/SymbolicAWEModels2.jl/tree/main/test/data/2plate_kite).
+[`test/data/2plate_kite`](https://github.com/ufechner7/ComposableAWEModels.jl/tree/main/test/data/2plate_kite).
 
 ```@example kite
-using SymbolicAWEModels2
-using SymbolicAWEModels2: VortexStepMethod
+using ComposableAWEModels
+using ComposableAWEModels: VortexStepMethod
 
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "test", "data", "2plate_kite"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "test", "data", "2plate_kite"))
 set = Settings("system.yaml")
 set.solver, set.g_earth = "dnordsieckbdf_schur", 0.0
 set.abs_tol = set.rel_tol = 1e-4
@@ -110,5 +110,5 @@ end
 report(sam)
 ```
 
-The script [`coupled_2plate_kite.jl`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/examples/coupled_2plate_kite.jl)
+The script [`coupled_2plate_kite.jl`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/examples/coupled_2plate_kite.jl)
 is the full example, with a log.

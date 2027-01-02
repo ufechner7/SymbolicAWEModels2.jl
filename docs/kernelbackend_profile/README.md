@@ -108,7 +108,7 @@ In a checkout of V3Kite.jl that is installed for Julia 1.13, one case at a time,
 slow each other down:
 
 ```bash
-S=../SymbolicAWEModels2.jl/docs/kernelbackend_profile/profile_step.jl
+S=../ComposableAWEModels.jl/docs/kernelbackend_profile/profile_step.jl
 julia +1.13 -t 1 --project=. $S system_psm.yaml true
 julia +1.13 -t 1 --project=. $S system_psm.yaml false
 julia +1.13 -t 1 --project=. $S system_beam.yaml default

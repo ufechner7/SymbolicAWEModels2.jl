@@ -14,7 +14,7 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 set_data_path(joinpath(dirname(@__DIR__), "data", "hanging_line"))
 set = Settings("system.yaml")

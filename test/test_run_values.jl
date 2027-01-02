@@ -101,8 +101,8 @@ end
     f, p, u = integrator.f, integrator.p, integrator.u .+ 0.3 .* sin.(1:12)
     J = similar(f.jac_prototype)
     f.jac(J, u, p, 0.0)
-    kernel = SymbolicAWEModels2.current_kernel(SymbolicAWEModels2.point_kernel(sam), p)
-    wind = SymbolicAWEModels2.wind_values(p)
+    kernel = ComposableAWEModels.current_kernel(ComposableAWEModels.point_kernel(sam), p)
+    wind = ComposableAWEModels.wind_values(p)
     rhs(u) = [u[7:12]; vec(kernel(reshape(u[1:6], 3, :), reshape(u[7:12], 3, :), wind))]
     @test J ≈ ForwardDiff.jacobian(rhs, u) rtol = 1e-12
     du = similar(u)

@@ -25,7 +25,7 @@ end
         sam, _ = saddle_model(mesh_file(4); prestretch = true, solver = "rodas5p_schur", tolerance = 1e-7)
         sam.set.wind_vec = start_wind
         init!(sam; prn = false)
-        @test SymbolicAWEModels2.wind_values(sam.integrator.p) == start_wind
+        @test ComposableAWEModels.wind_values(sam.integrator.p) == start_wind
         sam.set.wind_vec = [10.0, 0, 0]
         next_step!(sam; dt = 1.0)
         copy(sam.integrator.u)

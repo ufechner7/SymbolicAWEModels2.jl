@@ -3,7 +3,7 @@
 
 # Helpers for the tests that are copied from SymbolicAWEModels.jl.
 
-using ForwardDiff, SymbolicAWEModels2, Test
+using ForwardDiff, ComposableAWEModels, Test
 
 """
     test_init!(sam)
@@ -14,8 +14,8 @@ here, and that the state survives a round trip through a log, which test_run_val
 """
 function test_init!(sam)
     integrator = init!(sam; prn = false)
-    kernel, p = SymbolicAWEModels2.point_kernel(sam), integrator.p
-    wind, n = SymbolicAWEModels2.wind_values(p), length(integrator.u) ÷ 2
+    kernel, p = ComposableAWEModels.point_kernel(sam), integrator.p
+    wind, n = ComposableAWEModels.wind_values(p), length(integrator.u) ÷ 2
     rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind))]
     u = integrator.u .+ 0.3 .* sin.(1:2n)  # moving, so that drag and damping count
     J = similar(integrator.f.jac_prototype)
@@ -27,16 +27,16 @@ end
 """Set the `quantity` of a segment to its present value times `factor`, and test that the loads are kept and have the same
 results as after collecting them again."""
 function test_kept_loads(sam, segment, quantity, factor)
-    SymbolicAWEModels2.point_loads!(sam)
+    ComposableAWEModels.point_loads!(sam)
     kept = sam.loads
     previous = copy(kept.tensions)
     set_run_value!(sam, :segments, segment, quantity, factor * run_value(sam, :segments, segment, quantity))
     @test sam.loads === kept
     results(loads) = map(name -> copy(getproperty(loads, name)), (:tensions, :forces, :drags, :pulls, :live_masses))
-    updated = results(SymbolicAWEModels2.point_loads!(sam))
+    updated = results(ComposableAWEModels.point_loads!(sam))
     @test first(updated) != previous
     sam.loads = nothing
-    @test all(isapprox.(updated, results(SymbolicAWEModels2.point_loads!(sam)); rtol = 1e-12))
+    @test all(isapprox.(updated, results(ComposableAWEModels.point_loads!(sam)); rtol = 1e-12))
     return nothing
 end
 
@@ -44,8 +44,8 @@ end
 function test_derivatives(sam)
     integrator = sam.integrator
     p, n = integrator.p, length(integrator.u) ÷ 2
-    kernel = SymbolicAWEModels2.current_kernel(SymbolicAWEModels2.point_kernel(sam), p)
-    wind = SymbolicAWEModels2.wind_values(p)
+    kernel = ComposableAWEModels.current_kernel(ComposableAWEModels.point_kernel(sam), p)
+    wind = ComposableAWEModels.wind_values(p)
     rhs(u) = [u[n+1:end]; vec(kernel(reshape(u[1:n], 3, :), reshape(u[n+1:end], 3, :), wind, sam.set.g_earth))]
     u = integrator.u .+ 0.2 .* sin.(1:2n)
     J, du = similar(integrator.f.jac_prototype), similar(u)

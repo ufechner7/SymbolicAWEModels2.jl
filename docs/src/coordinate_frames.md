@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Coordinate frames
@@ -55,7 +55,7 @@ reposition!(sam)
 
 The velocities turn with the points, and the lengths and tensions stay the same. The simulation goes on from there with the next
 `next_step!`, without an `init!`. The example
-[`reposition.jl`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/examples/reposition.jl) does this several times.
+[`reposition.jl`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/examples/reposition.jl) does this several times.
 
 ## Body frame of a wing
 

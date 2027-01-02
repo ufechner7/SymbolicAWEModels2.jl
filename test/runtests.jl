@@ -13,9 +13,9 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using ParallelTestRunner, SymbolicAWEModels2
+using ParallelTestRunner, ComposableAWEModels
 
 # find_tests also finds helper files, such as saddle_setup.jl
 testsuite = filter(test -> startswith(test.first, "test_"), find_tests(@__DIR__))
-runtests(SymbolicAWEModels2, ARGS; testsuite)
+runtests(ComposableAWEModels, ARGS; testsuite)
 nothing

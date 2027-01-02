@@ -8,7 +8,7 @@ end
 
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 using LinearAlgebra: norm
-using SymbolicAWEModels2: WindProfile, wind_factor
+using ComposableAWEModels: WindProfile, wind_factor
 
 """The settings and the definition of a point at `height` [m], with drag and without gravity."""
 function point_in_wind(height; law, v_wind = 10.0)
@@ -48,7 +48,7 @@ end
     set, sam = point_in_wind(100.0; law)
     test_init!(sam)  # also the Jacobian, with the derivative of the wind by the height
     speed = 10 * wind_factor(WindProfile(set), 100.0)
-    drag = 0.5 * SymbolicAWEModels2.calc_rho(sam.am, 100.0) * 0.5 * speed^2
+    drag = 0.5 * ComposableAWEModels.calc_rho(sam.am, 100.0) * 0.5 * speed^2
     @test run_value(sam, :points, :test_point, :drag_force) ≈ [drag, 0, 0] atol = 1e-8
     next_step!(sam; dt = 0.01)
     @test run_value(sam, :points, :test_point, :vel_w)[1] ≈ drag / 50 * 0.01 rtol = 1e-2
@@ -66,12 +66,12 @@ jet_heights = [10.0, 50, 100, 150, 200, 250, 300, 400, 500]
 speed_with_jet(z) = 5 * z^0.15 + 4 * exp(-((z - 200) / 60)^2 / 2)
 
 @testset "fit of the jet" begin
-    @test collect(SymbolicAWEModels2.fit_jet(jet_heights, speed_with_jet.(jet_heights))) ≈ collect(jet) rtol = 1e-6
+    @test collect(ComposableAWEModels.fit_jet(jet_heights, speed_with_jet.(jet_heights))) ≈ collect(jet) rtol = 1e-6
     # with errors of measurement: from a single start, the fit ends in a peak of 16 m/s with a width of 5 m
     speeds = speed_with_jet.(jet_heights) .+ 0.2 .* sin.(1:9)
-    @test collect(SymbolicAWEModels2.fit_jet(jet_heights, speeds)) ≈ collect(jet) rtol = 0.05
+    @test collect(ComposableAWEModels.fit_jet(jet_heights, speeds)) ≈ collect(jet) rtol = 0.05
     # the coefficients of AtmosphericModels.jl for the same values
-    fit = SymbolicAWEModels2.fit_jet([10.0, 20, 40, 80, 120, 160, 200], [5.0, 5.6, 6.3, 7, 7.4, 7.8, 8.1])
+    fit = ComposableAWEModels.fit_jet([10.0, 20, 40, 80, 120, 160, 200], [5.0, 5.6, 6.3, 7, 7.4, 7.8, 8.1])
     @test all(isapprox.(fit, (3.4679, 0.16038, -0.083506, 130.05, 19.804); rtol = 1e-4))
 end
 
@@ -80,7 +80,7 @@ end
     @test_throws "at least five" init!(sam; prn = false)
     set.heights, set.speeds = jet_heights, speed_with_jet.(jet_heights)
     test_init!(sam)
-    rho = SymbolicAWEModels2.calc_rho(sam.am, 170.0)
+    rho = ComposableAWEModels.calc_rho(sam.am, 170.0)
     drag = 0.5 * rho * 0.5 * speed_with_jet(170.0)^2
     force() = run_value(sam, :points, :test_point, :drag_force)
     @test force() ≈ [drag, 0, 0] rtol = 1e-6

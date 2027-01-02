@@ -1,10 +1,10 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
-# SymbolicAWEModels2.jl
+# ComposableAWEModels.jl
 
-[SymbolicAWEModels2.jl](https://github.com/ufechner7/SymbolicAWEModels2.jl) simulates mechanical systems for
+[ComposableAWEModels.jl](https://github.com/ufechner7/ComposableAWEModels.jl) simulates mechanical systems for
 **Airborne Wind Energy** (AWE). It takes a description of the structure, defined in Julia code or in a YAML file, and turns it
 into an ODE problem with [ModelingToolkit.jl](https://github.com/SciML/ModelingToolkit.jl).
 
@@ -19,10 +19,10 @@ do. What is different or missing is listed in
 A mass on a line, which swings in the wind:
 
 ```@example index
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 # a folder with system.yaml and settings.yaml
-set_data_path(joinpath(pkgdir(SymbolicAWEModels2), "data", "pulley"))
+set_data_path(joinpath(pkgdir(ComposableAWEModels), "data", "pulley"))
 set = Settings("system.yaml")
 
 # the components, which refer to each other by name
@@ -81,4 +81,4 @@ Anything in a definition that is not supported is an error, and never ignored si
 ## Questions?
 
 If you have questions or problems, please submit an
-[issue](https://github.com/ufechner7/SymbolicAWEModels2.jl/issues/new).
+[issue](https://github.com/ufechner7/ComposableAWEModels.jl/issues/new).

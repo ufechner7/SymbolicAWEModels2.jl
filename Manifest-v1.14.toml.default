@@ -1,7 +1,7 @@
 # This file is machine-generated - editing it directly is not advised
 
 environment_id = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
-environment_name = "SymbolicAWEModels2"
+environment_name = "ComposableAWEModels"
 julia_version = "1.14.0-rc2"
 manifest_format = "2.2"
 project_hash = "77397e6093356487a416a011263626e982fbb79f"
@@ -655,6 +655,15 @@ uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
 version = "1.5.8+0"
 
     [deps.CompilerSupportLibraries_jll.julia]
+    edition = "1.13"
+
+[[deps.ComposableAWEModels]]
+deps = ["AWESolvers", "ForwardDiff", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "VortexStepMethod", "YAML"]
+path = "."
+uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
+version = "0.1.0"
+
+    [deps.ComposableAWEModels.julia]
     edition = "1.13"
 
 [[deps.CompositeTypes]]
@@ -4411,15 +4420,6 @@ uuid = "bea87d4a-7f5b-5778-9afe-8cc45184846c"
 version = "7.14.0+1"
 
     [deps.SuiteSparse_jll.julia]
-    edition = "1.13"
-
-[[deps.SymbolicAWEModels2]]
-deps = ["AWESolvers", "ForwardDiff", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "VortexStepMethod", "YAML"]
-path = "."
-uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
-version = "0.1.0"
-
-    [deps.SymbolicAWEModels2.julia]
     edition = "1.13"
 
 [[deps.SymbolicIndexingInterface]]

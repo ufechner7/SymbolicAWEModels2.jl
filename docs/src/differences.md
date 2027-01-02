@@ -43,8 +43,8 @@ Each one simulates 5 s with one thread:
   with the original. This includes compilation, but not loading the package, and was measured on the Ryzen 9 without Julia's
   native code cache. Both packages were precompiled with their workload, the default.
 
-All results, with more solvers, are in the benchmarks of [winches](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_winch.md), [kites with flat plates](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_kite.md)
-and [kites with `ContinuousAero`](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).
+All results, with more solvers, are in the benchmarks of [winches](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/docs/bench_winch.md), [kites with flat plates](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/docs/bench_kite.md)
+and [kites with `ContinuousAero`](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/docs/bench_continuous_aero.md).
 
 ## Different behavior
 
@@ -153,7 +153,7 @@ change of the panels in `sam.aero[w].vsm_aero` does not reach this copy before t
 **Motion:** with a tolerance of 1e-8 in the original, the positions agree within 2.6e-7 m after 1 s for `2plate_kite`, and
 within 5.7e-6 m for the V3 kite of V3Kite.jl with 72 panels, both without `body_frame_damping`. With it, they agree within
 1.4e-7 m, see
-[bench_continuous_aero.md](https://github.com/ufechner7/SymbolicAWEModels2.jl/blob/main/docs/bench_continuous_aero.md).
+[bench_continuous_aero.md](https://github.com/ufechner7/ComposableAWEModels.jl/blob/main/docs/bench_continuous_aero.md).
 
 ## Not supported yet
 

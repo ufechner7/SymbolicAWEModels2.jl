@@ -12,8 +12,8 @@ end
 using LinearAlgebra, SparseArrays
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
-using SymbolicAWEModels2: PanelWings, SVector, SpringJacobian, SpringKernel, VortexStepMethod, panel_load, point_kernel,
-                          polar_table, refresh_aero!
+using ComposableAWEModels: PanelWings, SVector, SpringJacobian, SpringKernel, VortexStepMethod, panel_load, point_kernel,
+                           polar_table, refresh_aero!
 
 """The kite after `change!`, tight at the start: at the rest length of a segment, the derivative of the force jumps."""
 tight_model(change! = Returns(nothing)) = circulation_model() do set, definition, vsm_set
@@ -68,10 +68,10 @@ end
         load = panel_load(wings.tables[p], chord_weight[p], 1.0, inputs)
         @test R' * load[1:3] ≈ vsm_solver.sol.f_body_3D[:, p] rtol = 1e-5  # the tolerance of the solve
         # the kernel has the same inputs from the points, but the density at their height
-        air = [SymbolicAWEModels2.point_air(point_kernel(sam).point_drag, run_value(sam, :points, i, :pos_w),
-                                            run_value(sam, :points, i, :vel_w), wind) for i in wings.points]
-        own = SymbolicAWEModels2.panel_inputs(wings, 1, p, i -> SVector{3}(run_value(sam, :points, i, :pos_w)), air, R,
-                                              wings.values)
+        air = [ComposableAWEModels.point_air(point_kernel(sam).point_drag, run_value(sam, :points, i, :pos_w),
+                                             run_value(sam, :points, i, :vel_w), wind) for i in wings.points]
+        own = ComposableAWEModels.panel_inputs(wings, 1, p, i -> SVector{3}(run_value(sam, :points, i, :pos_w)), air, R,
+                                               wings.values)
         @test own[1:15] ≈ inputs[1:15] rtol = 1e-10
         @test own[16] ≈ inputs[16] rtol = 1e-3
     end
@@ -189,7 +189,7 @@ end
         k = point_kernel(sam)
         one = k.panel_wings
         n, count, m = length(one.points), length(one.tables), length(one.shares)
-        moved = [SymbolicAWEModels2.PanelPoint(s.strut_point + n, s.corners, s.air, s.force, s.couple) for s in one.shares]
+        moved = [ComposableAWEModels.PanelPoint(s.strut_point + n, s.corners, s.air, s.force, s.couple) for s in one.shares]
         refs = [[[1 => -0.4, 7 => -0.6, 3 => 1.0]], [[5 => -1.0, 2 => 0.3, 8 => 0.7]]]
         two = PanelWings([one.points; one.points], [one.owners; one.owners .+ 1], [one.panels; [count+1:2count]],
                          [one.z_refs; refs[1]], [one.y_refs; refs[2]], [one.spanwise; one.spanwise], [1.0, 0.7],
@@ -198,22 +198,22 @@ end
         fields = [name === :panel_wings ? two : getfield(k, name) for name in fieldnames(SpringKernel)]
         kernel, half = SpringKernel(fields...), length(integrator.u) ÷ 2
         jac, p = SpringJacobian(kernel), deepcopy(integrator.p)
-        values = SymbolicAWEModels2.parameter_values(kernel)
+        values = ComposableAWEModels.parameter_values(kernel)
         p = (; tunable = [p.tunable[1:4]; values])
         u, J = integrator.u .+ 0.3 .* sin.(1:2half), copy(jac.pattern)
         # as the Jacobian of a problem, but with the parameters of the changed kernel
-        nodes, _, _, _, _, panels = SymbolicAWEModels2.split_parameters(values, kernel)
+        nodes, _, _, _, _, panels = ComposableAWEModels.split_parameters(values, kernel)
         position, velocity = reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :)
         wind = SVector{3}(p.tunable[1:3])
-        SymbolicAWEModels2.add_panel_derivatives!(nonzeros(J), jac, two, nodes, panels, position, velocity, wind)
+        ComposableAWEModels.add_panel_derivatives!(nonzeros(J), jac, two, nodes, panels, position, velocity, wind)
         force(u) = (result = zeros(eltype(u), 3, half ÷ 3);
-                    SymbolicAWEModels2.add_panels!(result, kernel, two, reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :),
-                                                   wind, panels); vec(result))
+                    ComposableAWEModels.add_panels!(result, kernel, two, reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :),
+                                                    wind, panels); vec(result))
         masses = [inv_mass for inv_mass in kernel.inv_mass for _ in 1:3]
         rows = half .+ eachindex(masses)
         @test Matrix(J)[rows, :] ≈ masses .* ForwardDiff.jacobian(force, u)[eachindex(masses), :] rtol = 1e-12
         # it needs no memory
-        bytes(args...) = @allocated SymbolicAWEModels2.add_panel_derivatives!(args...)
+        bytes(args...) = @allocated ComposableAWEModels.add_panel_derivatives!(args...)
         args = (nonzeros(J), jac, two, nodes, panels, position, velocity, wind)
         bytes(args...)
         @test bytes(args...) == 0
@@ -234,10 +234,10 @@ end
 """Test that the kernel, the engine and the loads have the same panels, and that their forces are the same."""
 function test_panels_in_run(sam)
     mode, p = only(sam.aero), sam.integrator.p
-    @test SymbolicAWEModels2.run_parameters(sam)[6] == [mode.v_ind; mode.chord_weight']
-    kernel = SymbolicAWEModels2.current_kernel(point_kernel(sam), p)
+    @test ComposableAWEModels.run_parameters(sam)[6] == [mode.v_ind; mode.chord_weight']
+    kernel = ComposableAWEModels.current_kernel(point_kernel(sam), p)
     u, half = sam.integrator.u, length(sam.integrator.u) ÷ 2
-    accelerations = kernel(reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :), SymbolicAWEModels2.wind_values(p),
+    accelerations = kernel(reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :), ComposableAWEModels.wind_values(p),
                            sam.set.g_earth)
     for i in 1:9
         @test accelerations[:, sam.free[i]] ≈ run_value(sam, :points, i, :force) ./ run_value(sam, :points, i, :total_mass)

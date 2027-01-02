@@ -9,8 +9,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2, Test
-using SymbolicAWEModels2: VortexStepMethod
+using ComposableAWEModels, Test
+using ComposableAWEModels: VortexStepMethod
 
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
 

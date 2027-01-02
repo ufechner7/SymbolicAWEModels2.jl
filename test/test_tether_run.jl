@@ -100,10 +100,10 @@ end
 @testset "the parameters of a long tether are collected in linear time" begin
     # not with a clock: all segments use the same index, and it is there only while they are collected
     sam = line_model()
-    expected = [SymbolicAWEModels2.segment_constants(sam, k) for k in 1:4]
-    SymbolicAWEModels2.with_tether_index(sam) do
+    expected = [ComposableAWEModels.segment_constants(sam, k) for k in 1:4]
+    ComposableAWEModels.with_tether_index(sam) do
         @test sam.tether_index !== nothing
-        @test [SymbolicAWEModels2.segment_constants(sam, k) for k in 1:4] == expected
+        @test [ComposableAWEModels.segment_constants(sam, k) for k in 1:4] == expected
     end
     @test sam.tether_index === nothing
     init!(sam; prn = false)

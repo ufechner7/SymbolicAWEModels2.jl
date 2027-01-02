@@ -8,8 +8,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using LinearAlgebra, SymbolicAWEModels2, Test
-using SymbolicAWEModels2: refresh_aero!
+using LinearAlgebra, ComposableAWEModels, Test
+using ComposableAWEModels: refresh_aero!
 
 @isdefined(chained_kite) || include(joinpath(@__DIR__, "turned_kite.jl"))
 
@@ -55,7 +55,7 @@ const TURNED = Dict(
 """A run of the kite `kind` with `ContinuousAero`, after `change!(set, definition, transforms)`."""
 function kite_run(kind, change! = Returns(nothing))
     set_data_path(joinpath(@__DIR__, "data", kind == "v3" ? "v3_kite" : "2plate_kite"))
-    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(SymbolicAWEModels2, kind)
+    (; set, definition, transforms, vsm_set, aero) = vsm_kite_model(ComposableAWEModels, kind)
     set.solver = "dnordsieckbdf_schur"
     change!(set, definition, transforms)
     sam = SymbolicAWEModel(set, definition; transforms, vsm_set, aero)
@@ -71,9 +71,9 @@ kite_state(sam) = (values_of(sam, :points, :pos_w), values_of(sam, :points, :vel
 
 @testset "chained transforms turn as in SymbolicAWEModels.jl" begin
     for update_vel in (false, true)
-        set, definition, transforms = chained_kite(SymbolicAWEModels2)
+        set, definition, transforms = chained_kite(ComposableAWEModels)
         sam = SymbolicAWEModel(set, definition; transforms, aero = Dict(:main_wing => AeroNone()))
-        states = turned_states(SymbolicAWEModels2, sam; update_vel)  # before init!
+        states = turned_states(ComposableAWEModels, sam; update_vel)  # before init!
         @test states ≈ stack(TURNED[update_vel]) atol = 1e-9 norm = maximum
         init!(sam; prn = false)  # it starts there
         @test stack(i -> [run_value(sam, :points, i, :pos_w); run_value(sam, :points, i, :vel_w)],

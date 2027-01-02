@@ -11,24 +11,24 @@ for `2plate`, and 2.2 times for `v3`. `FBDF_schur`, the same method as there, is
 2.9 and 1.8 times. Both packages need nearly the same time to solve the circulation, with the same code. Without that, the
 factors of `DNordsieckBDF_schur` are 6.3 and 3.2. For `v3`, the circulation takes 47 % of its time, about 3.1 ms per solve.
 
-Kites: Julia 1.14.0-rc1, SymbolicAWEModels2.jl 7e2a336-dirty, SymbolicAWEModels.jl 492d79b4, AMD Ryzen 7 7840U w/ Radeon  780M Graphics
+Kites: Julia 1.14.0-rc1, ComposableAWEModels.jl 7e2a336-dirty, SymbolicAWEModels.jl 492d79b4, AMD Ryzen 7 7840U w/ Radeon  780M Graphics
 
 Simulated time 5 s with 100 samples, one thread on core 2
 
 | kites | package | solver or backend | tolerance | steps | rejected | setup [s] | first run [s] | best of 10 runs [ms] | circulation [ms] | rest [ms] | per step [µs] | max. error [m] |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 2plate | SymbolicAWEModels.jl | kernel | 0.0001 | 6694 | 474 | 16.6 | 0.36 | 172.24 | 22.91 | 149.32 | 22.31 | 0.006 |
-| 2plate | SymbolicAWEModels2.jl | FBDF | 0.00025 | 5119 | 295 | 12.6 | 3.03 | 110.27 | 20.67 | 89.59 | 17.5 | 0.00585 |
-| 2plate | SymbolicAWEModels2.jl | FBDF_schur | 0.00025 | 5075 | 295 | 12.7 | 2.96 | 74.3 | 20.76 | 53.55 | 10.55 | 0.00617 |
-| 2plate | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 0.00021 | 3690 | 70 | 11.7 | 2.43 | 44.37 | 20.56 | 23.81 | 6.45 | 0.00601 |
-| 2plate | SymbolicAWEModels2.jl | Rodas5P_schur | 0.0005 | 518 | 173 | 12.8 | 3.19 | 59.34 | 21.1 | 38.24 | 73.83 | 0.00592 |
+| 2plate | ComposableAWEModels.jl | FBDF | 0.00025 | 5119 | 295 | 12.6 | 3.03 | 110.27 | 20.67 | 89.59 | 17.5 | 0.00585 |
+| 2plate | ComposableAWEModels.jl | FBDF_schur | 0.00025 | 5075 | 295 | 12.7 | 2.96 | 74.3 | 20.76 | 53.55 | 10.55 | 0.00617 |
+| 2plate | ComposableAWEModels.jl | DNordsieckBDF_schur | 0.00021 | 3690 | 70 | 11.7 | 2.43 | 44.37 | 20.56 | 23.81 | 6.45 | 0.00601 |
+| 2plate | ComposableAWEModels.jl | Rodas5P_schur | 0.0005 | 518 | 173 | 12.8 | 3.19 | 59.34 | 21.1 | 38.24 | 73.83 | 0.00592 |
 | v3 | SymbolicAWEModels.jl | kernel | 0.0001 | 5952 | 594 | 25.8 | 1.65 | 1486.83 | 345.75 | 1141.07 | 191.71 | 0.00478 |
-| v3 | SymbolicAWEModels2.jl | FBDF | 3.0e-5 | 7463 | 757 | 14.1 | 3.97 | 1107.56 | 318.27 | 789.29 | 105.76 | 0.0047 |
-| v3 | SymbolicAWEModels2.jl | FBDF_schur | 1.3e-5 | 8740 | 946 | 13.7 | 3.52 | 834.96 | 319.19 | 515.76 | 59.01 | 0.00461 |
-| v3 | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 0.00014 | 5107 | 212 | 12.9 | 2.99 | 667.28 | 312.0 | 355.28 | 69.57 | 0.005 |
-| v3 | SymbolicAWEModels2.jl | Rodas5P_schur | 9.3e-5 | 1554 | 333 | 14.1 | 4.24 | 803.93 | 312.21 | 491.72 | 316.42 | 0.00444 |
+| v3 | ComposableAWEModels.jl | FBDF | 3.0e-5 | 7463 | 757 | 14.1 | 3.97 | 1107.56 | 318.27 | 789.29 | 105.76 | 0.0047 |
+| v3 | ComposableAWEModels.jl | FBDF_schur | 1.3e-5 | 8740 | 946 | 13.7 | 3.52 | 834.96 | 319.19 | 515.76 | 59.01 | 0.00461 |
+| v3 | ComposableAWEModels.jl | DNordsieckBDF_schur | 0.00014 | 5107 | 212 | 12.9 | 2.99 | 667.28 | 312.0 | 355.28 | 69.57 | 0.005 |
+| v3 | ComposableAWEModels.jl | Rodas5P_schur | 9.3e-5 | 1554 | 333 | 14.1 | 4.24 | 803.93 | 312.21 | 491.72 | 316.42 | 0.00444 |
 
-SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error is the largest distance of any point, at any sample, from a solution of SymbolicAWEModels2 with a tolerance of at most 1e-9. The first row of each system has the given tolerance. That of the others is adjusted to an error within 10 % of the first one. Several tolerances match, because the error jumps up and down; this is their median.
+SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error is the largest distance of any point, at any sample, from a solution of ComposableAWEModels with a tolerance of at most 1e-9. The first row of each system has the given tolerance. That of the others is adjusted to an error within 10 % of the first one. Several tolerances match, because the error jumps up and down; this is their median.
 
 The computer differs from that of [bench_kite.md](bench_kite.md), so do not compare the times with those there. The V3 kite is
 that of V3Kite.jl#87 (commit 801efcf), which has the file format of SymbolicAWEModels.jl 0.20. The time per step is without the
@@ -56,37 +56,37 @@ These differences are as large as those between two solvers of this package at s
 `2plate`, and 30 1/s for the 37 points of the wing and the bridle of `v3`, on all axes of the wing. `v3_z32` has `[0, 0, 32]`
 instead for these 37 points. The origin of the wing and the points of the tether are not damped.
 
-Kites: Julia 1.14.0-rc1, SymbolicAWEModels2.jl 86d1dad with changes only in the examples, SymbolicAWEModels.jl 492d79b4, AMD
+Kites: Julia 1.14.0-rc1, ComposableAWEModels.jl 86d1dad with changes only in the examples, SymbolicAWEModels.jl 492d79b4, AMD
 Ryzen 9 7950X. This is not the computer of the first table, so the kites without damping were measured again. The V3 is that in
 `test/data/v3_kite`.
 
 | kites | package | solver or backend | tolerance | steps | rejected | setup [s] | first run [s] | best of 10 runs [ms] | circulation [ms] | rest [ms] | per step [µs] | max. error [m] |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 2plate | SymbolicAWEModels.jl | kernel | 0.0001 | 6663 | 476 | 13.9 | 0.27 | 146.92 | 19.07 | 127.85 | 19.19 | 0.00582 |
-| 2plate | SymbolicAWEModels2.jl | FBDF | 0.00019 | 5575 | 363 | 3.1 | 0.72 | 97.54 | 17.88 | 79.66 | 14.29 | 0.00614 |
-| 2plate | SymbolicAWEModels2.jl | FBDF_schur | 0.00025 | 5075 | 295 | 3.1 | 0.71 | 62.85 | 17.24 | 45.61 | 8.99 | 0.00617 |
-| 2plate | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 2.6e-5 | 4980 | 150 | 2.3 | 0.13 | 45.02 | 17.38 | 27.64 | 5.55 | 0.0053 |
-| 2plate | SymbolicAWEModels2.jl | Rodas5P_schur | 0.0005 | 518 | 173 | 3.2 | 0.91 | 50.05 | 17.51 | 32.54 | 62.83 | 0.00592 |
+| 2plate | ComposableAWEModels.jl | FBDF | 0.00019 | 5575 | 363 | 3.1 | 0.72 | 97.54 | 17.88 | 79.66 | 14.29 | 0.00614 |
+| 2plate | ComposableAWEModels.jl | FBDF_schur | 0.00025 | 5075 | 295 | 3.1 | 0.71 | 62.85 | 17.24 | 45.61 | 8.99 | 0.00617 |
+| 2plate | ComposableAWEModels.jl | DNordsieckBDF_schur | 2.6e-5 | 4980 | 150 | 2.3 | 0.13 | 45.02 | 17.38 | 27.64 | 5.55 | 0.0053 |
+| 2plate | ComposableAWEModels.jl | Rodas5P_schur | 0.0005 | 518 | 173 | 3.2 | 0.91 | 50.05 | 17.51 | 32.54 | 62.83 | 0.00592 |
 | 2plate_damped | SymbolicAWEModels.jl | kernel | 0.0001 | 4416 | 324 | 13.5 | 0.25 | 122.76 | 18.7 | 104.06 | 23.56 | 0.00826 |
-| 2plate_damped | SymbolicAWEModels2.jl | FBDF | 0.00011 | 4298 | 324 | 5.1 | 2.61 | 88.65 | 16.11 | 72.54 | 16.88 | 0.00744 |
-| 2plate_damped | SymbolicAWEModels2.jl | FBDF_schur | 9.3e-5 | 4429 | 318 | 5.1 | 2.6 | 63.56 | 15.9 | 47.66 | 10.76 | 0.00871 |
-| 2plate_damped | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 4.0e-5 | 3705 | 59 | 4.2 | 2.09 | 37.51 | 16.14 | 21.36 | 5.77 | 0.00825 |
-| 2plate_damped | SymbolicAWEModels2.jl | Rodas5P_schur | 0.00019 | 378 | 99 | 5.2 | 2.75 | 43.14 | 16.03 | 27.11 | 71.72 | 0.00896 |
+| 2plate_damped | ComposableAWEModels.jl | FBDF | 0.00011 | 4298 | 324 | 5.1 | 2.61 | 88.65 | 16.11 | 72.54 | 16.88 | 0.00744 |
+| 2plate_damped | ComposableAWEModels.jl | FBDF_schur | 9.3e-5 | 4429 | 318 | 5.1 | 2.6 | 63.56 | 15.9 | 47.66 | 10.76 | 0.00871 |
+| 2plate_damped | ComposableAWEModels.jl | DNordsieckBDF_schur | 4.0e-5 | 3705 | 59 | 4.2 | 2.09 | 37.51 | 16.14 | 21.36 | 5.77 | 0.00825 |
+| 2plate_damped | ComposableAWEModels.jl | Rodas5P_schur | 0.00019 | 378 | 99 | 5.2 | 2.75 | 43.14 | 16.03 | 27.11 | 71.72 | 0.00896 |
 | v3 | SymbolicAWEModels.jl | kernel | 0.0001 | 5974 | 589 | 21.5 | 1.44 | 1272.06 | 290.87 | 981.19 | 164.24 | 0.00287 |
-| v3 | SymbolicAWEModels2.jl | FBDF | 7.0e-5 | 6293 | 617 | 6.9 | 1.52 | 873.13 | 281.46 | 591.67 | 94.02 | 0.00313 |
-| v3 | SymbolicAWEModels2.jl | FBDF_schur | 2.3e-5 | 7836 | 813 | 6.9 | 1.28 | 663.91 | 271.1 | 392.81 | 50.13 | 0.00304 |
-| v3 | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 4.0e-5 | 6896 | 272 | 6.2 | 0.66 | 588.09 | 264.99 | 323.1 | 46.85 | 0.00308 |
-| v3 | SymbolicAWEModels2.jl | Rodas5P_schur | 6.2e-5 | 1696 | 369 | 7.1 | 1.55 | 720.72 | 278.5 | 442.22 | 260.74 | 0.003 |
+| v3 | ComposableAWEModels.jl | FBDF | 7.0e-5 | 6293 | 617 | 6.9 | 1.52 | 873.13 | 281.46 | 591.67 | 94.02 | 0.00313 |
+| v3 | ComposableAWEModels.jl | FBDF_schur | 2.3e-5 | 7836 | 813 | 6.9 | 1.28 | 663.91 | 271.1 | 392.81 | 50.13 | 0.00304 |
+| v3 | ComposableAWEModels.jl | DNordsieckBDF_schur | 4.0e-5 | 6896 | 272 | 6.2 | 0.66 | 588.09 | 264.99 | 323.1 | 46.85 | 0.00308 |
+| v3 | ComposableAWEModels.jl | Rodas5P_schur | 6.2e-5 | 1696 | 369 | 7.1 | 1.55 | 720.72 | 278.5 | 442.22 | 260.74 | 0.003 |
 | v3_damped | SymbolicAWEModels.jl | kernel | 0.0001 | 2096 | 210 | 23.4 | 0.66 | 525.57 | 247.33 | 278.25 | 132.75 | 0.00116 |
-| v3_damped | SymbolicAWEModels2.jl | FBDF | 9.3e-5 | 2116 | 197 | 8.8 | 3.03 | 426.85 | 227.82 | 199.03 | 94.06 | 0.00119 |
-| v3_damped | SymbolicAWEModels2.jl | FBDF_schur | 8.1e-5 | 2207 | 232 | 8.8 | 2.88 | 330.41 | 228.05 | 102.36 | 46.38 | 0.00124 |
-| v3_damped | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 2.0e-5 | 3501 | 188 | 8.0 | 2.32 | 333.99 | 226.56 | 107.43 | 30.69 | 0.00108 |
-| v3_damped | SymbolicAWEModels2.jl | Rodas5P_schur | 0.00011 | 369 | 204 | 8.9 | 3.07 | 346.58 | 224.01 | 122.57 | 332.17 | 0.00117 |
+| v3_damped | ComposableAWEModels.jl | FBDF | 9.3e-5 | 2116 | 197 | 8.8 | 3.03 | 426.85 | 227.82 | 199.03 | 94.06 | 0.00119 |
+| v3_damped | ComposableAWEModels.jl | FBDF_schur | 8.1e-5 | 2207 | 232 | 8.8 | 2.88 | 330.41 | 228.05 | 102.36 | 46.38 | 0.00124 |
+| v3_damped | ComposableAWEModels.jl | DNordsieckBDF_schur | 2.0e-5 | 3501 | 188 | 8.0 | 2.32 | 333.99 | 226.56 | 107.43 | 30.69 | 0.00108 |
+| v3_damped | ComposableAWEModels.jl | Rodas5P_schur | 0.00011 | 369 | 204 | 8.9 | 3.07 | 346.58 | 224.01 | 122.57 | 332.17 | 0.00117 |
 | v3_z32 | SymbolicAWEModels.jl | kernel | 0.0001 | 2304 | 203 | 23.5 | 0.71 | 572.26 | 245.65 | 326.61 | 141.76 | 0.0034 |
-| v3_z32 | SymbolicAWEModels2.jl | FBDF | 0.00011 | 2272 | 194 | 8.8 | 3.11 | 443.65 | 224.67 | 218.98 | 96.38 | 0.00312 |
-| v3_z32 | SymbolicAWEModels2.jl | FBDF_schur | 0.00011 | 2262 | 190 | 8.8 | 2.99 | 343.96 | 227.65 | 116.31 | 51.42 | 0.00337 |
-| v3_z32 | SymbolicAWEModels2.jl | DNordsieckBDF_schur | 5.3e-5 | 2713 | 100 | 8.1 | 2.35 | 328.76 | 225.99 | 102.76 | 37.88 | 0.00352 |
-| v3_z32 | SymbolicAWEModels2.jl | Rodas5P_schur | failed | | | | | | | | | |
+| v3_z32 | ComposableAWEModels.jl | FBDF | 0.00011 | 2272 | 194 | 8.8 | 3.11 | 443.65 | 224.67 | 218.98 | 96.38 | 0.00312 |
+| v3_z32 | ComposableAWEModels.jl | FBDF_schur | 0.00011 | 2262 | 190 | 8.8 | 2.99 | 343.96 | 227.65 | 116.31 | 51.42 | 0.00337 |
+| v3_z32 | ComposableAWEModels.jl | DNordsieckBDF_schur | 5.3e-5 | 2713 | 100 | 8.1 | 2.35 | 328.76 | 225.99 | 102.76 | 37.88 | 0.00352 |
+| v3_z32 | ComposableAWEModels.jl | Rodas5P_schur | failed | | | | | | | | | |
 
 With damping, the solvers need fewer steps, so both packages are faster. At equal errors, the fastest solver of this package
 in the table is 3.3 times faster than the kernel backend of the original for `2plate_damped`, 1.6 times for `v3_damped` and 1.7
@@ -98,9 +98,9 @@ it, `DNordsieckBDF_schur` is 4.9, 2.6 and 3.2 times faster. For `v3_damped`, `FB
 | package | solver or backend | steps | time [ms] | circulation [ms] | times real time | max. error [mm] |
 |---|---|---:|---:|---:|---:|---:|
 | SymbolicAWEModels.jl | kernel | 2304 | 579.4 | 245.4 | 8.6 | 3.4 |
-| SymbolicAWEModels2.jl | DNordsieckBDF_schur | 2198 | 315.0 | 224.0 | 15.9 | 3.4 |
-| SymbolicAWEModels2.jl | FBDF_schur | 2283 | 340.0 | 225.9 | 14.7 | 2.9 |
-| SymbolicAWEModels2.jl | Rodas5P_schur | 418 | 350.5 | 222.1 | 14.3 | 0.42 |
+| ComposableAWEModels.jl | DNordsieckBDF_schur | 2198 | 315.0 | 224.0 | 15.9 | 3.4 |
+| ComposableAWEModels.jl | FBDF_schur | 2283 | 340.0 | 225.9 | 14.7 | 2.9 |
+| ComposableAWEModels.jl | Rodas5P_schur | 418 | 350.5 | 222.1 | 14.3 | 0.42 |
 
 With the equal tolerance, the errors of `DNordsieckBDF_schur` and of the original are equal too, and it is 1.8 times faster.
 

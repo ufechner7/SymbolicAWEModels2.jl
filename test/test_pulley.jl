@@ -24,8 +24,8 @@ end
 @isdefined(test_init!) || include(joinpath(@__DIR__, "util.jl"))
 
 using Test
-using SymbolicAWEModels2
-using SymbolicAWEModels2: KVec3
+using ComposableAWEModels
+using ComposableAWEModels: KVec3
 using KiteUtils
 using LinearAlgebra
 
@@ -219,20 +219,20 @@ system:
 
         # Verify attachment points are STATIC
         run = SymbolicAWEModel(nothing, sys)
-        @test point_type(sys.points[:attach_left]) == SymbolicAWEModels2.STATIC
-        @test point_type(sys.points[:attach_right]) == SymbolicAWEModels2.STATIC
+        @test point_type(sys.points[:attach_left]) == ComposableAWEModels.STATIC
+        @test point_type(sys.points[:attach_right]) == ComposableAWEModels.STATIC
         @test sys.points[:attach_left].pos_ENU == KVec3(-2.0, 0.0, 10.0)
         @test sys.points[:attach_right].pos_ENU == KVec3(2.0, 0.0, 10.0)
 
         # Verify pulley point is DYNAMIC with no extra mass
         pulley_point = sys.points[:pulley_point]
-        @test point_type(pulley_point) == SymbolicAWEModels2.DYNAMIC
+        @test point_type(pulley_point) == ComposableAWEModels.DYNAMIC
         @test pulley_point.pos_ENU[1] == 0.5  # Off-center at x=0.5
         @test run_value(run, :points, :pulley_point, :extra_mass) == 0.0
         @test run_value(run, :points, :pulley_point, :body_frame_damping) == zeros(KVec3)
 
         # Verify weight is DYNAMIC with 1.0 kg mass
-        @test point_type(sys.points[:weight]) == SymbolicAWEModels2.DYNAMIC
+        @test point_type(sys.points[:weight]) == ComposableAWEModels.DYNAMIC
         @test run_value(run, :points, :weight, :extra_mass) == 1.0
 
         # Verify segments
@@ -259,7 +259,7 @@ system:
         @test length(sys.pulleys) == 1
         @test haskey(sys.pulleys, :main_pulley)
 
-        @test pulley_type(sys.pulleys[:main_pulley]) == SymbolicAWEModels2.DYNAMIC
+        @test pulley_type(sys.pulleys[:main_pulley]) == ComposableAWEModels.DYNAMIC
     end
 
     # ========================================================================
@@ -517,18 +517,18 @@ system:
 
         # A sheave passing on `efficiency` of the line tension loses the rest to it.
         sheave = (; efficiency = 0.95, damping = 0.0, friction_epsilon = 0.5)
-        @test SymbolicAWEModels2.pulley_friction_force(sheave, 0.3, 100.0) ≈
-              5.0 * SymbolicAWEModels2.smooth_sign(0.3, 0.5)
+        @test ComposableAWEModels.pulley_friction_force(sheave, 0.3, 100.0) ≈
+              5.0 * ComposableAWEModels.smooth_sign(0.3, 0.5)
         # Friction opposes the motion, whichever way the rope runs.
-        @test SymbolicAWEModels2.pulley_friction_force(sheave, -0.3, 100.0) ≈
-              -SymbolicAWEModels2.pulley_friction_force(sheave, 0.3, 100.0)
+        @test ComposableAWEModels.pulley_friction_force(sheave, -0.3, 100.0) ≈
+              -ComposableAWEModels.pulley_friction_force(sheave, 0.3, 100.0)
         # Slack rope, no loss to take; and the loss is linear in the tension.
-        @test SymbolicAWEModels2.pulley_friction_force(sheave, 0.3, 0.0) ≈ 0.0
-        @test SymbolicAWEModels2.pulley_friction_force(sheave, 0.3, 200.0) ≈
-              2 * SymbolicAWEModels2.pulley_friction_force(sheave, 0.3, 100.0)
+        @test ComposableAWEModels.pulley_friction_force(sheave, 0.3, 0.0) ≈ 0.0
+        @test ComposableAWEModels.pulley_friction_force(sheave, 0.3, 200.0) ≈
+              2 * ComposableAWEModels.pulley_friction_force(sheave, 0.3, 100.0)
         # `damping` is artificial and adds on top, proportional to speed alone.
-        @test SymbolicAWEModels2.pulley_friction_force((; sheave..., damping = 5.0),
-                                                      0.3, 0.0) ≈ 1.5
+        @test ComposableAWEModels.pulley_friction_force((; sheave..., damping = 5.0),
+                                                       0.3, 0.0) ≈ 1.5
 
         # The same friction and brake authored on the model's own pulley row before
         # init! reach the run.
@@ -579,14 +579,14 @@ system:
         src, dst = KVec3(0.0, 0.0, 0.0), KVec3(0.0, 0.0, len)
         still = KVec3(0.0, 0.0, 0.0)
 
-        law = SymbolicAWEModels2.SegmentLaw(1.225, 0.0, SymbolicAWEModels2.WindProfile(0, 6.0, 0.08, 0.0002),
-                                            Float64[], Float64[], Float64[])
+        law = ComposableAWEModels.SegmentLaw(1.225, 0.0, ComposableAWEModels.WindProfile(0, 6.0, 0.08, 0.0002),
+                                             Float64[], Float64[], Float64[])
         constants = (unit_stiffness / l0, unit_damping / l0, l0, 0.1, 1.0, 0.0)
 
         """Tension at this endpoint separation and rest-length rate."""
         function leg(separation_speed, rest_len_rate)
             inputs = [src; dst; still; KVec3(0.0, 0.0, separation_speed)]
-            _, tension = SymbolicAWEModels2.leg_forces(constants, law, inputs, l0, rest_len_rate, still)
+            _, tension = ComposableAWEModels.leg_forces(constants, law, inputs, l0, rest_len_rate, still)
             return tension
         end
 
@@ -600,7 +600,7 @@ system:
         @test leg(0.0, -0.3) ≈ elastic + unit_damping / l0 * 0.3
 
         # A still segment at a fixed rest length is the untouched force law.
-        @test leg(0.0, 0.0) ≈ SymbolicAWEModels2.spring_tension(constants, len, 0.0)
+        @test leg(0.0, 0.0) ≈ ComposableAWEModels.spring_tension(constants, len, 0.0)
 
         # A split running at `speed` pays rope into one leg and hauls it out of
         # the other, so the imbalance driving it opposes it with c_left + c_right.

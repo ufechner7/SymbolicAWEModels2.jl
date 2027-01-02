@@ -493,6 +493,12 @@ deps = ["Artifacts", "Libdl"]
 uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
 version = "1.5.5+2"
 
+[[deps.ComposableAWEModels]]
+deps = ["AWESolvers", "ForwardDiff", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "VortexStepMethod", "YAML"]
+path = "."
+uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
+version = "0.1.0"
+
 [[deps.CompositeTypes]]
 git-tree-sha1 = "bce26c3dab336582805503bed209faab1c279768"
 registries = "General"
@@ -3347,12 +3353,6 @@ uuid = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl", "libblastrampoline_jll"]
 uuid = "bea87d4a-7f5b-5778-9afe-8cc45184846c"
 version = "7.10.1+0"
-
-[[deps.SymbolicAWEModels2]]
-deps = ["AWESolvers", "ForwardDiff", "KLU", "KiteGeometry", "KiteUtils", "LinearAlgebra", "LinearSolve", "ModelingToolkit", "OrdinaryDiffEqBDF", "OrdinaryDiffEqCore", "OrdinaryDiffEqRosenbrock", "PrecompileTools", "SIMD", "SciMLBase", "SparseArrays", "StaticArrays", "SymbolicIndexingInterface", "Symbolics", "VortexStepMethod", "YAML"]
-path = "."
-uuid = "67ba791c-7b7e-4b8d-8a4d-4d4310d1fb4d"
-version = "0.1.0"
 
 [[deps.SymbolicIndexingInterface]]
 deps = ["Accessors", "ArrayInterface", "PrecompileTools", "RuntimeGeneratedFunctions", "StaticArraysCore"]

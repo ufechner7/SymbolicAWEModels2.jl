@@ -9,8 +9,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using LinearAlgebra, SymbolicAWEModels2, Test
-using SymbolicAWEModels2: point_kernel, refresh_aero!
+using LinearAlgebra, ComposableAWEModels, Test
+using ComposableAWEModels: point_kernel, refresh_aero!
 
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))  # for move!
 @isdefined(vsm_kite_model) || include(joinpath(dirname(@__DIR__), "examples", "vsm_kite_model.jl"))
@@ -64,7 +64,7 @@ const V3_FORCES = [
 @testset "the forces of the V3 kite are those of SymbolicAWEModels.jl" begin
     set_data_path(joinpath(@__DIR__, "data", "v3_kite"))
     # without a warning, such as for a missing file with polars
-    parts = @test_logs min_level = Base.CoreLogging.Warn vsm_kite_model(SymbolicAWEModels2, "v3")
+    parts = @test_logs min_level = Base.CoreLogging.Warn vsm_kite_model(ComposableAWEModels, "v3")
     (; set, definition, transforms, vsm_set, aero) = parts
     sam = @test_logs min_level = Base.CoreLogging.Warn SymbolicAWEModel(set, definition; transforms, vsm_set, aero)
     wings = point_kernel(sam).panel_wings

@@ -5,7 +5,7 @@
 #
 # Copied from test/util.jl of SymbolicAWEModels.jl. Changed: the names and the options.
 
-using KiteUtils, LinearAlgebra, SymbolicAWEModels2
+using KiteUtils, LinearAlgebra, ComposableAWEModels
 
 """
     plate_kite(; wing = true, start...)

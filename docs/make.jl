@@ -11,17 +11,17 @@ if dirname(Pkg.project().path) != @__DIR__
 end
 
 using Documenter
-using SymbolicAWEModels2
+using ComposableAWEModels
 
 makedocs(;
-    modules = [SymbolicAWEModels2, SymbolicAWEModels2.AWESolvers],
+    modules = [ComposableAWEModels, ComposableAWEModels.AWESolvers],
     authors = "Uwe Fechner, Bart van de Lint and contributors",
-    sitename = "SymbolicAWEModels2.jl",
-    repo = Remotes.GitHub("ufechner7", "SymbolicAWEModels2.jl"),
+    sitename = "ComposableAWEModels.jl",
+    repo = Remotes.GitHub("ufechner7", "ComposableAWEModels.jl"),
     checkdocs = :exports,
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", "false") == "true",
-        canonical = "https://ufechner7.github.io/SymbolicAWEModels2.jl/dev",  # /stable once there is a release
+        canonical = "https://ufechner7.github.io/ComposableAWEModels.jl/dev",  # /stable once there is a release
         size_threshold = 600 * 1024,  # the page with the internals is long
     ),
     pages = [
@@ -40,5 +40,5 @@ makedocs(;
     ],
 )
 
-deploydocs(; repo = "github.com/ufechner7/SymbolicAWEModels2.jl", devbranch = "main")
+deploydocs(; repo = "github.com/ufechner7/ComposableAWEModels.jl", devbranch = "main")
 nothing

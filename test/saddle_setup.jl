@@ -8,7 +8,7 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2, Test
+using ComposableAWEModels, Test
 
 foreach(name -> include(joinpath(dirname(@__DIR__), "examples", name)), ("wind.jl", "saddle_model.jl", "step_saddle.jl"))
 

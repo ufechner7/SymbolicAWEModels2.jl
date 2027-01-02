@@ -3,8 +3,8 @@
 
 # The kite with two plates of SymbolicAWEModels.jl, in test/data/2plate_kite, for the tests with ContinuousAero.
 
-using SymbolicAWEModels2
-using SymbolicAWEModels2: VortexStepMethod
+using ComposableAWEModels
+using ComposableAWEModels: VortexStepMethod
 
 """The settings, the definition, the transforms and the VSM settings of the kite with two plates, after
 `change_files!(folder)` in a copy of its files."""

@@ -1,5 +1,5 @@
 ```@meta
-CurrentModule = SymbolicAWEModels2
+CurrentModule = ComposableAWEModels
 ```
 
 # Internals
@@ -7,11 +7,11 @@ CurrentModule = SymbolicAWEModels2
 These functions and types are not exported and can change at any time. They are listed here for developers.
 
 ```@docs
-SymbolicAWEModels2.SymbolicAWEModels2
+ComposableAWEModels.ComposableAWEModels
 ```
 
 ```@autodocs
-Modules = [SymbolicAWEModels2]
+Modules = [ComposableAWEModels]
 Public = false
 ```
 

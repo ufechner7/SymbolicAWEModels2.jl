@@ -14,7 +14,7 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using SymbolicAWEModels2, Test
+using ComposableAWEModels, Test
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
 
 @testset "ContinuousAero" begin
@@ -30,7 +30,7 @@ using SymbolicAWEModels2, Test
     n_panels = length(mode.vsm_aero.panels)
 
     @testset "quarter-chord strut couple" begin
-        wings = SymbolicAWEModels2.panel_wings(sam)
+        wings = ComposableAWEModels.panel_wings(sam)
         leading = Set(first.(mode.wing_segments))
         trailing = Set(last.(mode.wing_segments))
         for panel in 1:n_panels

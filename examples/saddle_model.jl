@@ -5,8 +5,8 @@
 # file. For saddle_form.jl, saddle_errors.jl, bin/bench.jl and the tests. The functions use gust_wind of wind.jl and the
 # global variable `v_wind` of the script. Call set_data_path first, for system.yaml and dyneema.yaml.
 
-using SymbolicAWEModels2
-using SymbolicAWEModels2: YAML
+using ComposableAWEModels
+using ComposableAWEModels: YAML
 using LinearAlgebra: norm
 
 const PRESTRETCH = 0.98  # rest length over start length, with `prestretch: true`

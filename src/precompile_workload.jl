@@ -11,7 +11,7 @@
 # solvers are left out for a shorter precompilation: their first run compiles more.
 # To switch it off while working on the package, write to LocalPreferences.toml in the root folder:
 #
-#     [SymbolicAWEModels2]
+#     [ComposableAWEModels]
 #     precompile_workload = false
 
 """Simulate the hanging line in the folder `data` shortly with the solver named `solver`, and use the functions that

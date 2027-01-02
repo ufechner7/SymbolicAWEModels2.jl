@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 
 include("saddle_setup.jl")
-using SymbolicAWEModels2: SciMLBase, keep_stored_zeros!, step_options
+using ComposableAWEModels: SciMLBase, keep_stored_zeros!, step_options
 
 """The accepted steps and the final state of Rodas5P, with other `options` for the step size than those of `init!`."""
 function steps_and_state(; options...)

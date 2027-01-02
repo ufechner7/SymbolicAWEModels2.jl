@@ -80,7 +80,7 @@ end
         test_init!(sam)
         # its reference points are connected by segments already
         plain = SymbolicAWEModel(sam.set, sam.definition; aero = Dict(:plate_wing => AeroNone()))
-        pattern(sam) = SymbolicAWEModels2.SpringJacobian(SymbolicAWEModels2.point_kernel(sam)).pattern
+        pattern(sam) = ComposableAWEModels.SpringJacobian(ComposableAWEModels.point_kernel(sam)).pattern
         @test pattern(sam).colptr == pattern(plain).colptr
     end
     @testset "a fixed reference point, and a fixed point with a plate" begin
@@ -207,19 +207,19 @@ end
     sam.loads = nothing
     @test run_value(sam, :wings, 1, :aero_force_b) == kept
     # the kernel has the same forces: its accelerations are those of the points
-    kernel = SymbolicAWEModels2.current_kernel(SymbolicAWEModels2.point_kernel(sam), sam.integrator.p)
+    kernel = ComposableAWEModels.current_kernel(ComposableAWEModels.point_kernel(sam), sam.integrator.p)
     @test kernel.wings.values[2, 3] == 0.3 && all(==(0.9), kernel.wings.values[9, :])
     startswith(solver, "dnordsieckbdf") || test_derivatives(sam)  # that solver has a Jacobian with other arguments
     u, half = sam.integrator.u, length(sam.integrator.u) ÷ 2
     accelerations = kernel(reshape(u[1:half], 3, :), reshape(u[half+1:end], 3, :),
-                           SymbolicAWEModels2.wind_values(sam.integrator.p), set.g_earth)
+                           ComposableAWEModels.wind_values(sam.integrator.p), set.g_earth)
     for i in 3:6
         @test accelerations[:, sam.free[i]] ≈ run_value(sam, :points, i, :force) ./ run_value(sam, :points, i, :total_mass)
     end
     # a later run keeps the twist
     init!(sam; prn = false)
     @test run_value(sam, :spanwise_stations, :left_tip, :twist) == 0.3
-    @test SymbolicAWEModels2.run_parameters(sam)[5][2, 3] == 0.3
+    @test ComposableAWEModels.run_parameters(sam)[5][2, 3] == 0.3
     # what a run cannot take over is an error
     sam.aero[1].drag_corr = -1.0
     @test_throws "drag_corr must be" next_step!(sam; dt = 0.05)

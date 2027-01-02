@@ -9,7 +9,7 @@
 
 ## AWESolvers v0.1.0 2026-12-28
 
-First release, split off from SymbolicAWEModels2.jl.
+First release, split off from ComposableAWEModels.jl, which was called SymbolicAWEModels2.jl then.
 
 ### Added
 

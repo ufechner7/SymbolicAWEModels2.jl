@@ -9,8 +9,8 @@ include("simulations.jl")
 # The first one has the given tolerance, and all others get the one that gives the same error. That is the kernel backend,
 # because the search for a tolerance builds and simulates the model many times, which takes longer there.
 const CASES = ["SymbolicAWEModels" => "kernel", "SymbolicAWEModels" => "monolith",
-               "SymbolicAWEModels2" => "FBDF", "SymbolicAWEModels2" => "FBDF_schur",
-               "SymbolicAWEModels2" => "DNordsieckBDF_schur", "SymbolicAWEModels2" => "Rodas5P_schur"]
+               "ComposableAWEModels" => "FBDF", "ComposableAWEModels" => "FBDF_schur",
+               "ComposableAWEModels" => "DNordsieckBDF_schur", "ComposableAWEModels" => "Rodas5P_schur"]
 
 """Run system_speed.jl with the arguments `args`, and return the numbers that it prints, or `nothing` if it failed."""
 function time_system(project, core, args...)
@@ -34,7 +34,7 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
     for size in sizes
         target = nothing  # the error of the first case with this system, for all others
         reference = tempname()
-        time_system(@__DIR__, core, "SymbolicAWEModels2:FBDF", "$kind:$size", min(1e-9, tolerance / 100), 0, reference)
+        time_system(@__DIR__, core, "ComposableAWEModels:FBDF", "$kind:$size", min(1e-9, tolerance / 100), 0, reference)
         isfile(reference) || error("the reference solution failed")
         for (package, option) in CASES
             skip(size, option) && continue
@@ -59,7 +59,7 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
         end
     end
     table = """
-        $title: Julia $VERSION, SymbolicAWEModels2.jl $(commit(dirname(@__DIR__))), SymbolicAWEModels.jl $(commit(saw)), \
+        $title: Julia $VERSION, ComposableAWEModels.jl $(commit(dirname(@__DIR__))), SymbolicAWEModels.jl $(commit(saw)), \
         $(Sys.cpu_info()[1].model)
 
         Simulated time 5 s with 100 samples, one thread$(core === nothing ? "" : " on core $core")
@@ -69,7 +69,7 @@ function compare_systems(saw, kind, title, sizes; skip = Returns(false))
         $(join(rows, "\n"))
 
         SymbolicAWEModels.jl uses FBDF. Setup and first run include compilation, but not loading the package. The error \
-        is the largest distance of any point, at any sample, from a solution of SymbolicAWEModels2 with a tolerance of \
+        is the largest distance of any point, at any sample, from a solution of ComposableAWEModels with a tolerance of \
         at most 1e-9. The first row of each system has the given tolerance. That of the others is adjusted to an error within \
         10 % of the first one. Several tolerances match, because the error jumps up and down; this is their median.
         """

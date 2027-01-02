@@ -242,6 +242,6 @@ KLU, at most 5 times as large, for step sizes from 0.1 ms to 50 ms and grid size
 
 ## Conditions
 
-Julia 1.14.0-rc1, SymbolicAWEModels2 2c33298 (the factorization: 6c38172 and later, with mains power), AMD Ryzen 7 7840U, one thread on core 2. The problem is that of the
+Julia 1.14.0-rc1, ComposableAWEModels 2c33298 (the factorization: 6c38172 and later, with mains power), AMD Ryzen 7 7840U, one thread on core 2. The problem is that of the
 benchmark: grid 10 (870 states), pre-stretched springs of Dyneema, no wind, 5 s with 100 samples. The max. error is the
 largest distance of any node, at any sample, from a solution with `rodas5p_schur` and a tolerance of 1e-8.

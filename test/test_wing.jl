@@ -15,7 +15,7 @@ end
 const NO_AERO = Dict(:plate_wing => AeroNone())
 
 """An aerodynamic model that the package does not know."""
-struct OtherAero <: SymbolicAWEModels2.AbstractAeroModel end
+struct OtherAero <: ComposableAWEModels.AbstractAeroModel end
 
 """The model of the kite after `change!(definition)`."""
 function changed_kite(change!; aero = Dict())

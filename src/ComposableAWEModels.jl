@@ -13,7 +13,7 @@ files, and simulated with ModelingToolkit. The API is that of SymbolicAWEModels.
     next_step!(sam; dt = 0.05)
     run_value(sam, :points, :lamp, :pos_w)
 """
-module SymbolicAWEModels2
+module ComposableAWEModels
 
 using ForwardDiff, KLU, LinearAlgebra, LinearSolve, ModelingToolkit, SciMLBase, SparseArrays
 using StaticArrays
@@ -74,4 +74,4 @@ include("precompile_workload.jl")
 
 __init__() = register_definition_models()
 
-end # module SymbolicAWEModels2
+end # module ComposableAWEModels

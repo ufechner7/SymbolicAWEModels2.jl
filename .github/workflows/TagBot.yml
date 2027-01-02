@@ -1,5 +1,6 @@
 name: TagBot
-# Creates the tag and the release AWESolvers-vX.Y.Z after a version was merged into the General registry
+# Creates the tag and the release after a version was merged into the General registry: vX.Y.Z for ComposableAWEModels,
+# and AWESolvers-vX.Y.Z for AWESolvers
 on:
   issue_comment:  # JuliaTagBot writes a comment after the merge
     types:
@@ -17,6 +18,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
     runs-on: ubuntu-latest
     steps:
+      - name: Tag ComposableAWEModels
+        uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Tag AWESolvers
         uses: JuliaRegistries/TagBot@v1
         with:

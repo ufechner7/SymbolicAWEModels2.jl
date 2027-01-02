@@ -9,8 +9,8 @@ if dirname(Pkg.project().path) != @__DIR__
     Pkg.activate(@__DIR__)
 end
 
-using LinearAlgebra, SymbolicAWEModels2, Test
-using SymbolicAWEModels2: VortexStepMethod, refresh_aero!
+using LinearAlgebra, ComposableAWEModels, Test
+using ComposableAWEModels: VortexStepMethod, refresh_aero!
 
 @isdefined(two_plate_kite) || include(joinpath(@__DIR__, "two_plate_kite.jl"))
 
@@ -90,7 +90,7 @@ end
 end
 
 @testset "a run has the forces of its kernel" begin
-    kernel_values(sam) = SymbolicAWEModels2.run_parameters(sam)[6]
+    kernel_values(sam) = ComposableAWEModels.run_parameters(sam)[6]
     wing_force(sam) = run_value(sam, :wings, 1, :aero_force_b)
     sam = circulation_model()
     init!(sam; prn = false)
