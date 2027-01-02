@@ -11,8 +11,10 @@ on:
 permissions:
   contents: read
 
+# A newer commit in a pull request stops the run of the older one. Each run of main finishes, so that it saves its
+# compiled packages for the pull requests, and publishes the documentation.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -45,7 +47,7 @@ jobs:
       - uses: julia-actions/cache@v3
         with:
           cache-name: julia-cache;workflow=${{ github.workflow }};job=${{ github.job }};cpu=haswell
-          delete-old-caches: 'false'  # needs write permission; GitHub evicts old ones
+          delete-old-caches: 'false'  # needs write permission; CleanCaches.yml deletes them
 
       # the package versions of the committed manifest, as bin/install
       - name: Install the dependencies
